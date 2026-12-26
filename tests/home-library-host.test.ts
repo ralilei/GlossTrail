@@ -348,6 +348,18 @@ describe("home/library real-service host", () => {
     vi.mocked(f.service.queryBook!).mockImplementation(async (_id, context) => okResult(context.operationId, { ...projection(), coverage: { ...projection().coverage!, workspaceId: "other-workspace" } }));
     await expect(f.host.getNotePath(id)).rejects.toThrow("verified Markdown");
   });
+  it("only dispatches the current reads in a burst of refreshes for the same Book", async () => {
+    const f = fixture();
+    await f.host.refresh(); await settle();
+    vi.mocked(f.service.loadBook).mockClear(); vi.mocked(f.service.loadReadingState).mockClear();
+    await Promise.all(Array.from({ length: 8 }, () => f.host.refreshBook(id)));
+    expect(f.service.loadBook).toHaveBeenCalledTimes(1);
+    expect(f.service.loadReadingState).toHaveBeenCalledTimes(1);
+    await f.host.refreshBook(id);
+    expect(f.service.loadBook).toHaveBeenCalledTimes(2);
+    expect(f.service.loadReadingState).toHaveBeenCalledTimes(2);
+    expect(f.host.getSnapshot().books[0].reading.status).toBe("ready");
+  });
   it("bounds metadata and Markdown queues independently and does not scan all notes by default", async () => {
     const documents = Array.from({ length: 12 }, (_, index) => book(index ? `opaque-${index}` : id)), f = fixture({}, documents);
     const release: Array<() => void> = [];

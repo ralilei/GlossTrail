@@ -517,15 +517,17 @@ export function isPublicationRuntimeToken(value: unknown, scope?: string): value
   return match !== null && (scope === undefined || match[1] === scope);
 }
 
-function isJsonAt(value: unknown, depth: number, ancestors: WeakSet<object>): value is JsonValue {
+// The active path is bounded by MAX_JSON_DEPTH. One stack per validation
+// distinguishes cycles from shared children without per-node weak entries.
+function isJsonAt(value: unknown, depth: number, ancestors: object[]): value is JsonValue {
   if (depth > MAX_JSON_DEPTH) return false;
   if (value === null || typeof value === "boolean" || typeof value === "string") return true;
   if (typeof value === "number") return Number.isFinite(value);
   if (typeof value !== "object") return false;
 
   try {
-    if (ancestors.has(value)) return false;
-    ancestors.add(value);
+    if (ancestors.includes(value)) return false;
+    ancestors.push(value);
     try {
       if (Array.isArray(value)) {
         const keys = Reflect.ownKeys(value);
@@ -591,7 +593,7 @@ function isJsonAt(value: unknown, depth: number, ancestors: WeakSet<object>): va
       }
       return true;
     } finally {
-      ancestors.delete(value);
+      ancestors.pop();
     }
   } catch {
     return false;
@@ -599,7 +601,7 @@ function isJsonAt(value: unknown, depth: number, ancestors: WeakSet<object>): va
 }
 
 export function isJsonValue(value: unknown): value is JsonValue {
-  return isJsonAt(value, 0, new WeakSet<object>());
+  return isJsonAt(value, 0, []);
 }
 
 export function isJsonObject(value: unknown): value is JsonObject {

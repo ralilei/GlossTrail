@@ -23,6 +23,7 @@ import {
   type WorkspaceMarkerV3,
 } from './v3-models';
 import { workspacePaths } from './v3-paths';
+import { equalBytes } from './source-bytes';
 
 const fatalUtf8 = new TextDecoder('utf-8', { fatal: true });
 const bookDocumentLeaf = /^([A-Za-z0-9_-]{1,128})\.json$/;
@@ -49,11 +50,7 @@ function checkedObservation<T>(raw: Result<T>, ctx: OperationContext): Result<T>
   return raw;
 }
 
-export function authorityBytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  // Preserve the byte port's failure boundary: a lookalike with only length and indexes is not a readback.
-  return a.every((byte, index) => byte === b[index]);
-}
+export { equalBytes as authorityBytesEqual };
 
 export function decodeBookNoteAuthorityMarker(raw: Uint8Array): WorkspaceMarkerV3 | undefined {
   try {
@@ -96,7 +93,7 @@ export async function readBookNoteOwnershipFiles(
       }
       return observed;
     }
-    if (!authorityBytesEqual(observed.value, file.bytes)) {
+    if (!equalBytes(observed.value, file.bytes)) {
       return reject(ctx, 'BookNotes ownership record conflicts with the canonical binding');
     }
   }

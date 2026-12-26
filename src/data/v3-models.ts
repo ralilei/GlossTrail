@@ -781,7 +781,7 @@ function validateNoteReference(value: unknown, issues: ValidationIssue[]): void 
   }
 }
 
-function validatePersistedLocator(value: unknown, path: string, issues: ValidationIssue[]): void {
+function validatePersistedLocator(value: unknown, path: string, issues: ValidationIssue[], epub: boolean): void {
   if (!isJsonObject(value)) {
     addValidationIssue(issues, "invalid-locator", path, "persisted locator must be a JSON object");
     return;
@@ -827,6 +827,9 @@ function validatePersistedLocator(value: unknown, path: string, issues: Validati
     default:
       addValidationIssue(issues, "invalid-locator", `${path}.kind`, "unsupported persisted locator kind");
   }
+  if (epub && kind !== "epub-text") {
+    addValidationIssue(issues, "invalid-locator", `${path}.kind`, "locator kind must match book format");
+  }
 }
 
 function validateAnnotations(
@@ -840,6 +843,7 @@ function validateAnnotations(
     return projectionStatesById;
   }
 
+  const epub = value.length > 0 && isJsonObject(metadata) && metadata.format === "epub";
   for (const [index, annotation] of value.entries()) {
     const annotationPath = `annotations[${index}]`;
     if (!isJsonObject(annotation)) {
@@ -881,21 +885,7 @@ function validateAnnotations(
       );
     }
 
-    const locatorPath = `${annotationPath}.locator`;
-    validatePersistedLocator(annotation.locator, locatorPath, issues);
-    if (
-      isJsonObject(metadata) &&
-      metadata.format === "epub" &&
-      isJsonObject(annotation.locator) &&
-      annotation.locator.kind !== "epub-text"
-    ) {
-      addValidationIssue(
-        issues,
-        "invalid-locator",
-        `${locatorPath}.kind`,
-        "locator kind must match book format",
-      );
-    }
+    validatePersistedLocator(annotation.locator, `${annotationPath}.locator`, issues, epub);
 
     if (!Array.isArray(annotation.sectionPath) || !annotation.sectionPath.every((part) => typeof part === "string")) {
       addValidationIssue(issues, "invalid-field", `${annotationPath}.sectionPath`, "sectionPath must be an array of strings");

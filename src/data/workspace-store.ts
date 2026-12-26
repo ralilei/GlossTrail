@@ -421,7 +421,7 @@ export class V3WorkspaceStore implements WorkspaceStore {
     try {
       const validated = validateWorkspaceMarkerV3(JSON.parse(decoder.decode(read.value)));
       if (validated.ok) {
-        if (snapshot) snapshot.bytes = Uint8Array.from(read.value);
+        if (snapshot) snapshot.bytes = new Uint8Array(read.value);
         return okResult(ctx.operationId, validated.value);
       }
       return failure(ctx, issueError('invalid or unknown V3 marker', [
@@ -452,6 +452,30 @@ export class V3WorkspaceStore implements WorkspaceStore {
       return failure(ctx, securityRejected('V3 workspace identity or ownership version changed'));
     }
     return marker;
+  }
+
+  // Only Book/State queries queued together may share workspace admission.
+  // Drop the entry BEFORE dispatch so neither later queries nor write checks
+  // can join an in-flight observation (even if a file silently changes).
+  private readonly queuedAdmissions = new WeakMap<AbortSignal, {
+    generation: number;
+    result: Promise<Result<WorkspaceMarkerV3>>;
+  }>();
+
+  private readyForRead(ctx: OperationContext): Promise<Result<WorkspaceMarkerV3>> {
+    const { signal, generation } = ctx;
+    if (ctx.bookId === undefined || operationContextError(ctx) || signal.aborted ||
+        this.recoveryMaintenance || !this.workspaceId) return this.ready(ctx);
+    const batch = this.queuedAdmissions.get(signal);
+    if (batch?.generation === generation) return batch.result;
+
+    const request = { ...ctx };
+    const result = Promise.resolve().then(() => {
+      if (this.queuedAdmissions.get(signal)?.result === result) this.queuedAdmissions.delete(signal);
+      return this.ready(request);
+    });
+    this.queuedAdmissions.set(signal, { generation, result });
+    return result;
   }
 
   private isOwnershipPath(path: string): boolean {
@@ -2647,7 +2671,7 @@ export class V3WorkspaceStore implements WorkspaceStore {
     const path = this.paths.v3BookPath(bookId, "books");
     if (typeof path !== "string") return failure(context, path);
 
-    const ready = await this.ready(context);
+    const ready = await this.readyForRead(context);
     if (!ready.ok) return failure(context, ready.error);
 
     const read = await this.readBookJson(context, path);
@@ -3081,7 +3105,7 @@ export class V3WorkspaceStore implements WorkspaceStore {
       return failure(ctx, createDomainError('cancelled'));
     }
 
-    const ready = await this.ready(ctx);
+    const ready = await this.readyForRead(ctx);
     if (!ready.ok) return failure(ctx, ready.error);
 
     // Tag failures of the canonical State port only; marker/admission errors still block the workspace.

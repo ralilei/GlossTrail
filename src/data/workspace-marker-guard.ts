@@ -1,6 +1,7 @@
 import type { VaultAdapter, VaultChange } from "./adapter-contracts";
 import { createDomainError, errorResult, isResult, okResult, securityRejected, type OperationContext, type Result } from "./contracts";
 import { workspacePaths } from "./v3-paths";
+import { equalBytes } from "./source-bytes";
 
 // The SDK can supply bytes from a different Window. Use the intrinsic brand
 // check without consulting a foreign value's own toStringTag getter.
@@ -64,7 +65,7 @@ export function watchWorkspaceMarker(vault: VaultAdapter, bookId?: string,
       return read;
     }
     if (ctx.signal.aborted) return errorResult(ctx.operationId, createDomainError("cancelled"));
-    if (!current() || read.value.length !== expected.length || !expected.every((byte, index) => read.value[index] === byte)) {
+    if (!current() || !equalBytes(expected, read.value)) {
       return changed();
     }
     return okResult(ctx.operationId, true);

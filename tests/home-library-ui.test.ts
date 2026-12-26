@@ -1189,6 +1189,41 @@ describe("home/library local page controller", () => {
     expect(document.activeElement).toBe(f.find("read:third"));
     f.ui.dispose(); expect(registered.size).toBe(0);
   });
+  it.each(["list", "grid"] as const)("keeps unchanged %s covers only for passive updates owned by this workspace", mode => {
+    const mounted = new Set<HTMLElement>(), releases = vi.fn();
+    const f = fixture([book("a"), book("b"), book("c")], {
+      preferences: { mode }, onOpenReview: vi.fn(),
+      mountCover(node) {
+        mounted.add(node);
+        return () => { expect(mounted.delete(node)).toBe(true); releases(); };
+      },
+    });
+    f.ui.showLibrary(); releases.mockClear();
+    const first = f.find("read:a"), changed = f.find("read:b");
+    f.ui.update({ ...f.snapshot, books: [book("a"), book("b", {
+      reading: ready({ hasHistory: true, hasResume: true, progress: 0.75 }),
+      notes: ready({ highlights: 2, withNotes: 1 }),
+    })] });
+    expect(f.find("read:a")).toBe(first); expect(changed.isConnected).toBe(false);
+    expect(f.find("read:b").getAttribute("aria-label")).toContain("75%");
+    if (mode === "list") expect(f.find("review:b")).toBeDefined();
+    expect(mounted.size).toBe(2); expect(releases).toHaveBeenCalledTimes(2);
+    expect([...mounted].every(node => node.isConnected)).toBe(true);
+
+    // A duplicate changes both identity labels even if the original row is unchanged.
+    const duplicate = [book("a"), book("b", { title: "a" })];
+    f.ui.update({ ...f.snapshot, books: duplicate });
+    expect(first.isConnected).toBe(false);
+    expect(f.find("read:a").getAttribute("aria-label")).toContain("Book ID: a");
+    const labeled = f.find("read:a");
+    f.ui.update({ ...f.snapshot, books: duplicate, status: "loading" });
+    expect(labeled.isConnected).toBe(false);
+    f.ui.update(f.snapshot); const old = f.find("read:a");
+    f.ui.update({ ...f.snapshot, workspaceKey: "other" });
+    expect(old.isConnected).toBe(false);
+    f.ui.dispose(); expect(mounted.size).toBe(0);
+  });
+
   it("opens the collection from its title and chevron without paging or view-all buttons", () => {
     const f = fixture([book('marked', { intent: ready({ wanted: true, completed: false }) }), book('unmarked')]);
     const link = f.find('all:wanted'); expect(link.closest('h2')).not.toBeNull();

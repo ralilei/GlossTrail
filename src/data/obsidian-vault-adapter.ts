@@ -4,8 +4,7 @@ import { createWorkspacePaths, portableSourcePathKey } from "./v3-paths";
 import { createDomainError, errorResult, invalidInput, isResult, isSafeRelativePath, okResult, operationContextError, securityRejected, unsupported, type DomainError, type OperationContext, type Result } from "./contracts";
 import { decodeBookRecordImportEvidence, recordImportTerminal, recordImportUuid } from "./book-record-import-evidence";
 import { recordImportPaths } from "./workspace-artifacts-record-import";
-import { authorityBytesEqual } from "./book-note-authority";
-import { matchesBookSource, sha256Hex } from "./source-bytes";
+import { equalBytes, matchesBookSource, sha256Hex } from "./source-bytes";
 import type { CreatedRecordWitness, AssetImportPublicationWitness, AssetImportWitnessRequest, AssetImportArtifactRemoval, AssetImportRetirementLease, BookRecordImportArtifactWitness, CompletedWorkspaceRecoveryRetirement, WorkspaceRecoveryRetirementLease, BootstrapPublicationWitness, BootstrapWitnessRequest, ExistingMarkdownActivationReceipt, LibraryRemovalActivation, RestoreArtifactRemoval, SettledWorkingCopyRemoval, WorkingCopyEvidence, VaultAdapter, VaultChange, VaultEntry } from "./adapter-contracts";
 import { captureBootstrapObjectWitness } from "./bootstrap-witness";
 import { captureAssetImportObjectWitness } from "./asset-import-witness";
@@ -323,8 +322,6 @@ export class ObsidianVaultAdapter implements VaultAdapter {
       const stamp = (node: TFile) => [node.stat.ctime, node.stat.mtime, node.stat.size];
       const unchanged = (node: TFile, before: ReturnType<typeof stamp>) =>
         stamp(node).every((value, index) => value === before[index]);
-      const equalBytes = (left: Uint8Array, right: Uint8Array) =>
-        left.length === right.length && left.every((byte, index) => byte === right[index]);
       const markerStat = stamp(marker);
       const bookStat = stamp(file);
 
@@ -540,17 +537,15 @@ export class ObsidianVaultAdapter implements VaultAdapter {
       }
     }
 
-    const equal = (left: Uint8Array, right: Uint8Array): boolean =>
-      left.length === right.length && left.every((byte, index) => byte === right[index]);
     const utf8Error = 'Markdown bytes cannot roundtrip exactly as UTF-8';
     const encoder = new TextEncoder();
     // Include BOM as content: both sides must round-trip their original bytes.
     const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-    let proposedText: string;
+    let expectedText: string, proposedText: string;
     try {
-      const expectedText = decoder.decode(expected);
+      expectedText = decoder.decode(expected);
       proposedText = decoder.decode(proposed);
-      if (!equal(encoder.encode(expectedText), expected) || !equal(encoder.encode(proposedText), proposed)) {
+      if (!equalBytes(encoder.encode(expectedText), expected) || !equalBytes(encoder.encode(proposedText), proposed)) {
         return errorResult(ctx.operationId, securityRejected(utf8Error));
       }
     } catch (cause) {
@@ -585,7 +580,7 @@ export class ObsidianVaultAdapter implements VaultAdapter {
         const raw = await this.vault.readBinary(file);
         Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!.call(raw);
         const actual = Uint8Array.from(new Uint8Array(raw));
-        return { verifiedCommitted: canonical() && equal(actual, proposed) };
+        return { verifiedCommitted: canonical() && equalBytes(actual, proposed) };
       } catch (inspectionError) {
         return { verifiedCommitted: false, inspectionError };
       }
@@ -616,11 +611,12 @@ export class ObsidianVaultAdapter implements VaultAdapter {
           return reject(createDomainError('conflict', { message: 'canonical text identity changed' }));
         }
         if (typeof current !== 'string') return reject(securityRejected('invalid process Markdown text'));
-        const currentBytes = encoder.encode(current);
-        if (decoder.decode(currentBytes) !== current) {
-          return reject(securityRejected('process Markdown text cannot roundtrip exactly as UTF-8'));
-        }
-        if (!equal(currentBytes, expected)) {
+        // expectedText already round-tripped byte-for-byte, including a BOM.
+        // An identical SDK string needs no second encoding of the entire note.
+        if (current !== expectedText) {
+          if (decoder.decode(encoder.encode(current)) !== current) {
+            return reject(securityRejected('process Markdown text cannot roundtrip exactly as UTF-8'));
+          }
           return reject(createDomainError('conflict', {
             message: 'Markdown bytes changed before conditional activation',
           }));
@@ -1254,7 +1250,7 @@ export class ObsidianVaultAdapter implements VaultAdapter {
       const readExact = async (path: string, expected: Uint8Array): Promise<boolean> => {
         const node = nodes.get(path) ?? null;
         return isFile(node) &&
-          authorityBytesEqual(new Uint8Array(await this.vault.readBinary(node)), expected);
+          equalBytes(new Uint8Array(await this.vault.readBinary(node)), expected);
       };
 
       if (sourceAbsent) {
@@ -1329,7 +1325,7 @@ export class ObsidianVaultAdapter implements VaultAdapter {
                 nodes.set(path, node);
               }
               ensureLive();
-              if (!authorityBytesEqual(new Uint8Array(await this.vault.readBinary(node)), bytes)) return stale();
+              if (!equalBytes(new Uint8Array(await this.vault.readBinary(node)), bytes)) return stale();
               ensureLive();
             } catch (cause) {
               throw new VaultLookupError(createDomainError('partial', {

@@ -94,6 +94,20 @@ describe("SW-01 ordinary SDK state update", () => {
       .toMatchObject({ ok: false, error: { code: "partial" } });
     expect(f.host.rename).not.toHaveBeenCalled(); expect(f.host.modifyBinary).not.toHaveBeenCalled();
   });
+  it("checks large SDK text exactly including the BOM, trailing bytes and lone surrogates", async () => {
+    const original = "\uFEFF" + "📖 中文\r\n".repeat(4096);
+    for (const current of [original, original.slice(1), original + "!", original + "\ud800"]) {
+      const f = hostFixture();
+      f.host.process.mockImplementationOnce(async (_file, transform) => {
+        const next = transform(current); f.data.bytes = encode(next); f.data.saves++; return next;
+      });
+      const result = await f.adapter.activateExistingReadingStateIfUnchanged!(path, encode(original), encode(original + "a"), context());
+      if (current === original) expect(result.ok).toBe(true);
+      else expect(result).toMatchObject({ ok: false, error: { code: current.endsWith("\ud800") ? "security-rejected" : "conflict" } });
+      expect(f.data.saves).toBe(Number(current === original));
+    }
+  });
+
   it("pins the original SDK method and receiver before canonical lookup", async () => {
     const f = hostFixture(), original = f.host.process;
     const replacement = vi.fn(async () => { throw new Error("replacement process must not run"); });
@@ -244,6 +258,30 @@ describe("SW-01 ordinary SDK state update", () => {
         expect([...vault.files.keys()].some(name => name.startsWith(`${V3_ARTIFACTS}/`))).toBe(true);
       }
     });
+
+  it("verifies all marker bytes after publishing a first state even with a short reported length", async () => {
+    const { vault, store } = await storeFixture();
+    vault.files.delete(path);
+    const read = vault.read.bind(vault);
+    let published = false;
+    vault.hook = (call, phase) => {
+      if (call.method === "rename" && call.next === path && phase === "after") {
+        published = true;
+        vault.files.set(V3_MARKER, new Uint8Array([...vault.files.get(V3_MARKER)!, 88]));
+      }
+    };
+    vault.read = async (key, ctx) => {
+      const result = await read(key, ctx);
+      if (published && key === V3_MARKER && result.ok) {
+        Object.defineProperty(result.value, "length", { value: result.value.byteLength - 1 });
+      }
+      return result;
+    };
+    const result = await store.writeState({ bookId: "book-A", precondition: { kind: "create" }, payload: state() }, context());
+    expect(published).toBe(true);
+    expect([...vault.files.get(path)!]).toEqual([...encode(state())]);
+    expect(result).toMatchObject({ ok: false, error: { code: "partial" } });
+  });
 
   it("does not accept a short reported length hiding extra state bytes after activation", async () => {
     const { vault, store } = await storeFixture();

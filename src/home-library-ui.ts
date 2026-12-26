@@ -239,6 +239,10 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   const searchResults = make("div", "obe-home-library-search-results", searchPanel);
   let page: HTMLElement, results: HTMLElement | null = null, firstRead: HTMLElement | null = null;
   let listedBatch: { list: HTMLElement; books: readonly HomeLibraryBook[]; shown: number; more: HTMLButtonElement } | null = null;
+  // Only the current list owns these nodes. Home and search have separate
+  // placements and lifetimes, even when they show the very same Book.
+  type LibraryCard = { article: HTMLElement; signature: string; release?: () => void };
+  let libraryCards = new Map<string, LibraryCard>();
   let firstReadLayer: { close(): void } | null = null;
   interface SearchState {
     trigger: string | null;
@@ -383,11 +387,13 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   function anchorNode(parent: HTMLElement, anchor: HomeLibraryAnchor | null): HTMLElement | null {
     if (!anchor) return null;
     const nodes = itemElements(parent);
-    for (const id of [anchor.bookId, ...anchor.neighbors]) {
-      const node = anchor.shelf && nodes.find(item => item.dataset.bookId === id && item.closest<HTMLElement>("[data-shelf]")?.dataset.shelf === anchor.shelf)
-        || nodes.find(item => item.dataset.bookId === id);
-      if (node) return node;
-    }
+    const locate = (id: string) => anchor.shelf && nodes.find(item => item.dataset.bookId === id &&
+      item.closest<HTMLElement>("[data-shelf]")?.dataset.shelf === anchor.shelf) || nodes.find(item => item.dataset.bookId === id);
+    const exact = locate(anchor.bookId);
+    if (exact || !nodes.length || !anchor.neighbors.length) return exact ?? null;
+    // Most neighbors can be outside the mounted batch after changing a filter.
+    const mounted = new Set(nodes.map(item => item.dataset.bookId));
+    for (const id of anchor.neighbors) if (mounted.has(id)) return locate(id) ?? null;
     return null;
   }
   function capturePosition(preferred?: string): HomeLibraryPosition {
@@ -522,6 +528,8 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   }
   function releaseCovers() {
     for (const cleanup of coverCleanups.splice(0)) cleanup();
+    for (const entry of libraryCards.values()) entry.release?.();
+    libraryCards.clear();
   }
   function cover(parent: HTMLElement, book: HomeLibraryBook, cleanupsForCover = coverCleanups) {
     const node = make("div", "obe-home-library-cover", parent); node.setAttribute("aria-hidden", "true");
@@ -558,13 +566,30 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     const node = button(parent, text("More actions for {0}", book.title), "book-menu", "ellipsis", `menu:${book.bookId}`);
     node.dataset.book = book.bookId; node.setAttribute("aria-haspopup", "menu"); node.setAttribute("aria-expanded", "false");
   }
-  function card(parent: HTMLElement, book: HomeLibraryBook, kind: "continue" | "wish" | "history" | "grid" | "list") {
+  function card(parent: HTMLElement, book: HomeLibraryBook, kind: "continue" | "wish" | "history" | "grid" | "list",
+    previous?: Map<string, LibraryCard>) {
+    const listed = kind === "grid" || kind === "list";
+    // All controls use delegated events and resolve their Book from the latest
+    // snapshot. Only the rendered fields determine whether the DOM can stay.
+    const signature = listed ? JSON.stringify([kind, book.title, book.authors, identityLabel(book), progress(book),
+      kind === "list" && book.notes.status === "ready" ? [book.notes.value.highlights, book.notes.value.withNotes] : null]) : "";
+    const retained = previous?.get(book.bookId);
+    if (previous && retained && retained.signature === signature) {
+      previous.delete(book.bookId);
+      libraryCards.set(book.bookId, retained);
+      parent.append(retained.article);
+      return;
+    }
     const compactWantedCard = kind === "wish" && parent.dataset.shelf === "wanted";
     const article = make("article", `obe-home-library-book obe-home-library-${kind === "list" ? "list-row" : `${kind}-card`}`, parent); article.dataset.bookId = book.bookId;
     if (compactWantedCard) article.classList.add("obe-home-library-wanted-card");
     const read = button(article, text("Read {0}: {1}", book.title, progress(book)), "read", undefined, `read:${book.bookId}`);
     read.className = "obe-home-library-read-target"; read.replaceChildren(); read.dataset.book = book.bookId;
-    cover(read, book);
+    if (listed) {
+      const cleanup: Array<() => void> = [];
+      cover(read, book, cleanup);
+      libraryCards.set(book.bookId, { article, signature, release: cleanup[0] });
+    } else cover(read, book);
     if (kind === "grid" || kind === "wish") {
       if (compactWantedCard) {
         const status = make("div", "obe-home-library-wanted-status", article);
@@ -817,11 +842,11 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     const content = make("div", "obe-home-library-removed-content", panel);
     notImportedView(content, true);
   }
-  function libraryView() {
+  function libraryView(previous?: Map<string, LibraryCard>) {
     libraryHeader();
     const panel = make("div", "obe-home-library-panel", page);
     notifications(panel);
-    results = make("div", "obe-home-library-results", panel); renderResults();
+    results = make("div", "obe-home-library-results", panel); renderResults(previous);
   }
   function selection(withNotes = session.withNotes) {
     return select({ ...session, query: "", withNotes });
@@ -942,7 +967,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
       if (badge) { badge.textContent = String(count); badge.hidden = count === 0; }
     }
   }
-  function renderResults() {
+  function renderResults(previous?: Map<string, LibraryCard>) {
     if (!results) return;
     listedBatch = null;
     results.replaceChildren();
@@ -969,7 +994,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     }
     const list = make("div", `obe-home-library-${session.mode === "grid" ? "grid" : "list"}`, results);
     const shown = selected.books.slice(0, limit);
-    for (const book of shown) card(list, book, session.mode);
+    for (const book of shown) card(list, book, session.mode, previous);
     if (!session.withNotes && session.mode === "list") requestNoteSummaries(shown);
     if (selected.books.length > limit) {
       const more = button(results, moreBooksLabel(shown.length, selected.books.length), "more-results", undefined, "more-results", true);
@@ -1461,7 +1486,10 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
       const busy = make("p", "obe-home-library-notice", panel, text("Working…")); busy.setAttribute("role", "status");
     }
   }
-  function render(position: HomeLibraryPosition = notImportedActive ? notImportedPosition : session[session.route], focus = false) {
+  function render(position: HomeLibraryPosition = notImportedActive ? notImportedPosition : session[session.route], focus = false,
+    reuseList = false) {
+    const previous = reuseList && libraryCards.size ? libraryCards : undefined;
+    if (previous) libraryCards = new Map();
     releaseCovers(); results = null; listedBatch = null;
     if (notImportedActive) notImportedPosition = position;
     page = make("div", `obe-home-library-page obe-home-library-${firstRead ? "home" : session.route}-page`);
@@ -1471,7 +1499,11 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     let homePending = false;
     if (firstRead) homeView();
     else if (notImportedActive) removedManagementView();
-    else if (homeSurface) homePending = homeView() === true; else libraryView();
+    else if (homeSurface) homePending = homeView() === true;
+    else {
+      try { libraryView(previous); }
+      finally { if (previous) for (const entry of previous.values()) entry.release?.(); }
+    }
     if (searchState) byFocus(searchState.trigger)?.setAttribute("aria-expanded", "true");
     if (hostAction || notImportedAction) disableHostActions();
     resize(); restorePosition(position, focus);
@@ -2204,6 +2236,11 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     update(next) {
       if (!current()) return;
       const oldWorkspace = snapshot.workspaceKey, focused = ownsPassiveFocus();
+      // Source refresh always passes through loading and retires the old cover
+      // host. Explicit mode, locale and workspace changes also remount normally.
+      const reuseList = !firstRead && !notImportedActive && session.route === "library" && oldWorkspace === next.workspaceKey
+        && snapshot.status === "ready" && next.status === "ready" && !menu && !hiddenNativeMenu
+        && !hostAction && !notImportedAction && scroll.getAttribute("aria-busy") === "false";
       const registryChanged = (notImportedActive || vaultDrawer?.isOpen) &&
         notImportedRegistryFingerprint(snapshot.books) !== notImportedRegistryFingerprint(next.books);
       const position = capturePosition(menu?.bookId);
@@ -2233,7 +2270,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
       }
       const bookMenu = menu ?? hiddenNativeMenu;
       if (bookMenu?.bookId && !bookById(bookMenu.bookId)) { closeMenu(false); position.focus = bookMenu.trigger; }
-      render(position, focused && !menu && !searchState);
+      render(position, focused && !menu && !searchState, reuseList);
       if (menu) renderMenu();
       if (searchState) renderSearchResults();
       if (registryChanged && vaultDrawer?.isOpen) vaultDrawer.refresh();

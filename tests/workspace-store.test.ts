@@ -531,6 +531,48 @@ const createState = { bookId: "book-1", precondition: { kind: "create" as const 
 const createBook = { bookId: "book-1", precondition: { kind: "create" as const }, payload: book };
 
 describe("G2 V3 paths and WorkspaceStore", () => {
+  it("shares only undispatched library marker reads, leaving every Book and State independent", async () => {
+    const vault = seeded(), store = new V3WorkspaceStore(vault);
+    const markerPath = "ob-ebook/workspace/workspace.json";
+    expect((await store.validateExistingWorkspace(context)).ok).toBe(true);
+    const ids = ["first", "second", "third", "fourth"];
+    for (const bookId of ids) {
+      vault.files.set(`ob-ebook/workspace/books/${bookId}.json`, text.encode(JSON.stringify({ ...book, bookId })));
+      vault.files.set(`ob-ebook/workspace/states/${bookId}.json`, text.encode(JSON.stringify({ ...state, bookId })));
+    }
+    vault.calls.length = 0;
+    const results = await Promise.all(ids.flatMap(bookId => [
+      store.readBook(bookId, { ...context, bookId, operationId: "book-" + bookId }),
+      store.readState(bookId, { ...context, bookId, operationId: "state-" + bookId }),
+    ]));
+    expect(results.map(result => result.operationId)).toEqual(ids.flatMap(id => ["book-" + id, "state-" + id]));
+    expect(results.map(result => result.ok && result.value.bookId)).toEqual(ids.flatMap(id => [id, id]));
+    expect(vault.calls.filter(call => call === "read:" + markerPath)).toHaveLength(1);
+    expect(vault.calls.filter(call => call.startsWith("read:"))).toHaveLength(9);
+
+    vault.calls.length = 0;
+    const request = { ...context, bookId: ids[0] };
+    await Promise.all([store.readBook(ids[0], request), store.readBook(ids[0], { ...request, generation: 1 }),
+      store.readBook(ids[0], { ...request, signal: new AbortController().signal })]);
+    expect(vault.calls.filter(call => call === "read:" + markerPath)).toHaveLength(3);
+
+    const read = vault.read.bind(vault);
+    let release!: () => void, started!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const dispatched = new Promise<void>(resolve => { started = resolve; });
+    vi.spyOn(vault, "read").mockImplementationOnce(async (path, ctx) => {
+      const captured = await read(path, ctx);
+      started(); await held; return captured;
+    });
+    const first = store.readBook(ids[0], request);
+    await dispatched;
+    vault.files.set(markerPath, text.encode(JSON.stringify({ ...marker, workspaceId: "changed" })));
+    const later = store.readState(ids[0], request);
+    release();
+    expect((await first).ok).toBe(true);
+    expect(await later).toMatchObject({ ok: false, error: { code: "security-rejected" } });
+  });
+
   it("rejects traversal, absolute paths, unknown roots and invalid IDs", () => {
     for (const value of ["../library/a.epub", "/library/a.epub", "library/../x", "library//x", "library/\\x", "file:///x", "legacy/a", "workspace/../../x"]) {
       expect(v3VaultPath(value)).not.toEqual(expect.any(String));

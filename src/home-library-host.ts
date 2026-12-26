@@ -143,6 +143,8 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     if (!owns()) return;
     const row = rows.get(task.id)!;
     const readBook = Promise.resolve().then(() => {
+      // A newer refresh can supersede this task before either read starts.
+      if (!owns()) return;
       const request = context("book", task.id);
       const witness = options.captureCoverBookWitness?.(task.id);
       const result = options.service.loadBook(task.id, request);
@@ -159,7 +161,8 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     });
     const [book, state] = await Promise.all([
       readBook.catch(error => error as unknown),
-      Promise.resolve().then(() => options.service.loadReadingState(task.id, context("state", task.id))).catch(error => error as unknown),
+      Promise.resolve().then(() => owns() ? options.service.loadReadingState(task.id, context("state", task.id)) : undefined)
+        .catch(error => error as unknown),
     ]);
     if (!owns()) return;
     const bookFailed = (error: unknown) => {
