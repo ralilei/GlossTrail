@@ -56,27 +56,41 @@ export async function readLibraryBookCover(
   return okResult(context.operationId, result.value);
 }
 
+function commonIdPrefixLength(left: string, right?: string): number {
+  if (right === undefined) return 0;
+  const limit = Math.min(left.length, right.length);
+  let length = 0;
+  while (length < limit && left.charCodeAt(length) === right.charCodeAt(length)) length++;
+  return length;
+}
+
 /** Group by displayed metadata, not by the filtered result order or a transient row number. */
 export function libraryIdentityLabels(books: readonly BookSummary[]): ReadonlyMap<string, string> {
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, Set<string>>();
   for (const book of books) {
     if (typeof book.bookId !== "string") continue;
     const metadata = book.metadata as { title?: unknown; authors?: unknown } | undefined;
     const title = typeof metadata?.title === "string" ? metadata.title : "";
     const authors = Array.isArray(metadata?.authors) ? metadata.authors.filter((author) => typeof author === "string").join(", ") : "";
     const key = JSON.stringify([title, authors].map((value) => value.normalize("NFKC").replace(/\s+/gu, " ").trim()));
-    const group = groups.get(key) || [];
-    if (!group.includes(book.bookId)) group.push(book.bookId);
-    groups.set(key, group);
+    let group = groups.get(key);
+    if (!group) { group = new Set(); groups.set(key, group); }
+    group.add(book.bookId);
   }
   const labels = new Map<string, string>();
-  for (const ids of groups.values()) {
-    if (ids.length < 2) continue;
-    for (const id of ids) {
-      let length = Math.min(8, id.length);
-      while (length < id.length && ids.some((other) => other !== id && other.slice(0, length) === id.slice(0, length))) length++;
-      labels.set(id, id.slice(0, length));
+  for (const group of groups.values()) {
+    if (group.size < 2) continue;
+    // Only immediate neighbors can share the longest prefix in code-unit order.
+    const sorted = [...group].sort();
+    const lengths = new Map<string, number>();
+    let previous = 0;
+    for (let at = 0; at < sorted.length; at++) {
+      const id = sorted[at];
+      const next = commonIdPrefixLength(id, sorted[at + 1]);
+      lengths.set(id, Math.max(8, Math.max(previous, next) + 1));
+      previous = next;
     }
+    for (const id of group) labels.set(id, id.slice(0, lengths.get(id)));
   }
   return labels;
 }

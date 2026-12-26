@@ -314,7 +314,11 @@ export async function measure(options) {
       if (traceDirs.length !== 1) throw new Error("missing/ambiguous artifact initialization evidence");
       const initialization = json(path.join(trace, traceDirs[0], "artifact-initialization.json"));
       if (initialization.status !== "PASS" || initialization.sha256 !== artifact.sha256
-        || initialization.bridgedExternals?.length !== 1 || initialization.bridgedExternals[0] !== "obsidian") throw new Error("artifact identity or external policy mismatch");
+        || !Array.isArray(initialization.bridgedExternals) || !initialization.bridgedExternals.length
+        || initialization.bridgedExternals.some(name => name !== "obsidian")
+        || !Array.isArray(initialization.rejectedExternals) || initialization.rejectedExternals.includes("obsidian")) {
+        throw new Error("artifact identity or external policy mismatch");
+      }
       if (hash(readFileSync(baseline.path)) !== baseline.sha256 || !stable([artifact])) throw new Error("fixture/artifact changed during measurement");
       process.stdout.write(`Measured ${profile} ${mobile ? "mobile" : "desktop"} sample ${sampleIndex + 1}/${options.samples}` + "\n");
     }

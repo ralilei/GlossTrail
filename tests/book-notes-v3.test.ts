@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const Buffer = (globalThis as unknown as { Buffer: { from(text: string): Uint8Array } }).Buffer;
 import { inspectBookNoteIdentityV3, parseBookNoteV3, patchBookNoteUnitV3 } from "../src/data/book-notes-v3";
@@ -17,6 +17,25 @@ function unit(id: string, body: string, eol = "\n", finalEol = eol): string {
 }
 
 describe("UT-004 frozen V3 note wire", () => {
+  it("dispatches a bounded hash window and keeps physical order across completion timing", async () => {
+    const original = crypto.subtle.digest.bind(crypto.subtle);
+    let active = 0, peak = 0;
+    const digest = vi.spyOn(crypto.subtle, "digest").mockImplementation(async (type, data) => {
+      active++;
+      peak = Math.max(peak, active);
+      try { return await original(type, data); }
+      finally { active--; }
+    });
+    const ids = Array.from({ length: 65 }, (_, at) => `123e4567-e89b-12d3-a456-${(at + 1).toString(16).padStart(12, "0")}`);
+    try {
+      const output = await parseBookNoteV3(utf8(header() + ids.map(id => unit(id, "摘录 📚")).join("")), bookId);
+      expect(output.ok).toBe(true);
+      if (output.ok) expect(output.value.units.map(value => value.annotationId)).toEqual(ids);
+      expect(digest).toHaveBeenCalledTimes(65);
+      expect(peak).toBeGreaterThan(1); expect(peak).toBeLessThanOrEqual(16);
+      expect(active).toBe(0);
+    } finally { digest.mockRestore(); }
+  });
   it("hashes raw Unicode UTF-8 bytes, including both marker EOLs, for LF and CRLF", async () => {
     for (const [eol, expected] of [
       ["\n", "sha256:f864edb138ba33337dc1ea09ff6d95c431d3e8d37eb6b5ac2ee734856c6c9ae9"],

@@ -1,8 +1,8 @@
 import { isStableId, type JsonObject } from "./contracts";
 import { createBookNoteBacklinkV3, inspectBookNoteBacklinkV3, parseBookNoteBacklinkV3 } from "./book-note-backlink-v3";
-import { parseBookNoteV3, parseBookNoteV3Document, type NoteUnitV3 } from "./book-notes-v3";
+import { parseBookNoteV3Document, type NoteUnitV3, type ParsedBookNoteV3Document } from "./book-notes-v3";
 import {
-  invalidNote, noteMarkdownParser, notePhysicalLines, noteUtf8Decoder, spliceNoteBytes,
+  invalidNote, noteMarkdownParser, noteMarkdownBlockParser, notePhysicalLines, noteUtf8Decoder, spliceNoteBytes,
   type NoteOutcome, type NotePhysicalLine,
 } from "./book-notes-v3-markdown";
 import {
@@ -16,6 +16,8 @@ const NOTE_MARKER = /^<!-- ob-ebook:note:(start|end) annotationId="([0-9a-f-]+)"
 const NOTE_PREFIX = /^\s*<!--\s*ob-ebook:note\b/;
 const BLANK = /^[ \t]*$/;
 const QUOTE_ROW = /^ {0,3}>[ \t]?/;
+/** A single canonical paragraph whose characters cannot introduce Markdown syntax. */
+const PLAIN_QUOTE = /^> ([\p{L}\p{Extended_Pictographic}][\p{L}\p{M}\p{N}\p{Extended_Pictographic}\u200d.,:，。！？；：、… ]*)$/u;
 
 export interface NoteByteSpanV3 { start: number; end: number }
 export interface NoteSlotSpansV3 extends NoteByteSpanV3 {
@@ -55,58 +57,59 @@ function isBlankLine(line: NotePhysicalLine): boolean {
   return BLANK.test(line.text);
 }
 
+const allowedQuoteBlocks = new Set(["blockquote_open", "blockquote_close", "paragraph_open", "paragraph_close", "inline"]);
+const allowedQuoteChildren = new Set(["text", "softbreak", "hardbreak"]);
+const allowedBacklinkLabelTokens = new Set(["text", "code_inline", "em_open", "em_close", "strong_open", "strong_close"]);
+
 function provenExcerpt(
   lines: readonly NotePhysicalLine[],
   quoteStart: number,
   quoteEnd: number,
-  quoteMarkdown: string,
+  tokens: ReturnType<typeof noteMarkdownParser.parse>,
   documentEnvironment: Record<string, unknown>,
 ): string | undefined {
-  const tokens = noteMarkdownParser.parse(quoteMarkdown, documentEnvironment);
-  const allowedBlockTokens = new Set([
-    "blockquote_open",
-    "blockquote_close",
-    "paragraph_open",
-    "paragraph_close",
-    "inline",
-  ]);
-  const allowedInlineChildren = new Set(["text", "softbreak", "hardbreak"]);
   const blockquoteOpens = tokens.filter((token) => token.type === "blockquote_open");
-  if (blockquoteOpens.length !== 1 || tokens.some((token) => !allowedBlockTokens.has(token.type))) {
+  if (blockquoteOpens.length !== 1 || tokens.some((token) => !allowedQuoteBlocks.has(token.type))) {
     return undefined;
   }
 
   const inlineTokens = tokens.filter((token) => token.type === "inline");
   for (const token of inlineTokens) {
     if (
-      token.children?.some((child) => !allowedInlineChildren.has(child.type))
+      token.children?.some((child) => !allowedQuoteChildren.has(child.type))
     ) {
       return undefined;
     }
   }
 
-  const decodedRows: string[] = [];
-  const rowEols: string[] = [];
+  const parts: string[] = [];
+  let inlineIndex = 0;
   for (let absoluteIndex = quoteStart; absoluteIndex < quoteEnd; absoluteIndex += 1) {
     const line = lines[absoluteIndex];
     const row = line.text.replace(QUOTE_ROW, "");
-    if (row.trim().length > 0 && !inlineTokens.some((token) => token.map
-      && token.map[0] <= absoluteIndex - quoteStart && absoluteIndex - quoteStart < token.map[1])) return undefined;
+    if (row.trim().length > 0) {
+      const relative = absoluteIndex - quoteStart;
+      for (; inlineIndex < inlineTokens.length; inlineIndex++) {
+        const map = inlineTokens[inlineIndex].map;
+        if (map && relative < map[1]) break;
+      }
+      const map = inlineTokens[inlineIndex]?.map;
+      if (!map || relative < map[0]) return undefined;
+    }
     if (/^ {0,3}>\t/.test(line.text) || row.includes("\u0000")) return undefined;
 
-    const rowTokens = noteMarkdownParser.parseInline(row, documentEnvironment);
-    const children = rowTokens[0]?.children;
-    if (!children || children.some((token) => token.type !== "text")) return undefined;
-    decodedRows.push(children.map((token) => token.content).join(""));
-    if (absoluteIndex + 1 < quoteEnd) rowEols.push(line.eol);
+    const plain = PLAIN_QUOTE.exec(line.text)?.[1];
+    if (row === "" || plain && !plain.endsWith(" ")) {
+      parts.push(row);
+    } else {
+      const rowTokens = noteMarkdownParser.parseInline(row, documentEnvironment);
+      const children = rowTokens[0]?.children;
+      if (!children || children.some((token) => token.type !== "text")) return undefined;
+      for (const child of children) parts.push(child.content);
+    }
+    if (absoluteIndex + 1 < quoteEnd) parts.push(line.eol);
   }
-
-  if (decodedRows.length === 0) return "";
-  let excerpt = decodedRows[0];
-  for (let index = 1; index < decodedRows.length; index += 1) {
-    excerpt += rowEols[index - 1] + decodedRows[index];
-  }
-  return excerpt;
+  return parts.join("");
 }
 
 /** Wire-valid does not imply semantically writable. */
@@ -123,16 +126,16 @@ export async function parseSemanticBookNoteV3(
   const wireResult = await parseBookNoteV3Document(bytes, bookId, documentEnvironment);
   if (!wireResult.ok) return wireResult;
 
-  const wire = wireResult.value;
-  const lines = wire.lines;
-  const startLineByByte = new Map<number, number>();
-  const endLineByByte = new Map<number, number>();
-  for (let index = 0; index < lines.length; index += 1) {
-    // Map insertion order intentionally makes later equal boundaries authoritative.
-    startLineByByte.set(lines[index].start, index);
-    endLineByByte.set(lines[index].end, index);
-  }
+  return parseSemanticDocument(wireResult.value, bookId, workspaceId, documentEnvironment);
+}
 
+function parseSemanticDocument(
+  wire: ParsedBookNoteV3Document,
+  bookId: string,
+  workspaceId: string,
+  documentEnvironment: Record<string, unknown>,
+): NoteOutcome<ParsedSemanticBookNoteV3> {
+  const lines = wire.lines;
   const markersByAnnotationId = new Map<string, number[]>();
   const owners = wire.parsed.units;
   let ownerCursor = 0;
@@ -151,16 +154,17 @@ export async function parseSemanticBookNoteV3(
   }
 
   const semanticUnits: SemanticNoteUnitV3[] = [];
+  const knownFooters = new Set<string>();
+  let physicalIndex = wire.bodyStart;
   for (const unit of wire.parsed.units) {
-    const startIndex = startLineByByte.get(unit.start);
-    const closingIndex = endLineByByte.get(unit.end);
-    if (
-      startIndex === undefined ||
-      closingIndex === undefined ||
-      closingIndex <= startIndex
-    ) {
+    while (physicalIndex < lines.length && lines[physicalIndex].start < unit.start) physicalIndex++;
+    const startIndex = physicalIndex;
+    while (physicalIndex < lines.length && lines[physicalIndex].end < unit.end) physicalIndex++;
+    const closingIndex = physicalIndex;
+    if (lines[startIndex]?.start !== unit.start || lines[closingIndex]?.end !== unit.end || closingIndex <= startIndex) {
       return invalidNote("invalid unit line boundaries");
     }
+    physicalIndex++;
 
     const dividerIndex = closingIndex - 1;
     const blankBeforeDividerIndex = dividerIndex - 1;
@@ -178,48 +182,43 @@ export async function parseSemanticBookNoteV3(
     }
 
     const backlinkLine = lines[backlinkIndex];
-    const backlinkTokens = noteMarkdownParser.parse(backlinkLine.text, {});
-    if (
-      backlinkTokens.length !== 3 ||
-      backlinkTokens[0].type !== "paragraph_open" ||
-      backlinkTokens[1].type !== "inline" ||
-      backlinkTokens[2].type !== "paragraph_close"
-    ) {
-      return invalidNote("backlink is not one paragraph");
-    }
+    const expectedBacklink = { workspaceId, bookId, annotationId: unit.annotationId };
+    const canonicalBacklink = createBookNoteBacklinkV3(expectedBacklink);
+    if (!canonicalBacklink.ok) return canonicalBacklink;
+    // The canonical serializer uses stable ASCII IDs and no Markdown escapes.
+    // User-edited labels or destinations still go through the full grammar.
+    if (backlinkLine.text !== `[返回原文](${canonicalBacklink.value})`) {
+      const backlinkTokens = noteMarkdownParser.parse(backlinkLine.text, {});
+      if (
+        backlinkTokens.length !== 3 ||
+        backlinkTokens[0].type !== "paragraph_open" ||
+        backlinkTokens[1].type !== "inline" ||
+        backlinkTokens[2].type !== "paragraph_close"
+      ) {
+        return invalidNote("backlink is not one paragraph");
+      }
 
-    const backlinkInline = backlinkTokens[1];
-    const backlinkChildren = backlinkInline.children ?? [];
-    const linkOpen = backlinkChildren[0];
-    const linkClose = backlinkChildren[backlinkChildren.length - 1];
-    const labelTokenTypes = new Set([
-      "text",
-      "code_inline",
-      "em_open",
-      "em_close",
-      "strong_open",
-      "strong_close",
-    ]);
-    if (
-      !backlinkLine.text.startsWith("[") ||
-      !linkOpen ||
-      linkOpen.type !== "link_open" ||
-      !linkClose ||
-      linkClose.type !== "link_close" ||
-      backlinkChildren.slice(1, -1).some((token) => !labelTokenTypes.has(token.type)) ||
-      linkOpen.attrs?.some(([key]) => key !== "href")
-    ) {
-      return invalidNote("backlink requires one inline return link");
-    }
+      const backlinkInline = backlinkTokens[1];
+      const backlinkChildren = backlinkInline.children ?? [];
+      const linkOpen = backlinkChildren[0];
+      const linkClose = backlinkChildren[backlinkChildren.length - 1];
+      if (
+        !backlinkLine.text.startsWith("[") ||
+        !linkOpen ||
+        linkOpen.type !== "link_open" ||
+        !linkClose ||
+        linkClose.type !== "link_close" ||
+        backlinkChildren.slice(1, -1).some((token) => !allowedBacklinkLabelTokens.has(token.type)) ||
+        linkOpen.attrs?.some(([key]) => key !== "href")
+      ) {
+        return invalidNote("backlink requires one inline return link");
+      }
 
-    const href = linkOpen.attrGet("href");
-    if (typeof href !== "string") return invalidNote("backlink has no string URI");
-    const backlinkResult = parseBookNoteBacklinkV3(href, {
-      workspaceId,
-      bookId,
-      annotationId: unit.annotationId,
-    });
-    if (!backlinkResult.ok) return backlinkResult;
+      const href = linkOpen.attrGet("href");
+      if (typeof href !== "string") return invalidNote("backlink has no string URI");
+      const backlinkResult = parseBookNoteBacklinkV3(href, expectedBacklink);
+      if (!backlinkResult.ok) return backlinkResult;
+    }
 
     if (backlinkIndex - 1 <= startIndex || !isBlankLine(lines[backlinkIndex - 1])) {
       return invalidNote("footer and backlink need a blank separator");
@@ -230,19 +229,22 @@ export async function parseSemanticBookNoteV3(
     }
 
     const footerLine = lines[footerIndex];
-    const footerMatch = footerLine.text.match(/^\*(.+) · (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC\*$/);
-    const footerTokens = noteMarkdownParser.parse(footerLine.text, {});
-    const footerInline = footerTokens.length === 3 ? footerTokens[1] : undefined;
-    const footerChildren = footerInline?.children;
-    if (
-      !footerMatch ||
-      !isAnnotationCreatedAtV3(`${footerMatch[2]}T${footerMatch[3]}:00Z`) ||
-      footerTokens.length !== 3 ||
-      footerTokens[0].type !== "paragraph_open" ||
-      footerChildren?.[0]?.type !== "em_open" ||
-      footerChildren[footerChildren.length - 1]?.type !== "em_close"
-    ) {
-      return invalidNote("unit requires an emphasis chapter and absolute UTC minute footer");
+    if (!knownFooters.has(footerLine.text)) {
+      const footerMatch = footerLine.text.match(/^\*(.+) · (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC\*$/);
+      const footerTokens = noteMarkdownParser.parse(footerLine.text, {});
+      const footerInline = footerTokens.length === 3 ? footerTokens[1] : undefined;
+      const footerChildren = footerInline?.children;
+      if (
+        !footerMatch ||
+        !isAnnotationCreatedAtV3(`${footerMatch[2]}T${footerMatch[3]}:00Z`) ||
+        footerTokens.length !== 3 ||
+        footerTokens[0].type !== "paragraph_open" ||
+        footerChildren?.[0]?.type !== "em_open" ||
+        footerChildren[footerChildren.length - 1]?.type !== "em_close"
+      ) {
+        return invalidNote("unit requires an emphasis chapter and absolute UTC minute footer");
+      }
+      if (knownFooters.size < 64) knownFooters.add(footerLine.text);
     }
 
     let quoteStart = startIndex + 1;
@@ -255,17 +257,21 @@ export async function parseSemanticBookNoteV3(
     }
     if (quoteEnd === quoteStart) return invalidNote("unit is missing its readable blockquote");
 
-    const quoteMarkdown = lines
-      .slice(quoteStart, quoteEnd)
-      .map((line) => line.text + line.eol)
-      .join("");
-    const quoteTokens = noteMarkdownParser.parse(quoteMarkdown, {});
-    if (
-      quoteTokens[0]?.type !== "blockquote_open" ||
-      quoteTokens[quoteTokens.length - 1]?.type !== "blockquote_close" ||
-      quoteTokens.filter((token) => token.type === "blockquote_open" && token.level === 0).length !== 1
-    ) {
-      return invalidNote("quotation is not a single readable blockquote");
+    const plainQuote = quoteEnd === quoteStart + 1 && PLAIN_QUOTE.exec(lines[quoteStart].text)?.[1];
+    let quoteTokens: ReturnType<typeof noteMarkdownParser.parse> | undefined;
+    if (!plainQuote || plainQuote.endsWith(" ")) {
+      const quoteMarkdown = lines
+        .slice(quoteStart, quoteEnd)
+        .map((line) => line.text + line.eol)
+        .join("");
+      quoteTokens = noteMarkdownParser.parse(quoteMarkdown, documentEnvironment);
+      if (
+        quoteTokens[0]?.type !== "blockquote_open" ||
+        quoteTokens[quoteTokens.length - 1]?.type !== "blockquote_close" ||
+        quoteTokens.filter((token) => token.type === "blockquote_open" && token.level === 0).length !== 1
+      ) {
+        return invalidNote("quotation is not a single readable blockquote");
+      }
     }
 
     if (
@@ -311,7 +317,7 @@ export async function parseSemanticBookNoteV3(
       const headingLine = lines[openingIndex + 1];
       const ownedBlankLine = lines[openingIndex + 2];
       const firstAfterCloseLine = lines[closingIndex + 1];
-      const headingTokens = noteMarkdownParser.parse(headingLine.text, {});
+      const headingTokens = noteMarkdownBlockParser.parse(headingLine.text, {});
       if (
         headingLine.eol.length === 0 ||
         headingTokens.length !== 3 ||
@@ -350,13 +356,13 @@ export async function parseSemanticBookNoteV3(
       };
     }
 
-    const excerpt = provenExcerpt(
+    const excerpt = quoteTokens ? provenExcerpt(
       lines,
       quoteStart,
       quoteEnd,
-      quoteMarkdown,
+      quoteTokens,
       documentEnvironment,
-    );
+    ) : plainQuote || undefined;
     const quoteFirstLine = lines[quoteStart];
     const quoteLastLine = lines[quoteEnd - 1];
     const semanticUnit: SemanticNoteUnitV3 = {
@@ -423,6 +429,25 @@ function closureNoteUtf16PrefixBytesV3(text: string, offset: number): number {
   return encoder.encode(text.slice(0, offset)).length;
 }
 
+function applyClosureNoteSplices(bytes: Uint8Array, splices: readonly ClosureNoteByteSpliceV3[]): Uint8Array {
+  if (splices.length === 0) return bytes;
+  // Callers discover the header and backlink spans in physical document order.
+  const length = bytes.byteLength + splices.reduce((delta, splice) =>
+    delta + splice.replacement.byteLength - (splice.end - splice.start), 0);
+  const result = new Uint8Array(length);
+  let sourceOffset = 0, targetOffset = 0;
+  for (const splice of splices) {
+    const prefix = bytes.subarray(sourceOffset, splice.start);
+    result.set(prefix, targetOffset);
+    targetOffset += prefix.byteLength;
+    result.set(splice.replacement, targetOffset);
+    targetOffset += splice.replacement.byteLength;
+    sourceOffset = splice.end;
+  }
+  result.set(bytes.subarray(sourceOffset), targetOffset);
+  return result;
+}
+
 function closureNoteManagedContentPreservedV3(
   before: ParsedSemanticBookNoteV3,
   after: ParsedSemanticBookNoteV3,
@@ -455,11 +480,13 @@ export async function rebindBookNoteWorkspaceV3(
     return invalidNote("invalid recovery target identity");
   }
 
-  const wire = await parseBookNoteV3(capturedBytes, bookId);
+  const documentEnvironment: Record<string, unknown> = {};
+  const wire = await parseBookNoteV3Document(capturedBytes, bookId, documentEnvironment);
   if (!wire.ok) return wire;
+  const document = wire.value;
 
-  if (wire.value.units.length === 0) {
-    const semanticAtTarget = await parseSemanticBookNoteV3(capturedBytes, bookId, targetWorkspaceId);
+  if (document.parsed.units.length === 0) {
+    const semanticAtTarget = parseSemanticDocument(document, bookId, targetWorkspaceId, documentEnvironment);
     if (!semanticAtTarget.ok) return semanticAtTarget;
     return {
       ok: true,
@@ -473,7 +500,7 @@ export async function rebindBookNoteWorkspaceV3(
 
   const candidateWorkspaceIds: string[] = [];
   const seenWorkspaceIds = new Set<string>();
-  for (const wireUnit of wire.value.units) {
+  for (const wireUnit of document.parsed.units) {
     const unitText = noteUtf8Decoder.decode(capturedBytes.subarray(wireUnit.start, wireUnit.end));
     for (const { literal } of closureNoteLiteralMatchesV3(unitText)) {
       const inspected = inspectBookNoteBacklinkV3(literal);
@@ -493,7 +520,7 @@ export async function rebindBookNoteWorkspaceV3(
   let sourceWorkspaceId: string | undefined;
   let sourceSemantic: ParsedSemanticBookNoteV3 | undefined;
   for (const candidateWorkspaceId of candidateWorkspaceIds) {
-    const candidateSemantic = await parseSemanticBookNoteV3(capturedBytes, bookId, candidateWorkspaceId);
+    const candidateSemantic = parseSemanticDocument(document, bookId, candidateWorkspaceId, structuredClone(documentEnvironment));
     if (!candidateSemantic.ok) continue;
     if (sourceSemantic) return invalidNote("ambiguous recovery backlink scope");
     sourceWorkspaceId = candidateWorkspaceId;
@@ -538,11 +565,7 @@ export async function rebindBookNoteWorkspaceV3(
     }
   }
 
-  splices.sort((left, right) => right.start - left.start);
-  let reboundBytes: Uint8Array = capturedBytes;
-  for (const splice of splices) {
-    reboundBytes = spliceNoteBytes(reboundBytes, splice.start, splice.end, splice.replacement);
-  }
+  const reboundBytes = applyClosureNoteSplices(capturedBytes, splices);
 
   const reboundSemantic = await parseSemanticBookNoteV3(reboundBytes, bookId, targetWorkspaceId);
   if (!reboundSemantic.ok || !closureNoteManagedContentPreservedV3(sourceSemantic, reboundSemantic.value)) {
@@ -566,15 +589,16 @@ export async function rebindImportedBookNoteV3(
   to: { bookId: string; workspaceId: string },
 ): Promise<NoteOutcome<Uint8Array>> {
   const capturedBytes = Uint8Array.from(bytes);
-  const sourceSemantic = await parseSemanticBookNoteV3(capturedBytes, from.bookId, from.workspaceId);
+  if (!isStableId(from.workspaceId)) return invalidNote("invalid active workspace identity");
+  const environment: Record<string, unknown> = {};
+  const document = await parseBookNoteV3Document(capturedBytes, from.bookId, environment);
+  if (!document.ok) return document;
+  const sourceSemantic = parseSemanticDocument(document.value, from.bookId, from.workspaceId, environment);
   if (!sourceSemantic.ok) return sourceSemantic;
 
   if (from.bookId === to.bookId && from.workspaceId === to.workspaceId) {
     return { ok: true, value: capturedBytes };
   }
-
-  const document = await parseBookNoteV3Document(capturedBytes, from.bookId, {});
-  if (!document.ok) return document;
 
   const splices: ClosureNoteByteSpliceV3[] = [];
   if (from.bookId !== to.bookId) {
@@ -612,11 +636,7 @@ export async function rebindImportedBookNoteV3(
     });
   }
 
-  splices.sort((left, right) => right.start - left.start);
-  let reboundBytes: Uint8Array = capturedBytes;
-  for (const splice of splices) {
-    reboundBytes = spliceNoteBytes(reboundBytes, splice.start, splice.end, splice.replacement);
-  }
+  const reboundBytes = applyClosureNoteSplices(capturedBytes, splices);
 
   const reboundSemantic = await parseSemanticBookNoteV3(reboundBytes, to.bookId, to.workspaceId);
   if (!reboundSemantic.ok
@@ -904,10 +924,22 @@ export async function patchSemanticBookNoteV3(
   command: MarkdownPatchCommand,
   order?: BookNoteSourceOrderV3,
 ): Promise<NoteOutcome<SemanticBookNotePatchV3>> {
-  // Capture bytes and the optional proof before crossing an async parse boundary.
-  const sourceSnapshot = bytes === null ? null : Uint8Array.from(bytes);
-  const orderSnapshot = order && structuredClone(order);
+  const result = await patchSemanticSnapshot(
+    bytes === null ? null : Uint8Array.from(bytes), bookId, workspaceId, command, order && structuredClone(order),
+  );
+  if (!result.ok) return result;
+  const { parsed, bytes: patchedBytes, receipt } = result.value;
+  return { ok: true, value: { bytes: patchedBytes, aggregate: semanticBookNoteAggregateV3(parsed), receipt } };
+}
 
+async function patchSemanticSnapshot(
+  sourceSnapshot: Uint8Array | null,
+  bookId: string,
+  workspaceId: string,
+  command: MarkdownPatchCommand,
+  orderSnapshot?: BookNoteSourceOrderV3,
+  beforeSnapshot?: ParsedSemanticBookNoteV3,
+): Promise<NoteOutcome<Omit<SemanticBookNotePatchV3, "aggregate"> & { parsed: ParsedSemanticBookNoteV3 }>> {
   const validationError = validateSemanticMarkdownPatchCommand(command);
   if (validationError) {
     return invalidNote(validationError.message ?? 'invalid semantic patch command');
@@ -926,6 +958,8 @@ export async function patchSemanticBookNoteV3(
     if (operation !== 'create-unit') return conflict('note document is missing');
     if (payload.requireExistingFile === true) return conflict('create-unit requires an existing note document');
     before = { bookId, units: [] };
+  } else if (beforeSnapshot) {
+    before = beforeSnapshot;
   } else {
     const beforeResult = await parseSemanticBookNoteV3(sourceSnapshot, bookId, workspaceId);
     if (!beforeResult.ok) return beforeResult;
@@ -1132,7 +1166,7 @@ export async function patchSemanticBookNoteV3(
     ok: true,
     value: {
       bytes: nextBytes,
-      aggregate: semanticBookNoteAggregateV3(after),
+      parsed: after,
       receipt,
     },
   };
@@ -1156,21 +1190,19 @@ export async function patchSemanticBookNoteCreateBatchV3(
   if (!cohort || cohort[0].bookId !== bookId) return invalidNote('invalid creation cohort');
   const workingOrder = order && structuredClone(order);
   let currentBytes = bytes === null ? null : Uint8Array.from(bytes);
-  let aggregate: MarkdownAggregate = { bookId, units: [] };
+  let provenSnapshot: ParsedSemanticBookNoteV3 | undefined;
   const receipts: MarkdownPatchReceipt[] = [];
 
   for (const command of cohort) {
-    const patch = await patchSemanticBookNoteV3(
-      currentBytes,
-      bookId,
-      workspaceId,
-      command,
-      workingOrder,
+    // The next command reads the exact in-memory candidate the preceding
+    // command already verified. Both bytes and the parse stay local.
+    const patch = await patchSemanticSnapshot(
+      currentBytes, bookId, workspaceId, command, workingOrder, provenSnapshot,
     );
     if (!patch.ok) return patch;
 
     currentBytes = patch.value.bytes;
-    aggregate = patch.value.aggregate;
+    provenSnapshot = patch.value.parsed;
     receipts.push(patch.value.receipt);
 
     if (workingOrder) {
@@ -1184,7 +1216,7 @@ export async function patchSemanticBookNoteCreateBatchV3(
     ok: true,
     value: {
       bytes: currentBytes!,
-      aggregate,
+      aggregate: semanticBookNoteAggregateV3(provenSnapshot!),
       receipts,
     },
   };

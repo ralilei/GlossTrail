@@ -1997,7 +1997,15 @@ export function visibleReaderTextPoint(flow: HTMLElement, clip: HTMLElement,
   const doc = flow.ownerDocument;
   const measured = doc.createRange();
   if (typeof measured.getClientRects !== "function") return null;
-  const isVisible = () => Array.from(measured.getClientRects()).some(intersects);
+  let batch = 1;
+  const isVisible = () => {
+    const rects = measured.getClientRects();
+    // Partial geometry shims may return a plain array for a single text node
+    // and only the first fragment for a multi-node bounding box.
+    if (batch === 1 && typeof rects.item === "function" && typeof measured.getBoundingClientRect === "function") batch = 64;
+    for (let i = 0; i < rects.length; i++) if (intersects(rects[i])) return true;
+    return false;
+  };
   const skipped: Element[] = [];
   function findText(root: Element): Range | null {
     const walker = doc.createTreeWalker(root, 1 | 4 /* elements and text */, { acceptNode(node) {
@@ -2011,9 +2019,37 @@ export function visibleReaderTextPoint(flow: HTMLElement, clip: HTMLElement,
       }
       return 3;
     } });
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.nodeValue || "";
-      if (!text.trim()) continue;
+    // Read the first candidate directly. Deeper in a chapter, reject runs of
+    // text only when their combined range lies wholly outside the viewport.
+    // DOM order need not be spatial order. Never binary-search across nodes.
+    const pending: Text[] = [];
+    let at = 0;
+    for (;;) {
+      if (at === pending.length) {
+        pending.length = 0;
+        at = 0;
+        while (pending.length < batch) {
+          const next = walker.nextNode() as Text | null;
+          if (!next) break;
+          if (next.data.trim()) pending.push(next);
+        }
+        if (!pending.length) return null;
+        if (pending.length >= 8) {
+          const last = pending[pending.length - 1];
+          measured.setStart(pending[0], 0);
+          measured.setEnd(last, last.length);
+          try {
+            const box = measured.getBoundingClientRect();
+            if (box.width > 0 && box.height > 0 && (box.right < viewport.left - 1 || box.left > viewport.right + 1
+              || box.bottom < viewport.top - 1 || box.top > viewport.bottom + 1)) {
+              at = pending.length;
+              continue;
+            }
+          } catch { /* Some hosts provide only single-node range geometry. */ }
+        }
+      }
+      const node = pending[at++];
+      const text = node.data;
       measured.selectNodeContents(node);
       if (!isVisible()) continue;
       // A prefix gives a starting candidate in a fragmented paragraph.
@@ -2038,7 +2074,6 @@ export function visibleReaderTextPoint(flow: HTMLElement, clip: HTMLElement,
       point.collapse(true);
       return point;
     }
-    return null;
   }
 
   // Check the laid out chapters first. Host styles can move a child's glyph

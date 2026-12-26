@@ -6545,10 +6545,20 @@ export async function renderV3HighlightMarks(reader, hostToken, session, generat
     // No DOM mutation or await occurs in this phase. Share each chapter's map,
     // then drop all node/offset mappings before unwrapping or requesting proof.
     const maps = new Map();
+    const byHref = new Map();
+    let scanned = 0;
+    let priorEntries;
     for (const entry of projection.entries) {
       if (entry.state !== "consistent" || entry.locator?.kind !== "epub-text") continue;
-      const index = sections.findIndex((section) => section.sourceHref === entry.locator.payload.href);
-      if (index < 0) { incomplete = true; continue; }
+      // Preserve first-match behavior for repeated spine resources and IDs.
+      const href = entry.locator.payload.href;
+      while (!byHref.has(href) && scanned < sections.length) {
+        const path = sections[scanned].sourceHref;
+        if (!byHref.has(path)) byHref.set(path, scanned);
+        scanned++;
+      }
+      const index = byHref.get(href);
+      if (index === undefined) { incomplete = true; continue; }
       let map = maps.get(index);
       if (!map) {
         const section = flow.querySelector(`section[data-section-index="${index}"]`);
@@ -6563,7 +6573,13 @@ export async function renderV3HighlightMarks(reader, hostToken, session, generat
         sourceId: reader._v3BookId, generation, purpose: "highlight",
       }, map);
       if (!selectionSnapshot) { incomplete = true; continue; }
-      const priorEntry = canPreserve && previous.projection.entries.find((item) => item.annotationId === entry.annotationId);
+      if (canPreserve && !priorEntries) {
+        priorEntries = new Map();
+        for (const item of previous.projection.entries) {
+          if (!priorEntries.has(item.annotationId)) priorEntries.set(item.annotationId, item);
+        }
+      }
+      const priorEntry = priorEntries?.get(entry.annotationId);
       if (priorEntry?.state === "consistent" && v3SameSelector(priorEntry.locator, entry.locator)
         && v3SameSelector({ kind: "epub-text", payload: selectionSnapshot.payload }, entry.locator)) {
         preservedIds.add(entry.annotationId);

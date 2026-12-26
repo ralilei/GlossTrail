@@ -1,6 +1,6 @@
 import { workspacePaths } from "./data/v3-paths";
-import { isResult, isStableId, type OperationContext } from "./data/contracts";
-import { validateReaderBookProjection, type ReaderDataService } from "./data/reader-data-contracts";
+import { createDomainError, errorResult, isResult, isStableId, okResult, operationContextError, type OperationContext } from "./data/contracts";
+import { validateReaderBookProjection, type BookSnapshot, type ReaderDataService } from "./data/reader-data-contracts";
 import { isUtcTimestamp, validateBookDocumentV3, validateReadingStateV3, type BookDocumentV3 } from "./data/v3-models";
 
 import type { LibraryReadingMark } from "./data/library-reading-marks";
@@ -49,6 +49,8 @@ export interface HomeLibraryHostOptions {
   isCurrent: () => boolean;
   /** Exact validated registered path only. This port must not hash/read/parse the publication. */
   sourceExists: (path: string) => Promise<boolean>;
+  /** Optional evidence for sharing a concurrent canonical read with a cover. */
+  captureCoverBookWitness?: (bookId: string) => (() => boolean) | undefined;
   onSnapshot: (snapshot: HomeLibrarySnapshot) => void;
   /** A verified menu/Undo write is a data receipt even if the initiating leaf retired. */
   onMembershipCommitted?: (bookId: string) => void;
@@ -67,6 +69,7 @@ export interface HomeLibraryHost {
   getSnapshot(): HomeLibrarySnapshot;
   getBookDocument(bookId: string): BookDocumentV3 | undefined;
   getCoverSource(bookId: string): Pick<BookDocumentV3["source"], "byteSize" | "sha256"> | undefined;
+  loadBookForCover: ReaderDataService["loadBook"];
   getMarkActions(bookId: string, text: (key: string, ...args: unknown[]) => string): HomeLibraryAction[];
   getRemovalAction(bookId: string): HomeLibraryRemovalAction | undefined;
   /** Fresh verified Markdown binding, never a UI-provided path or a synthetic KA page. */
@@ -96,6 +99,12 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
   let unsubscribeStateCommits: (() => void) | undefined;
   interface MetadataTask { id: string; token: object; done: () => void; isCurrent?: () => boolean }
   const metadataQueue: MetadataTask[] = [], metadataTokens = new Map<string, object>();
+  interface PendingCoverBook {
+    operationId: string;
+    current: () => boolean;
+    result: Promise<Awaited<ReturnType<ReaderDataService["loadBook"]>>>;
+  }
+  const pendingCoverBooks = new Map<string, PendingCoverBook>();
   const notesQueue: Array<{ id: string; token: object }> = [], notesTokens = new Map<string, object>();
   const current = () => !disposed && !controller.signal.aborted && !options.signal.aborted && options.isCurrent();
   const context = (operation: string, bookId?: string): OperationContext => ({ operationId: `home-library-${operation}-${++sequence}`,
@@ -111,6 +120,8 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     if (canonicalRead) uncertainRemovals.delete(document.bookId);
     if (!writeAuthorities.has(row)) writeAuthorities.set(row, {});
     const prior = documents.get(document.bookId);
+    // Replace private snapshots as a whole. Action closures can retain the
+    // version they observed; only copies ever cross the public/service boundary.
     documents.set(document.bookId, structuredClone(document));
     row.title = document.metadata.title; row.authors = [...document.metadata.authors]; row.addedAt = document.createdAt; row.intent = ready(intentOf(document));
     row.libraryMembership = ready(document.libraryMetadata?.removedFromLibraryAt === undefined ? "active" : "removed");
@@ -131,8 +142,23 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     const owns = () => current() && rows.has(task.id) && metadataTokens.get(task.id) === task.token && (task.isCurrent?.() ?? true);
     if (!owns()) return;
     const row = rows.get(task.id)!;
+    const readBook = Promise.resolve().then(() => {
+      const request = context("book", task.id);
+      const witness = options.captureCoverBookWitness?.(task.id);
+      const result = options.service.loadBook(task.id, request);
+      if (!witness) return result;
+      const pending: PendingCoverBook = {
+        operationId: request.operationId,
+        current: () => owns() && request.generation === listRevision && witness(),
+        result,
+      };
+      pendingCoverBooks.set(task.id, pending);
+      return result.finally(() => {
+        if (pendingCoverBooks.get(task.id) === pending) pendingCoverBooks.delete(task.id);
+      });
+    });
     const [book, state] = await Promise.all([
-      Promise.resolve().then(() => options.service.loadBook(task.id, context("book", task.id))).catch(error => error as unknown),
+      readBook.catch(error => error as unknown),
       Promise.resolve().then(() => options.service.loadReadingState(task.id, context("state", task.id))).catch(error => error as unknown),
     ]);
     if (!owns()) return;
@@ -334,10 +360,35 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
       const source = documents.get(id)?.source;
       return source && { byteSize: source.byteSize, sha256: source.sha256 };
     },
+    async loadBookForCover(id, request) {
+      const stopped = () => errorResult<BookSnapshot>(request.operationId, createDomainError("cancelled"));
+      if (request.bookId !== id || operationContextError(request)) return options.service.loadBook(id, request);
+      if (request.signal.aborted) return stopped();
+      const pending = pendingCoverBooks.get(id);
+      if (!pending?.current()) return options.service.loadBook(id, request);
+
+      // Covers have a bounded first-screen lifetime. Their cancellation must
+      // release the cover lane while the metadata read finishes independently.
+      let cancel!: () => void;
+      const cancelled = new Promise<null>(resolve => { cancel = () => resolve(null); });
+      request.signal.addEventListener("abort", cancel, { once: true });
+      if (request.signal.aborted) cancel();
+      try {
+        const read = await Promise.race([pending.result.catch(() => null), cancelled]);
+        if (request.signal.aborted) return stopped();
+        const value = read?.ok === true ? read.value : undefined;
+        if (value !== undefined && pending.current() && isResult(read) && read.operationId === pending.operationId) {
+          return okResult(request.operationId, value);
+        }
+        return options.service.loadBook(id, request);
+      } finally {
+        request.signal.removeEventListener("abort", cancel);
+      }
+    },
     getMarkActions(id, text) {
       const row = rows.get(id), document = documents.get(id), authority = row && writeAuthorities.get(row);
       if (!row || !authority || !document || !options.service.setLibraryMark) return [];
-      const observed = structuredClone(document), intent = intentOf(observed);
+      const observed = document, intent = intentOf(observed);
       return [{ id: "want-to-read", label: text(intent.wanted ? "Remove from want to read" : "Add to want to read"), icon: "bookmark", checked: intent.wanted,
         run: () => setMark(row, authority, observed, "want-to-read", !intent.wanted) },
       { id: "completed", label: text(intent.completed ? "Unmark completed" : "Mark completed"), icon: "circle-check", checked: intent.completed,
@@ -346,7 +397,7 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     getRemovalAction(id) {
       const row = rows.get(id), document = documents.get(id), authority = row && writeAuthorities.get(row);
       if (!current() || !row || !authority || !document || !options.service.setLibraryRemoval) return undefined;
-      const observed = structuredClone(document), removed = observed.libraryMetadata?.removedFromLibraryAt !== undefined;
+      const observed = document, removed = observed.libraryMetadata?.removedFromLibraryAt !== undefined;
       // Moving onto the active shelf implies the original publication is present. Only
       // existence is projected here; the service independently verifies its exact bytes.
       if (removed && (row.source.status !== "ready" || row.source.value !== "available")) return undefined;
@@ -378,7 +429,7 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
       if (emitTimer !== undefined) clearTimeout(emitTimer);
       for (const unsubscribe of subscriptions.values()) unsubscribe(); subscriptions.clear();
       for (const task of metadataQueue.splice(0)) task.done(); notesQueue.length = 0;
-      metadataTokens.clear(); notesTokens.clear(); rows.clear(); documents.clear(); noteVersions.clear(); uncertainRemovals.clear(); invalidatedBooks.clear();
+      metadataTokens.clear(); pendingCoverBooks.clear(); notesTokens.clear(); rows.clear(); documents.clear(); noteVersions.clear(); uncertainRemovals.clear(); invalidatedBooks.clear();
     },
   };
   options.signal.addEventListener("abort", abort, { once: true });

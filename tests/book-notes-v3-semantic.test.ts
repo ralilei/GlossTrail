@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { parseBookNoteV3 } from "../src/data/book-notes-v3";
 import {
   parseSemanticBookNoteV3, patchSemanticBookNoteV3, patchSemanticBookNoteCreateBatchV3, semanticBookNoteAggregateV3,
+  rebindBookNoteWorkspaceV3, rebindImportedBookNoteV3,
 } from "../src/data/book-notes-v3-semantic";
-import { noteMarkdownParser, type NoteOutcome } from "../src/data/book-notes-v3-markdown";
+import { noteMarkdownParser, noteMarkdownBlockParser, type NoteOutcome } from "../src/data/book-notes-v3-markdown";
 import {
   validateMarkdownAggregate, validateMarkdownPatchReceipt,
   type CreateMarkdownUnitCommand, type MarkdownPatchCommand, type NoteEolV3,
@@ -43,6 +44,29 @@ function update(hash: string, operation: "set-note" | "remove-note" | "remove-un
 const apply = (bytes: Uint8Array | null, command: MarkdownPatchCommand) => patchSemanticBookNoteV3(bytes, bookId, workspaceId, command);
 
 // Synthetic bytes only: these fixtures do not instantiate a persistence adapter or touch a Vault.
+describe("V3 Markdown byte preservation on rebind", () => {
+  it("copies CRLF, mixed Unicode and free-area BOM exactly across many changed backlinks", async () => {
+    const newWorkspaceId = "longer-historical-library", newBookId = "223e4567-e89b-12d3-a456-426614174000";
+    const free = "\uFEFF私人备注 📚\r\n\r\n````md\r\n" + marker("annotation", "start", second) + "\r\n````\r\n\r\n";
+    const body = "汉字 é 🎷\r\n保持使用者字节";
+    const ids = Array.from({ length: 96 }, (_, index) => `123e4567-e89b-12d3-a456-${(index + 1).toString(16).padStart(12, "0")}`);
+    const units = ids.map((id, index) => unit(id, body, index % 2 === 0 ? "\r\n" : "\r")
+      .replace("[返回原文](", "[书签 📚  回跳]("));
+    const source = header("\r\n") + free + units.join("") + "\r\n";
+    const input = utf8(source);
+    const rebound = value(await rebindBookNoteWorkspaceV3(input, bookId, newWorkspaceId));
+    const expected = (book: string) => ids.reduce((document, id) => document.replace(
+      uri(id), `obsidian://ob-ebook-open?workspace=${newWorkspaceId}&book=${book}&annotation=${id}`,
+    ), source);
+    expect(rebound.changedAnnotationIds).toEqual(ids);
+    expectBytesEqual(rebound.bytes, utf8(expected(bookId)));
+    const imported = value(await rebindImportedBookNoteV3(input, { bookId, workspaceId }, { bookId: newBookId, workspaceId: newWorkspaceId }));
+    expectBytesEqual(imported, utf8(expected(newBookId).replace(`bookId: ${bookId}`, `bookId: ${newBookId}`)));
+    expectBytesEqual(input, utf8(source));
+    expect(await parse(utf8("\uFEFF" + source))).toMatchObject({ ok: false, code: "invalid" });
+  });
+});
+
 describe("V3 semantic parser scan bounds", () => {
   it("keeps hundreds of edited units linear without repeating the full-body fence parse", async () => {
     const unitCount = 240;
@@ -68,7 +92,8 @@ describe("V3 semantic parser scan bounds", () => {
     let physicalLineFindIndexCalls = 0;
     let wireUnitFindCalls = 0;
     const markdownParse = vi.spyOn(noteMarkdownParser, "parse");
-    let fullBodyMarkdownParses = 0;
+    const markdownBlockParse = vi.spyOn(noteMarkdownBlockParser, "parse");
+    let fullBodyMarkdownParses = 0, fullBodyBlockParses = 0;
     let result: Awaited<ReturnType<typeof parse>> | undefined;
     try {
       methods.findIndex = function (this: unknown[], ...args: unknown[]): number {
@@ -87,8 +112,10 @@ describe("V3 semantic parser scan bounds", () => {
       };
       result = await parse(bytes);
       fullBodyMarkdownParses = markdownParse.mock.calls.filter(([input]) => input === body).length;
+      fullBodyBlockParses = markdownBlockParse.mock.calls.filter(([input]) => input === body).length;
     } finally {
       markdownParse.mockRestore();
+      markdownBlockParse.mockRestore();
       methods.find = originalFind;
       methods.findIndex = originalFindIndex;
     }
@@ -99,8 +126,8 @@ describe("V3 semantic parser scan bounds", () => {
     expect(result.value.units[1].excerpt).toBeUndefined();
     expect(result.value.units[1].noteMarkdown).toBe("externally edited note 1 **kept**\n");
     expect(Array.from(bytes)).toEqual(Array.from(utf8(source)));
-    expect({ physicalLineFindIndexCalls, wireUnitFindCalls, fullBodyMarkdownParses }).toEqual({
-      physicalLineFindIndexCalls: 0, wireUnitFindCalls: 0, fullBodyMarkdownParses: 1,
+    expect({ physicalLineFindIndexCalls, wireUnitFindCalls, fullBodyMarkdownParses, fullBodyBlockParses }).toEqual({
+      physicalLineFindIndexCalls: 0, wireUnitFindCalls: 0, fullBodyMarkdownParses: 0, fullBodyBlockParses: 1,
     });
   });
 });

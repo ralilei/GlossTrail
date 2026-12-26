@@ -353,9 +353,12 @@ describe("G4 reader contents", () => {
 
 describe("G4 visible bookmark point", () => {
   const originalClientRects = Object.getOwnPropertyDescriptor(Range.prototype, "getClientRects");
+  const originalBounds = Object.getOwnPropertyDescriptor(Range.prototype, "getBoundingClientRect");
   afterEach(() => {
     if (originalClientRects) Object.defineProperty(Range.prototype, "getClientRects", originalClientRects);
     else Reflect.deleteProperty(Range.prototype, "getClientRects");
+    if (originalBounds) Object.defineProperty(Range.prototype, "getBoundingClientRect", originalBounds);
+    else Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
   });
   function pointFixture(text = "abcdefghi", left = 0) {
     const clip = document.createElement("div"), flow = document.createElement("div");
@@ -375,6 +378,35 @@ describe("G4 visible bookmark point", () => {
     const point = visibleReaderTextPoint(f.flow, f.clip)!;
     expect(point.startContainer).toBe(f.node); expect(point.startOffset).toBe(3); expect(point.collapsed).toBe(true);
     expect(f.flow.innerHTML).toBe(html); expect(selection.rangeCount).toBe(0);
+  });
+
+  it.each(["available", "zero", "throws", "absent", "partial"])("keeps the first visible glyph in DOM order with %s range bounds", mode => {
+    const f = pointFixture();
+    const nodes = Array.from({ length: 340 }, () => document.createTextNode("x😀y"));
+    f.flow.replaceChildren(...nodes);
+    const indices = new Map<Node, number>(nodes.map((n, i) => [n, i]));
+    let individual = 0;
+    const x = (i: number) => i === 272 || i === 273 ? 5 : i < 240 || i % 2 ? 500 : -600;
+    Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: function(this: Range) {
+      individual++;
+      const left = x(indices.get(this.startContainer)!);
+      const rects = [new DOMRect(this.endOffset < 2 ? -500 : left, 2, 10, 10)];
+      return mode === "partial" ? rects : Object.assign(rects, { item: (i: number) => rects[i] ?? null });
+    } });
+    if (mode === "absent") Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+    else Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: function(this: Range) {
+      if (mode === "throws") throw new Error("single node only");
+      if (mode === "zero") return new DOMRect();
+      if (mode === "partial") return new DOMRect(-500, 2, 10, 10);
+      const xs = nodes.slice(indices.get(this.startContainer)!, indices.get(this.endContainer)! + 1)
+        .map(n => x(indices.get(n)!));
+      return new DOMRect(Math.min(...xs), 2, Math.max(...xs) - Math.min(...xs) + 10, 10);
+    } });
+    const point = visibleReaderTextPoint(f.flow, f.clip)!;
+    expect(point.startContainer).toBe(nodes[272]);
+    expect(point.startOffset).toBe(1);
+    if (mode === "available") expect(individual).toBeLessThan(100);
+    f.clip.remove();
   });
 
   it("keeps a visible surrogate-pair glyph on a canonical boundary", () => {

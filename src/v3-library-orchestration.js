@@ -334,6 +334,7 @@ export const v3LibraryMethods = {
         && this.app.vault === vault && this._g2Service === service && plugin._v3RuntimeState === runtime && plugin._v3WorkspaceId === workspaceKey;
       this._g2HomeHost = createHomeLibraryHost({ service, workspaceKey, signal: controller.signal, isCurrent: owns,
         sourceExists: (path) => vault.adapter.exists(path),
+        captureCoverBookWitness: bookId => this._captureG2CoverBookWitness(bookId),
         onMembershipCommitted: bookId => { void refresh(new Set([bookId]), { includeOwner: false }); },
         onSnapshot: (snapshot) => { if (owns()) this._publishG2HomeLibrarySnapshot(snapshot); } });
       if (this._g2HomeStats) this._g2HomeHost.setStats(this._g2HomeStats);
@@ -1314,6 +1315,10 @@ export const v3LibraryMethods = {
     const shown = searchSortG2LibraryBooks(books, ui.input.value, getIntlLocale());
     const identities = libraryIdentityLabels(registered);
     this._prepareG2LibraryCovers();
+    const covers = this._g2CoverState;
+    if (covers?.cards) for (const card of covers.cards.values()) {
+      if (ui.grid.contains(card.cover)) this._unmountG2LibraryCover(card, covers);
+    }
     ui.grid.empty();
     if (!books.length) {
       this._showG2LibraryState("empty", "");
@@ -1356,9 +1361,7 @@ export const v3LibraryMethods = {
     });
     const state = this._g2CoverState;
     if (state) {
-      state.cards.set(cover, { bookId: book.bookId, cover, placeholder });
-      this._paintG2LibraryCover(book.bookId, state.cache.get(book.bookId)?.src, state);
-      state.observer?.observe(cover);
+      this._registerG2LibraryCover({ bookId: book.bookId, cover, placeholder }, state);
     }
   },
   _g2LibraryCoversCurrent(state) {
@@ -1380,8 +1383,8 @@ export const v3LibraryMethods = {
     state.win.clearTimeout(state.timer);
     state.win.removeEventListener("scroll", state.onScroll, true);
     state.win.removeEventListener("resize", state.updateVisible);
-    for (const id of new Set(Array.from(state.cards.values(), card => card.bookId))) this._paintG2LibraryCover(id, null, state);
-    state.cards.clear(); state.visibleCards.clear(); state.visible.clear(); state.listVisible.clear(); state.attempted.clear(); state.unavailable.clear(); state.cache.clear();
+    for (const card of state.cards.values()) this._paintG2LibraryCoverCard(card, null, state);
+    state.cards.clear(); state.cardsByBook.clear(); state.homeCards.clear(); state.visibleCards.clear(); state.visible.clear(); state.listVisible.clear(); state.attempted.clear(); state.unavailable.clear(); state.cache.clear();
     state.home.surface = null; state.home.visible.clear(); state.home.published.clear(); state.home.held.clear();
     state.cacheChars = 0;
   },
@@ -1393,7 +1396,8 @@ export const v3LibraryMethods = {
     if (this._g2CoverState) return;
     const win = this.contentEl.ownerDocument.defaultView || window;
     const state = { parent: this._g2Controller, controller: new AbortController(), generation: this._g2ListGeneration,
-      win, runtime, workspaceId, publications, readerData: this._g2Service, cards: new Map(), visibleCards: new Set(), visible: new Set(), listVisible: new Set(), attempted: new Set(),
+      win, runtime, workspaceId, publications, readerData: this._g2Service, cards: new Map(), cardsByBook: new Map(), homeCards: new Set(), nextCardOrder: 0,
+      visibleCards: new Set(), visible: new Set(), listVisible: new Set(), attempted: new Set(),
       vault: this.app.vault, paths: createWorkspacePaths(this._g2Service.workspaceRoot), fileRevisions: new WeakMap(), coverFolderRevision: 0,
       unavailable: new Set(), cache: new Map(), cacheChars: 0, active: null, jobs: new Set(), timer: null, observer: null,
       home: { surface: null, batch: null, visible: new Set(), shown: false, published: new Set(), held: new Set(),
@@ -1412,7 +1416,8 @@ export const v3LibraryMethods = {
       state.observer = new win.IntersectionObserver((entries) => {
         if (!this._g2LibraryCoversCurrent(state)) return;
         for (const entry of entries) {
-          if (!state.cards.has(entry.target)) continue;
+          const card = state.cards.get(entry.target);
+          if (!card || card.home) continue;
           if (entry.isIntersecting) state.visibleCards.add(entry.target);
           else state.visibleCards.delete(entry.target);
         }
@@ -1447,7 +1452,14 @@ export const v3LibraryMethods = {
       if (home.bounds && (width !== home.bounds.width || height !== home.bounds.height)) home.moved = true;
       home.bounds = { width, height };
     }
-    for (const [element, card] of state.cards) {
+    // Observer-supported hosts only revisit on-screen list cards and the
+    // bounded Home shelves. Keep registration order for the read queue.
+    const candidates = state.observer
+      ? [...state.homeCards, ...Array.from(state.visibleCards, element => state.cards.get(element))]
+        .sort((a, b) => a.order - b.order)
+      : state.cards.values();
+    for (const card of candidates) {
+      const element = card.cover;
       if (!element.isConnected) continue;
       let visible;
       if (card.home) {
@@ -1473,34 +1485,55 @@ export const v3LibraryMethods = {
     }
     for (const id of previous) if (!state.visible.has(id)) state.attempted.delete(id);
   },
+  _registerG2LibraryCover(card, state) {
+    const { bookId, cover, home } = card;
+    card.order = ++state.nextCardOrder;
+    state.cards.set(cover, card);
+    let matches = state.cardsByBook.get(bookId);
+    if (!matches) { matches = new Set(); state.cardsByBook.set(bookId, matches); }
+    matches.add(card);
+    if (home) state.homeCards.add(card);
+    state.observer?.observe(cover);
+    const cached = state.cache.get(bookId);
+    if (cached) this._paintG2LibraryCoverCard(card, cached.src, state);
+  },
+  _unmountG2LibraryCover(card, state) {
+    const { bookId, cover, home } = card;
+    if (state.cards.get(cover) !== card) return;
+    if (home) state.homeCards.delete(card);
+    state.observer?.unobserve(cover);
+    state.cards.delete(cover);
+    state.visibleCards.delete(cover);
+    const matches = state.cardsByBook.get(bookId);
+    matches?.delete(card);
+    if (matches?.size === 0) state.cardsByBook.delete(bookId);
+  },
   _mountG2HomeLibraryCover(element, bookId) {
     this._prepareG2LibraryCovers();
     const state = this._g2CoverState;
     if (!state) return () => {};
     const placeholder = element.querySelector(".obe-home-library-cover-placeholder");
-    state.cards.set(element, { bookId, cover: element, placeholder, home: !!element.closest(".obe-home-library-home-page") });
-    this._paintG2LibraryCover(bookId, state.cache.get(bookId)?.src, state);
-    state.observer?.observe(element);
+    const card = { bookId, cover: element, placeholder, home: !!element.closest(".obe-home-library-home-page") };
+    this._registerG2LibraryCover(card, state);
     state.updateVisible();
     return () => {
-      state.observer?.unobserve(element); state.cards.delete(element); state.visibleCards.delete(element);
+      this._unmountG2LibraryCover(card, state);
       if (this._g2LibraryCoversCurrent(state)) state.updateVisible();
     };
   },
   _paintG2LibraryCover(bookId, src, state) {
-    for (const card of state.cards.values()) {
-      if (card.bookId !== bookId) continue;
-      if (src) {
-        const home = state.home;
-        if (card.home && !home.published.has(bookId)) continue;
-        card.cover.style.setProperty("background-image", `url("${src}")`, "important");
-        card.cover.classList.add("obe-cover-img", "obe-has-cover");
-        if (card.placeholder) card.placeholder.hidden = true;
-      } else {
-        card.cover.style.removeProperty("background-image"); card.cover.style.removeProperty("background-size");
-        card.cover.classList.remove("obe-cover-img", "obe-has-cover");
-        if (card.placeholder) card.placeholder.hidden = false;
-      }
+    for (const card of state.cardsByBook.get(bookId) || []) this._paintG2LibraryCoverCard(card, src, state);
+  },
+  _paintG2LibraryCoverCard(card, src, state) {
+    if (src) {
+      if (card.home && !state.home.published.has(card.bookId)) return;
+      card.cover.style.setProperty("background-image", `url("${src}")`, "important");
+      card.cover.classList.add("obe-cover-img", "obe-has-cover");
+      if (card.placeholder) card.placeholder.hidden = true;
+    } else {
+      card.cover.style.removeProperty("background-image"); card.cover.style.removeProperty("background-size");
+      card.cover.classList.remove("obe-cover-img", "obe-has-cover");
+      if (card.placeholder) card.placeholder.hidden = false;
     }
   },
   _scheduleG2LibraryCoverLoad(state) {
@@ -1612,7 +1645,7 @@ export const v3LibraryMethods = {
         else settle(true);
       };
       image.onerror = () => settle(false);
-      Array.from(state.cards.values()).find(card => card.bookId === bookId)?.cover.appendChild(image);
+      state.cardsByBook.get(bookId)?.values().next().value?.cover.appendChild(image);
       image.src = src;
     });
   },
@@ -1632,6 +1665,18 @@ export const v3LibraryMethods = {
     const now = this._captureG2CoverFile(state, stamp.path);
     return now?.file === stamp.file && now.ctime === stamp.ctime && now.mtime === stamp.mtime
       && now.size === stamp.size && now.revision === stamp.revision;
+  },
+  _captureG2CoverBookWitness(bookId) {
+    const state = this._g2CoverState, unwatch = this._g2UnwatchCandidates;
+    if (!unwatch || !state?.cardsByBook.has(bookId) || !this._g2LibraryCoversCurrent(state)) return;
+    const { paths, coverFolderRevision } = state, revision = this._candidateRevision;
+    const marker = this._captureG2CoverFile(state, paths.V3_MARKER);
+    const book = this._captureG2CoverFile(state, paths.v3BookPath(bookId, "books"));
+    if (!marker || !book) return;
+    // Some hosts deliver an event snapshot, not the File object we observed.
+    return () => this._candidateRevision === revision && this._g2UnwatchCandidates === unwatch && this._g2LibraryCoversCurrent(state)
+      && state.coverFolderRevision === coverFolderRevision
+      && this._g2CoverFileIsCurrent(state, marker) && this._g2CoverFileIsCurrent(state, book);
   },
   _getG2ReaderCover(bookId) {
     const state = this._g2CoverState;
@@ -1657,7 +1702,9 @@ export const v3LibraryMethods = {
       const markerVersion = this._captureG2CoverFile(state, paths.V3_MARKER);
       const bookVersion = this._captureG2CoverFile(state, paths.v3BookPath(bookId, "books"));
       let versions = null;
-      const result = await readLibraryBookCover(bookId, state.readerData, state.publications, g2Context("v3-library-cover", signal), source => {
+      const homeHost = this._g2HomeHost;
+      const readerData = homeHost?.loadBookForCover ? { loadBook: homeHost.loadBookForCover } : state.readerData;
+      const result = await readLibraryBookCover(bookId, readerData, state.publications, g2Context("v3-library-cover", signal), source => {
         const epubVersion = this._captureG2CoverFile(state, paths.v3VaultPath(source.path));
         if (markerVersion && bookVersion && epubVersion?.size === source.byteSize) versions = [markerVersion, bookVersion, epubVersion];
       }, sampleOnly);

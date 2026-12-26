@@ -124,6 +124,18 @@ describe("Library visible identity labels", () => {
     expect(labels.get(id)).not.toBe(labels.get(other));
     expect(id.startsWith(labels.get(id)!)).toBe(true); expect(other.startsWith(labels.get(other)!)).toBe(true);
   });
+  it("uses the shortest unique label across a large shuffled metadata group", () => {
+    const ids = Array.from({ length: 512 }, (_, at) => `shared-identity-${String((at * 113) % 512).padStart(4, "0")}-tail`);
+    ids.push("shared-identity-", "shared-identity-0000-tail-extra", ids[19]);
+    const labels = libraryIdentityLabels(ids.map(value => book(value)));
+    const distinct = [...new Set(ids)];
+    expect([...labels.keys()]).toEqual(distinct);
+    for (const id of distinct) {
+      let length = Math.min(8, id.length);
+      while (length < id.length && distinct.some(other => other !== id && other.startsWith(id.slice(0, length)))) length++;
+      expect(labels.get(id)).toBe(id.slice(0, length));
+    }
+  });
   it("groups equal rendered author text and compatibility-normalized titles", () => {
     const labels = libraryIdentityLabels([book(id, "Ｓｈａｒｅｄ", ["A, B"]), book("other-id", "Shared", ["A", "B"])]);
     expect(labels.size).toBe(2);

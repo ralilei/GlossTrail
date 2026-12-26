@@ -1,3 +1,5 @@
+export const PAGE_BLOCK_EDGE_TOLERANCE = 2;
+
 export function pageBlockInset(
   interval: { left: number; width: number; height: number },
   items: readonly { x: number; bottom: number }[],
@@ -14,10 +16,9 @@ export function pageBlockInset(
     return 0;
   }
 
-  const edgeTolerance = 2;
   let maxBottom = 0;
   for (const { x, bottom } of items) {
-    const xFromPageStart = x - left + edgeTolerance;
+    const xFromPageStart = x - left + PAGE_BLOCK_EDGE_TOLERANCE;
     if (
       xFromPageStart >= 0 &&
       xFromPageStart < width &&
@@ -28,7 +29,11 @@ export function pageBlockInset(
     }
   }
 
-  if (maxBottom === 0 || maxBottom >= height * 0.72) {
+  return pageInsetFromBottom(height, maxBottom, align);
+}
+
+export function pageInsetFromBottom(height: number, maxBottom: number, align: "center" | "bottom"): number {
+  if (!Number.isFinite(height) || height <= 0 || !Number.isFinite(maxBottom) || maxBottom <= 0 || maxBottom >= height * 0.72) {
     return 0;
   }
 

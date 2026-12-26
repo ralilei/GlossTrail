@@ -460,13 +460,20 @@ async function rasterDataUrl(bytes: Uint8Array, mime: string): Promise<string> {
 
 interface RasterImageAsset extends Partial<RasterImageDimensions> { src: string }
 
-async function readRasterImage(archive: CheckedArchive, path: string): Promise<RasterImageAsset | null> {
+async function readRasterImageBytes(archive: CheckedArchive, path: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
   const mime = archive.rasterFiles.get(path);
   if (!mime) return null;
   const entry = archive.zip.file(path);
   if (!entry) throw new Error("manifest image vanished from EPUB archive");
   const bytes = await entry.async("uint8array");
   if (bytes.length > MAX_RASTER_IMAGE_BYTES || !matchesRasterSignature(bytes, mime)) return null;
+  return { bytes, mime };
+}
+
+async function readRasterImage(archive: CheckedArchive, path: string): Promise<RasterImageAsset | null> {
+  const asset = await readRasterImageBytes(archive, path);
+  if (!asset) return null;
+  const { bytes, mime } = asset;
   // Header metadata is only a layout hint. Failure to prove a complete, bounded
   // supported header leaves sizing to the browser without changing image use.
   const dimensions = rasterImageDimensions(bytes, mime);
@@ -507,6 +514,8 @@ function imageCfiPath(element: Element, chapterBase: string, elementSteps: WeakM
   return isEpubImageCfiPath(path) ? path : undefined;
 }
 
+// Await only uncached images. Untrusted XHTML can be much deeper than the
+// flattened presentation, so keep the traversal stack off the JS call stack.
 async function contentNodes(
   root: Node,
   sectionUrl: string,
@@ -515,14 +524,36 @@ async function contentNodes(
   imageCache: Map<string, RasterImageAsset | null>,
   project: ProjectElement,
   chapterBase: string,
-  preserveWhitespace = false,
-  presentationCache: ChapterPresentationCache & { elementSteps: WeakMap<Element, number> } = {
-    inheritedLanguage: new WeakMap(), ordinaryParent: new WeakMap(), elementSteps: new WeakMap(),
-  },
+  textProofOnly = false,
 ): Promise<PublicationContentNode[]> {
-  const nodes: PublicationContentNode[] = [];
-  for (let child = root.firstChild; child; child = child.nextSibling) {
-    if (cancelled(context)) break;
+  const presentationCache: ChapterPresentationCache & { elementSteps: WeakMap<Element, number> } = {
+    inheritedLanguage: new WeakMap(), ordinaryParent: new WeakMap(), elementSteps: new WeakMap(),
+  };
+  const parents: {
+    source: Element; tag: PublicationContentTag | null; nodes: PublicationContentNode[]; preserveWhitespace: boolean;
+  }[] = [];
+  let nodes: PublicationContentNode[] = [];
+  let preserveWhitespace = false;
+  let next = root.firstChild;
+  while (next || parents.length) {
+    if (cancelled(context)) return [];
+    if (!next) {
+      const parent = parents.pop()!;
+      if (parent.tag !== null) {
+        const projected: ProjectedElement = { kind: "element", tag: parent.tag, children: nodes };
+        if (!textProofOnly) {
+          projectEpubPresentation(parent.source, projected, archive.language, presentationCache);
+          project(parent.source, projected);
+        }
+        parent.nodes.push(projected);
+      }
+      nodes = parent.nodes;
+      preserveWhitespace = parent.preserveWhitespace;
+      next = parent.source.nextSibling;
+      continue;
+    }
+    const child = next;
+    next = child.nextSibling;
     if (child.nodeType === 3) {
       const text = child.textContent ?? "";
       if (preserveWhitespace) {
@@ -555,7 +586,11 @@ async function contentNodes(
       }
       let raster = imageCache.get(path);
       if (raster === undefined) {
-        raster = await readRasterImage(archive, path);
+        if (textProofOnly) {
+          // Preserve decompression/signature failures without building data URLs.
+          await readRasterImageBytes(archive, path);
+          raster = null;
+        } else raster = await readRasterImage(archive, path);
         imageCache.set(path, raster);
       }
       if (raster) {
@@ -572,19 +607,14 @@ async function contentNodes(
       } else nodes.push(unavailableEpubImage(element.getAttribute("alt") ?? ""));
       continue;
     }
-    const children = await contentNodes(element, sectionUrl, archive, context, imageCache, project, chapterBase,
-      preserveWhitespace || tag === "pre", presentationCache);
-    if (CONTENT_TAGS.has(tag) || tag === "a" || element.hasAttribute("id") || needsEpubPresentationSpan(element)) {
-      // Display-only SPANs retain reliable figure/note/verse relationships without adding
-      // a canonical block boundary. Never replace a flattened FIGURE with a DIV/BR.
-      const projected: ProjectedElement = { kind: "element", tag: CONTENT_TAGS.has(tag) ? tag as PublicationContentTag : "span", children };
-      projectEpubPresentation(element, projected, archive.language, presentationCache);
-      project(element, projected);
-      nodes.push(projected);
-    } else {
-      // Preserve readable descendants of unknown tags, never their attributes or markup.
-      nodes.push(...children);
-    }
+    // Unknown wrappers write straight into their parent's output. Display-only
+    // spans retain semantic relationships without introducing a new block LF.
+    const outputTag = CONTENT_TAGS.has(tag) ? tag as PublicationContentTag
+      : tag === "a" || element.hasAttribute("id") || needsEpubPresentationSpan(element) ? "span" : null;
+    parents.push({ source: element, tag: outputTag, nodes, preserveWhitespace });
+    if (outputTag !== null) nodes = [];
+    preserveWhitespace ||= tag === "pre";
+    next = element.firstChild;
   }
   return nodes;
 }
@@ -703,22 +733,46 @@ interface OpenContent {
 // One adapter-local entry. Cache data, never parser/DOM objects, Vault files, Book state or live handles.
 // Count strings during serialization so a large data URL is rejected before JSON allocates its copy.
 const REOPEN_CHAR_LIMIT = 4 * 1024 * 1024;
-function packForReopen(content: OpenContent, projectedImages: Iterable<RasterImageAsset | null>): string | undefined {
-  // Every non-null cached image occurs at least once in these sections. Reject an
-  // uncacheable picture book before JSON.stringify builds even a partial copy.
-  let imageChars = 0;
-  for (const image of projectedImages) {
-    imageChars += image?.src.length ?? 0;
-    if (imageChars > REOPEN_CHAR_LIMIT) return undefined;
-  }
+type PackedElement = [PublicationContentTag, readonly PublicationContentNode[], unknown?];
+interface ReopenProjection {
+  json: string;
+  rasterSources: readonly string[];
+}
+
+function packForReopen(content: OpenContent, projectedImages: Iterable<RasterImageAsset | null>): ReopenProjection | undefined {
   let budget = REOPEN_CHAR_LIMIT;
+  const rasterSources: string[] = [];
+  const imageIndices = new Map<string, number>();
+  // Repeated uses of the same local raster share one URL in memory. Retain
+  // that sharing across close and reopen without serializing the URL per image.
+  for (const image of projectedImages) {
+    if (!image || imageIndices.has(image.src)) continue;
+    budget -= image.src.length;
+    if (budget < 0) return undefined;
+    imageIndices.set(image.src, rasterSources.length);
+    rasterSources.push(image.src);
+  }
+  const structureLimit = budget;
   try {
-    const packed = JSON.stringify(content, (key, value: unknown) => {
+    const json = JSON.stringify(content, function (this: unknown, key, raw: unknown) {
+      let value = raw;
+      if (key === "src" && typeof raw === "string") value = imageIndices.get(raw) ?? raw;
+      else if (raw && typeof raw === "object" && "kind" in raw && Array.isArray(this)) {
+        // Only node lists contain these variants. Skip repetitive field names
+        // without dropping presentation, target tokens, links or extra fields.
+        if (raw.kind === "text" && "text" in raw && Object.keys(raw).length === 2) value = raw.text;
+        if (raw.kind === "element" && "tag" in raw && "children" in raw) {
+          const styled = "epubPresentation" in raw;
+          if (Object.keys(raw).length === (styled ? 4 : 3)) {
+            value = styled ? [raw.tag, raw.children, raw.epubPresentation] : [raw.tag, raw.children];
+          }
+        }
+      }
       budget -= key.length + 2 + (typeof value === "string" ? value.length : 1);
       if (budget < 0) throw new RangeError("EPUB reopen cache budget exceeded");
       return value;
     });
-    return packed.length <= REOPEN_CHAR_LIMIT ? packed : undefined;
+    return json.length <= structureLimit ? { json, rasterSources } : undefined;
   } catch (cause) {
     if (cause instanceof RangeError) return undefined;
     throw cause;
@@ -727,14 +781,32 @@ function packForReopen(content: OpenContent, projectedImages: Iterable<RasterIma
 
 // Parsed JSON is private and generated by this adapter. Rewrite token *fields* only: identical
 // strings in book prose, titles and alt text are content and must remain byte-for-byte intact.
-function unpackForReopen(packed: string, runtimeScope: string) {
-  const content = JSON.parse(packed) as OpenContent;
+function unpackForReopen(packed: ReopenProjection, runtimeScope: string) {
+  const content = JSON.parse(packed.json) as OpenContent;
   const runtimeTargets = new Map<string, number>();
   const rebind = (token: string) => `er-${runtimeScope}-${token.slice(token.lastIndexOf("-") + 1)}`;
   function visit(nodes: readonly PublicationContentNode[], index: number) {
-    for (const node of nodes) {
+    const slots = nodes as Array<PublicationContentNode | string | PackedElement>;
+    for (let at = 0; at < slots.length; at++) {
+      const slot = slots[at];
+      if (typeof slot === "string") {
+        slots[at] = { kind: "text", text: slot };
+        continue;
+      }
+      if (Array.isArray(slot)) {
+        const element: PublicationContentNode = { kind: "element", tag: slot[0], children: slot[1] };
+        if (slot.length === 3) Object.assign(element, { epubPresentation: slot[2] });
+        slots[at] = element;
+        visit(element.children, index);
+        continue;
+      }
+      const node = slot;
       if (node.kind === "text") continue;
       if (node.targetToken) runtimeTargets.set(node.targetToken = rebind(node.targetToken), index);
+      if (node.kind === "image") {
+        const src = (node as { src: string | number }).src;
+        if (typeof src === "number") node.src = packed.rasterSources[src];
+      }
       if (node.kind === "element") {
         if (node.refToken) node.refToken = rebind(node.refToken);
         visit(node.children, index);
@@ -755,7 +827,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
   readonly format = "epub" as const;
 
   private readonly paths;
-  private reopen?: { id: string; path: string; sha: string; size: number; packed: string };
+  private reopen?: { id: string; path: string; sha: string; size: number; packed: ReopenProjection };
   // Borrow only the latest eligible live Reader's existing maps. This slot owns no parser or source bytes.
   private openReaderLocatorIndex?: OpenReaderLocatorIndex;
   constructor(private readonly vault: VaultAdapter) { this.paths = workspacePaths(vault); }
@@ -800,8 +872,11 @@ export class EpubPublicationAdapter implements PublicationAdapter {
       }
       const archive = await validateArchive(bytes);
       if (cancelled(context)) return stopped(context);
-      const cover = archive.coverPath === null ? null : await readRasterImage(archive, archive.coverPath);
-      return cancelled(context) ? stopped(context) : okResult(context.operationId, cover?.src ?? null);
+      const cover = archive.coverPath === null ? null : await readRasterImageBytes(archive, archive.coverPath);
+      if (cancelled(context)) return stopped(context);
+      // The cover capability only returns a source URL; dimensions are for the Reader.
+      const url = cover ? await rasterDataUrl(cover.bytes, cover.mime) : null;
+      return cancelled(context) ? stopped(context) : okResult(context.operationId, url);
     } catch (cause) {
       return cancelled(context) ? stopped(context) : failure(context, cause);
     }
@@ -858,6 +933,9 @@ export class EpubPublicationAdapter implements PublicationAdapter {
         return indices.length === 1 ? indices : [];
       }));
       const maps = new Map<number, LocatorSection>();
+      // Empty text ranges with no context may refer to an image-only chapter.
+      // Image CFI locators use the same empty point and still need image bytes.
+      const textProofOnly = locators.every(locator => !isEmptyEpubPoint(locator.payload));
       const imageCache = new Map<string, RasterImageAsset | null>();
       for (const index of needed) {
         if (cancelled(context)) break;
@@ -869,7 +947,9 @@ export class EpubPublicationAdapter implements PublicationAdapter {
         const body = firstDescendantByLocalName(doc, "body") ?? doc.documentElement;
         try {
           // Same image validation and allowlisted text coordinate profile as ordinary open; no nav tokens.
-          const nodes = body ? await contentNodes(body, item.member, archive, context, imageCache, () => undefined, item.cfiBase) : [];
+          const nodes = body ? await contentNodes(
+            body, item.member, archive, context, imageCache, () => undefined, item.cfiBase, textProofOnly,
+          ) : [];
           maps.set(index, buildLocatorSection(nodes, paths[index]));
         } finally {
           body?.replaceChildren();
@@ -1079,7 +1159,9 @@ export class EpubPublicationAdapter implements PublicationAdapter {
     captureSource: PublicationCaptureSource | undefined, locatorSourceVerified: boolean, content: OpenContent,
     runtimeScope: string, runtimeTargets: Map<string, number>, indicesFor: (href: string) => number[],
     locatorSections: LocatorSection[]): Result<PublicationHandle> {
-    const { bookMetadata, navigation, sections } = content;
+    const { bookMetadata } = content;
+    let navigation: PublicationNavigation | undefined = content.navigation;
+    let sections: PublicationContentSection[] | undefined = content.sections;
     const sectionAt = (index: number) => locatorSections[index];
     let closed = false;
     const callError = (callContext: OperationContext) => {
@@ -1172,8 +1254,8 @@ export class EpubPublicationAdapter implements PublicationAdapter {
       : undefined;
     const handle: PublicationHandle = {
       metadata: () => bookMetadata,
-      navigation: () => closed ? { entries: [] } : navigation,
-      content: () => closed ? [] : sections,
+      navigation: () => navigation ?? { entries: [] },
+      content: () => sections ?? [],
       resolveNavigationTarget: async (token, callContext) => {
         const error = callError(callContext);
         if (error) return errorResult(callContext.operationId, error);
@@ -1192,6 +1274,10 @@ export class EpubPublicationAdapter implements PublicationAdapter {
         if (readerIndex && this.openReaderLocatorIndex === readerIndex) this.openReaderLocatorIndex = undefined;
         runtimeTargets.clear();
         locatorSections.length = 0;
+        // Consumers may still hold the closed handle. Its returned arrays are
+        // independent, so release the handle's references without clearing those arrays.
+        navigation = undefined;
+        sections = undefined;
         return okResult(callContext.operationId, undefined);
       },
     };

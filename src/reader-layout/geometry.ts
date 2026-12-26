@@ -1,3 +1,5 @@
+import { PAGE_BLOCK_EDGE_TOLERANCE, pageInsetFromBottom } from "./page-effects";
+
 type PlacementMode = 'desktop' | 'mobile-edit' | 'mobile-new';
 type BlockPosition = { x: number; bottom: number };
 type ToolbarPosition = { left: number; top: number };
@@ -123,10 +125,18 @@ export function countUnmeasuredPages(surface: HTMLElement, tail: Element, pitch:
 export class ShortPageCache {
   private positions: BlockPosition[] | undefined;
   private readonly values = new Map<number, number>();
+  private spreadBottoms: ReadonlyMap<number, number> | undefined;
+  private spreadSurface: HTMLElement | null = null;
+  private spreadWidth = 0;
+  private spreadAlignment: "center" | "bottom" | undefined;
+  private readonly spreadInsets = new Map<number, number>();
 
   clear(): void {
     this.positions = undefined;
     this.values.clear();
+    this.spreadBottoms = undefined;
+    this.spreadSurface = null;
+    this.spreadInsets.clear();
   }
 
   read(
@@ -155,6 +165,59 @@ export class ShortPageCache {
     }
 
     this.values.set(page, value);
+    return value;
+  }
+
+  readSpread(
+    page: number,
+    surface: HTMLElement,
+    blocks: () => Element[],
+    width: number,
+    align: "center" | "bottom",
+  ): number {
+    if (!Number.isFinite(width) || width <= 0) return 0;
+    if (this.spreadSurface !== surface || this.spreadWidth !== width) {
+      this.spreadSurface = surface;
+      this.spreadWidth = width;
+      this.spreadBottoms = undefined;
+      this.spreadInsets.clear();
+    }
+    if (this.spreadAlignment !== align) {
+      this.spreadAlignment = align;
+      this.spreadInsets.clear();
+    }
+    const cached = this.spreadInsets.get(page);
+    if (cached !== undefined) return cached;
+
+    let value = 0;
+    try {
+      if (this.spreadBottoms === undefined) {
+        const origin = surface.getBoundingClientRect();
+        const bottoms = new Map<number, number>();
+        for (const block of blocks()) {
+          const rect = block.getBoundingClientRect();
+          const x = rect.left - origin.left, bottom = rect.bottom - origin.top;
+          if (!Number.isFinite(x) || !Number.isFinite(bottom) || bottom <= 0) continue;
+          const estimated = Math.floor((x + PAGE_BLOCK_EDGE_TOLERANCE) / width);
+          if (!Number.isSafeInteger(estimated)) continue;
+          // Use the same edge comparison as the per-page calculation. The
+          // adjacent pages account for rounding at fractional column boundaries.
+          for (let shift = -1; shift <= 1; shift++) {
+            const candidate = estimated + shift;
+            if (candidate < 0) continue;
+            const offset = x - candidate * width + PAGE_BLOCK_EDGE_TOLERANCE;
+            if (offset >= 0 && offset < width && bottom > (bottoms.get(candidate) ?? 0)) {
+              bottoms.set(candidate, bottom);
+            }
+          }
+        }
+        this.spreadBottoms = bottoms;
+      }
+      value = pageInsetFromBottom(surface.clientHeight, this.spreadBottoms.get(page) ?? 0, align);
+    } catch {
+      value = 0;
+    }
+    this.spreadInsets.set(page, value);
     return value;
   }
 }

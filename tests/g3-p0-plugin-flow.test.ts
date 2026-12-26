@@ -15406,6 +15406,22 @@ describe("G4 Library cover and visible identity", () => {
     await vi.waitFor(() => expect((f.library.contentEl.querySelector(".obe-home-library-cover") as HTMLElement).style.backgroundImage).toContain(fixture.src));
     expect(g4Bytes(f.vault)).toEqual(before); assertNoLegacy(f);
   });
+  it.each([false, true])("G4 Library cover rejects same-stat metadata after a delivered event (live file=%s)", async live => {
+    const f = await start(false);
+    await add(f, [await libraryCoverEpub()]);
+    const { bookId } = f.vault.books()[0];
+    const path = "ob-ebook/workspace/books/" + bookId + ".json";
+    const file = f.vault.getAbstractFileByPath(path) as HostFile;
+    const stamp = { ...file.stat };
+    const witness = f.library._captureG2CoverBookWitness(bookId);
+    expect(witness?.()).toBe(true);
+    f.vault.liveEventObjects = live; f.vault.eventDelayMs = 1;
+    await f.vault.modifyBinary(file, f.vault.bytes.get(path)!.slice().buffer);
+    await f.vault.drainEvents();
+    expect(file.stat).toEqual(stamp);
+    expect(witness()).toBe(false);
+  });
+
   it.each([false, true])("G4 Library cover refresh discards a late source image (mobile=%s)", async (mobile) => {
     const f = await start(mobile), publications = f.plugin._v3RuntimeState.application.publicationService;
     const original = publications.readCover.bind(publications), red = await libraryCoverEpub(), blue = await libraryCoverEpub("epub3", [30, 30, 220]);
@@ -15867,6 +15883,15 @@ if (g4ImportTiming) it("G4 fixed fixture import timing through original Library"
         expect(validateReadingStateV3(state).ok).toBe(true); expect(state.bookId).toBe(book.bookId);
         expect(vault.bytes.has(`ob-ebook/${book.note.path}`)).toBe(false);
         for (const path of [sourcePath, bookPath, statePath]) expectedPaths.add(path);
+        const workspace = JSON.parse(decoder.decode(marker.bytes));
+        if (workspace.schemaVersion === 2 && workspace.bookNoteOwnership === "paired-v1") {
+          for (const claim of await bookNoteOwnershipFiles(workspace.workspaceId, book.bookId, book.note.path)) {
+            const path = "ob-ebook/" + claim.path;
+            expect(vault.bytes.has(path)).toBe(true);
+            expect(hash(vault.bytes.get(path)!)).toBe(hash(claim.bytes));
+            expectedPaths.add(path);
+          }
+        }
         imported.push({ bookId: book.bookId, sourcePath, sourceBytes: raw.length, sourceSha256: hash(raw) });
       }
       expect([...vault.bytes.keys()].sort()).toEqual([...expectedPaths].sort());
@@ -15927,6 +15952,8 @@ if (g4StartupScale) it("G4 startup scale through original workspace hooks", asyn
   const bookIds = files.filter(({ path }: any) => /^ob-ebook\/workspace\/books\/[^/]+\.json$/.test(path))
     .map(({ bytes }: any) => JSON.parse(decoder.decode(bytes)).bookId).sort();
   expect(bookIds).toHaveLength(config.bookCount); expect(new Set(bookIds).size).toBe(config.bookCount);
+  const { workspaceId } = JSON.parse(decoder.decode(files.find((file: any) => file.path === V3_MARKER).bytes));
+  expect(isStableId(workspaceId)).toBe(true);
   Object.assign(platform, { isMobile: config.mobile, isDesktop: !config.mobile, isMobileApp: config.mobile, isDesktopApp: !config.mobile });
   document.body.classList.toggle("is-mobile", config.mobile);
   const initialization = JSON.parse((nodeFs as any).readFileSync(`${traceDirectory}/artifact-initialization.json`, "utf8"));
@@ -15991,11 +16018,12 @@ if (g4StartupScale) it("G4 startup scale through original workspace hooks", asyn
       // Wrap the original synchronous renderer, not a replacement list or presentation stub.
       const libraryFactory = workspace.factories.get("ob-ebook-library")!;
       workspace.factories.set("ob-ebook-library", (leaf) => {
-        const view = libraryFactory(leaf), render = view._renderG2LibraryBooks.bind(view);
-        view._renderG2LibraryBooks = (...args: any[]) => {
-          renderCalls++; const populated = view._g2Books?.length === config.bookCount;
+        const view = libraryFactory(leaf), render = view._publishG2HomeLibrarySnapshot.bind(view);
+        view._publishG2HomeLibrarySnapshot = (...args: any[]) => {
+          renderCalls++;
+          const populated = !populatedRenderCalls && args[0]?.status === "ready" && args[0].books.length === config.bookCount;
           const at = performance.now(); const result = render(...args);
-          // Presentation locale setup also renders an empty grid; time the actual populated list separately.
+          // The landing page receives the registry first, then metadata-only updates.
           if (populated) { populatedRenderCalls++; timings.listRenderMs = performance.now() - at; }
           return result;
         };
@@ -16005,7 +16033,7 @@ if (g4StartupScale) it("G4 startup scale through original workspace hooks", asyn
       if (kind !== "ordinary") {
         leaf = workspace.getLeaf("tab"); const at = performance.now();
         await leaf.setViewState({ type: kind === "restore-library" ? "ob-ebook-library" : "ob-ebook-reader",
-          state: kind === "restore-reader" ? { bookId: fixture.bookId } : {} });
+          state: kind === "restore-reader" ? { bookId: fixture.bookId, workspaceId } : {} });
         timings.restoreHookMs = performance.now() - at; marks.restoreHookReady = performance.now() - began;
       }
       const preLayoutIo = { ...io };
@@ -16021,6 +16049,8 @@ if (g4StartupScale) it("G4 startup scale through original workspace hooks", asyn
         f.library = workspace.getLeavesOfType("ob-ebook-library")[0]?.view;
         if (!f.library?._g2Opening) throw new Error("Startup did not produce its real Library opening task");
         await f.library._g2Opening;
+        marks.homeReady = performance.now() - began;
+        await showLibraryListing(f.library);
       }
       const readyAt = performance.now();
       timings.constructorToReadyMs = readyAt - began; timings.layoutSignalToReadyMs = readyAt - layoutAt;
@@ -16030,12 +16060,28 @@ if (g4StartupScale) it("G4 startup scale through original workspace hooks", asyn
       expect(initializeCalls).toBe(1); expect(plugin._v3RuntimeState.enabled).toBe(true);
       if (kind === "restore-reader") {
         expect(listCalls).toBe(0); expect(renderCalls).toBe(0); expect(populatedRenderCalls).toBe(0);
-        expect(leaf!.view.getState()).toMatchObject({ bookId: fixture.bookId });
+        expect(leaf!.view.getState()).toMatchObject({ bookId: fixture.bookId, workspaceId });
         expect(leaf!.view._v3ActionsEnabled).toBe(true);
         expect(leaf!.view.areaEl.textContent).toContain("G4 passage 1-0.");
         expect(leaf!.view._v3PaintedAnnotationIds.size).toBe(fixture.stats.annotations);
       } else {
         expect(listCalls).toBe(1); expect(populatedRenderCalls).toBe(1);
+        const listing = f.library.contentEl.querySelector(".obe-home-library-library-page") as HTMLElement;
+        const initialCount = listing.querySelectorAll("[data-book-id]").length;
+        expect(initialCount).toBe(Math.min(config.bookCount, 60));
+        // Keep the first usable batch endpoint distinct from expanding the full list.
+        const expandAt = performance.now();
+        let shown = initialCount;
+        while (shown < config.bookCount) {
+          const more = listing.querySelector<HTMLButtonElement>('button[data-action="more-results"]');
+          expect(more?.disabled).toBe(false);
+          more!.click();
+          const count = listing.querySelectorAll("[data-book-id]").length;
+          expect(count).toBeGreaterThan(shown);
+          shown = count;
+        }
+        if (shown > initialCount) timings.expandListMs = performance.now() - expandAt;
+        expect(listing.querySelector('button[data-action="more-results"]')).toBeNull();
         const cards = [...f.library.contentEl.querySelectorAll("[data-book-id]")] as HTMLElement[];
         expect(cards.map((card) => card.dataset.bookId).sort()).toEqual(bookIds);
       }
@@ -16080,7 +16126,8 @@ if (g4StartupScale) it("G4 startup scale through original workspace hooks", asyn
       fixtureFingerprint: config.fixtureFingerprint, metrics, baselineHeap, ordinary, ordinaryClosedHeap, cycles, restoredReader,
       integrity: { allFixtureBytesUnchanged: true, preLayoutVaultIo: 0, startupWrites: 0, networkRequests: 0,
         actualListAndReaderReady: true, ownedResourcesAfterUnload: 0 },
-      limitations: ["Node/JSDOM synthetic geometry; list DOM completion and Reader layout are not actual device first paint",
+      limitations: ["Node/JSDOM synthetic geometry; first Library batch and Reader layout are not actual device first paint",
+        "constructorToReadyMs includes opening My library from Home. expandListMs measures additional batches separately.",
         "Module VM setup includes a modeled SDK/WebAPI bridge; compile/evaluation timing includes possible lazy compilation",
         "Only the first ordinary boot follows module load; restored boots reuse the module and exact fixture bytes",
         "Nested timing stages overlap and cannot be summed as Native startup",
@@ -16312,8 +16359,29 @@ if (g4PerformanceConfig && !g4StartupScale && !g4MemoryLifecycle && !g4ImportTim
     networkRequests.push("XMLHttpRequest"); throw new Error("G4 performance network blocked");
   });
   const metrics: Record<string, number | number[]> = {}, trace: any[] = [], cycles: any[] = [], lifecycleMismatches: any[] = [];
+  // Keeping a copy of every read in the test journal hides the plugin's actual retention.
+  // Count completed SDK reads independently from writes and from fixture construction.
+  let reads = 0, readBytes = 0, writes = 0;
+  const meterVault = (vault: HostVault) => {
+    vault.captureBinaryJournalByteSnapshots = false;
+    const read = vault.readBinary.bind(vault), write = vault.recordWrite.bind(vault);
+    vault.readBinary = async file => {
+      const value = await read(file);
+      reads++; readBytes += value.byteLength;
+      return value;
+    };
+    vault.recordWrite = (...args) => { writes++; return write(...args); };
+  };
+  const waitForMetadata = async (library: any) => {
+    await vi.waitFor(() => {
+      const books = library._g2HomeSnapshot?.books;
+      expect(books).toHaveLength(fixture.stats.bookCount);
+      expect(books.every((book: any) => book.intent.status === "ready" && book.reading.status === "ready"
+        && book.source.status === "ready")).toBe(true);
+    }, { timeout: 60000 });
+  };
   const phase = (name: string) => {
-    trace.push({ phase: name });
+    trace.push({ phase: name, reads, readBytes, writes });
     if (config.diagnostic) (nodeFs as any).appendFileSync(g4PerformanceConfig.replace(/\/config\.json$/, "/progress.jsonl"), JSON.stringify({ phase: name }) + "\n");
   };
   let f: Awaited<ReturnType<typeof start>>, reader: any = null;
@@ -16433,6 +16501,7 @@ if (g4PerformanceConfig && !g4StartupScale && !g4MemoryLifecycle && !g4ImportTim
   };
   try {
     const initialVault = await hostVaultFromG4Fixture({ files });
+    meterVault(initialVault);
     const protectedFiles = fingerprint(initialVault);
     const originalTargetNote = initialVault.bytes.get(fixture.notePath);
     expect(originalTargetNote).toBeDefined();
@@ -16441,12 +16510,16 @@ if (g4PerformanceConfig && !g4StartupScale && !g4MemoryLifecycle && !g4ImportTim
     f = await start(config.mobile, { vault: initialVault, settings: {} }, undefined, startupTiming);
     metrics.firstPluginToLibraryMs = startupReadyAt - startupAt;
     phase("startup-ready");
-    const baseline = resources(f), baselineHeap = await heap(f);
+    // Home subscribes to book changes asynchronously. Compare the same settled
+    // Library state before and after the Reader, including every subscription.
+    await waitForMetadata(f.library);
+    const baselineHeap = await heap(f), baseline = resources(f);
     phase(timingOnly ? "baseline-ready" : "baseline-heap");
     for (let cycle = 0; cycle < config.cycles; cycle++) {
       const opened = await open(), openedResources = resources(f), openedHeap = await heap(f);
       if (cycle === 0 && !openOnly) await editAndObserve();
       const closeMs = await close(), closedResources = resources(f), closedHeap = await heap(f);
+      phase("close-ready");
       if (openOnly) {
         if (JSON.stringify(closedResources) !== JSON.stringify(baseline)) lifecycleMismatches.push({ cycle, expected: baseline, actual: closedResources });
       } else expect(closedResources).toEqual(baseline);
@@ -16464,8 +16537,10 @@ if (g4PerformanceConfig && !g4StartupScale && !g4MemoryLifecycle && !g4ImportTim
     expect(Object.values(firstUnload.vaultListeners).every((count) => count === 0)).toBe(true);
     expect(firstUnload.resizeTargets).toBe(0); expect(firstUnload.readers).toBe(0); expect(firstUnload.pluginCleanups).toBe(0);
     const warmVault = await hostVaultFromG4Fixture({ files });
+    meterVault(warmVault);
     f = await start(config.mobile, { vault: warmVault, settings: {} }, undefined, startupTiming);
     metrics.reinitializedPluginToLibraryMs = startupReadyAt - startupAt;
+    await waitForMetadata(f.library);
     const reinitialized = await open();
     metrics.reinitializedReaderReadyMs = reinitialized.routeReadyMs;
     metrics.reinitializedReaderClickToUsableHostMs = reinitialized.clickToUsableHostMs;

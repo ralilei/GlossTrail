@@ -280,6 +280,28 @@ async function settle() {
 }
 
 describe("standalone V3 BookNotes read authority", () => {
+  it("reuses only exact JSON validation and rechecks same-length, same-revision external edits", async () => {
+    const { store, vault } = await noteFixture();
+    const large = { ...book, metadata: { ...book.metadata, title: "book ".repeat(1500) } };
+    const original = bytes(JSON.stringify(large));
+    vault.files.set(bookPath, original);
+    const first = await store.readBook(bookId, context());
+    if (!first.ok) throw new Error(first.error.message);
+    (first.value.metadata as { title: string }).title = "caller changed its own copy";
+    expect(await store.readBook(bookId, context())).toMatchObject({ ok: true, value: large });
+    expect(await store.readBookNoteBinding(bookId, context())).toMatchObject({ ok: true });
+    const changed = { ...large, metadata: { ...large.metadata, title: "text ".repeat(1500) } };
+    vault.files.set(bookPath, bytes(JSON.stringify(changed)));
+    expect(await store.readBook(bookId, context())).toMatchObject({ ok: true, value: changed });
+    const invalid = bytes(JSON.stringify({ ...changed, annotations: [{ ...annotation, color: "purple" }] }));
+    expect(invalid).toHaveLength(original.length);
+    vault.files.set(bookPath, invalid);
+    expect(await store.readBook(bookId, context())).toMatchObject({ ok: false, error: { code: "security-rejected" } });
+    expect(await store.readBookNoteBinding(bookId, context())).toMatchObject({ ok: false });
+    vault.files.set(bookPath, original);
+    expect(await store.readBook(bookId, context())).toMatchObject({ ok: true, value: large });
+  });
+
   it.each([false, true])("checks the Result operation before a late abort and stops at the first claim (foreign=%s)", async foreign => {
     const vault = new NativeMemoryVault();
     const claims = await bookNoteOwnershipFiles(workspaceId, bookId, book.note.path);
@@ -383,6 +405,52 @@ describe("standalone V3 BookNotes read authority", () => {
 });
 
 describe("V3 mutation read cost", () => {
+  it("drops the reusable parse when a committed edit grows beyond the mutation budget", async () => {
+    const { notes, hash, vault } = await noteFixture();
+    const ctx = context();
+    const end = notes.beginMutation!(bookId, ctx);
+    const digest = vi.spyOn(crypto.subtle, "digest");
+    try {
+      expect((await notes.loadForMutation!(bookId, ctx)).ok).toBe(true);
+      const noteMarkdown = "a".repeat(1024 * 1024) + "\r\n";
+      const result = await notes.patch({
+        ...updateCommand(hash), payload: { operation: "set-note", noteMarkdown },
+      }, ctx);
+      if (!result.ok) throw Error(result.error.message);
+      expect(vault.files.get(notePath)!.byteLength).toBeGreaterThan(noteMarkdown.length);
+      for (let i = 0; i < 2; i++) {
+        digest.mockClear();
+        const actual = await notes.loadForMutation!(bookId, ctx);
+        expect(actual.ok && actual.value.units[0].noteMarkdown?.startsWith(noteMarkdown)).toBe(true);
+        expect(digest.mock.calls.some(([, input]) => input.byteLength >= noteMarkdown.length)).toBe(true);
+      }
+    } finally { digest.mockRestore(); end(); }
+  });
+
+  it("shares a paired parse only for identical active bytes while rereading ownership and returning isolated units", async () => {
+    const { vault, notes, original } = await noteFixture();
+    const operation = context();
+    const end = notes.beginMutation!(bookId, operation);
+    try {
+      const load = () => notes.loadForMutation!(bookId, operation);
+      const first = await load();
+      if (!first.ok) throw Error(first.error.message);
+      const expected = structuredClone(first.value);
+      (first.value.units[0] as { noteMarkdown: string }).noteMarkdown = "caller edit";
+      vault.calls.length = 0;
+      expect(await load()).toMatchObject({ ok: true, value: expected });
+      expect(vault.calls.filter(c => c.method === "read" && c.path === notePath)).toHaveLength(2);
+      expect(vault.calls.filter(c => c.method === "read" && c.path === forwardClaimPath)).toHaveLength(4);
+      const edited = bytes(decoder.decode(original).replace("Original note", "External note"));
+      expect(edited.length).toBe(original.length);
+      vault.files.set(notePath, edited);
+      const changed = await load();
+      expect(changed.ok && changed.value.units[0].noteMarkdown).toContain("External note");
+      vault.files.delete(forwardClaimPath);
+      expect(await load()).toMatchObject({ ok: false });
+    } finally { end(); }
+  });
+
   it("omits unused coverage reads while preserving fresh ownership gates and exact note units", async () => {
     const { notes, vault } = await noteFixture(); vault.calls.splice(0);
     const display = await notes.load(bookId, context());
@@ -1380,6 +1448,23 @@ describe("V3 BookNotes book-scoped notifications", () => {
     off();
     expect(vault.attaches).toBe(2);
     expect(vault.detaches).toBe(2);
+  });
+
+  it.each(["mutation", "sibling"])("catches a missed ownership event during a %s refresh", async signal => {
+    const { notes, store, vault } = await noteFixture();
+    const listener = vi.fn();
+    const readBinding = vi.spyOn(store, "readBookNoteBinding");
+    const off = notes.subscribe(bookId, listener);
+    await vi.waitFor(() => expect(readBinding.mock.settledResults[0]?.type).toBe("fulfilled"));
+    await settle();
+    const end = signal === "mutation" ? notes.beginMutation!(bookId, context()) : null;
+    vault.files.delete(forwardClaimPath); // sync can change files without delivering every event
+    if (end) end();
+    else vault.emit({ kind: "modify", path: otherBookPath });
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledWith({
+      bookId, payload: expect.objectContaining({ kind: "diagnostic", code: "security-rejected" }),
+    }));
+    off();
   });
 
   it("refreshes ownership invalidation and recovery from a changed authority record without notifying unaffected changes", async () => {

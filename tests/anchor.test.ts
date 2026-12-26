@@ -18,6 +18,56 @@ import {
 } from "../src/data/contracts";
 
 describe("anchor", () => {
+  it("maps late ranges without enumerating the whole text index on every endpoint", () => {
+    const root = document.createElement("section");
+    for (let i = 0; i < 1024; i++) {
+      const p = document.createElement("p");
+      p.append(document.createTextNode(""), document.createTextNode("ab\r\n📖" + i), document.createTextNode(""), document.createElement("br"));
+      root.append(p);
+    }
+    const map = buildSectionTextMap(root, "long.xhtml", undefined, EPUB_TEXT_NORMALIZATION);
+    const target = map.nodes[map.nodes.length - 2];
+    let probes = 0;
+    map.nodes = new Proxy(map.nodes, { get(nodes, key, receiver) {
+      if (typeof key === "string" && /^\d+$/.test(key)) probes++;
+      return Reflect.get(nodes, key, receiver);
+    } });
+    const start = target.canonicalStart;
+    const range = rangeForEpubTextLocation(map, start, start + 3)!;
+    expect(range.startContainer).toBe(target.node);
+    expect(range.startOffset).toBe(0);
+    expect(range.endOffset).toBe(4);
+    expect(probes).toBeLessThan(100);
+    for (let i = 0; i < 4; i++) {
+      expect(captureEpubTextLocator(map, range)?.payload.range).toMatchObject({ start, end: start + 3 });
+    }
+    probes = 0;
+    expect(captureEpubTextLocator(map, range)?.payload.quote.exact).toBe("ab\n");
+    expect(probes).toBeLessThan(100);
+    const point = rangeForEpubTextLocation(map, start, start)!;
+    expect(point.collapsed).toBe(true);
+    expect(point.startContainer).toBe(target.node);
+    expect(rangeForEpubTextLocation(map, start + 4, start + 5)).toBeNull();
+  });
+
+  it("keeps the first touching synthetic boundary and ignores runs of empty text nodes", () => {
+    const root = document.createElement("section"), p = document.createElement("p");
+    const first = document.createTextNode("a"), last = document.createTextNode("b");
+    p.append(first, document.createElement("br"), document.createElement("br"));
+    for (let i = 0; i < 9; i++) p.append(document.createTextNode(""));
+    p.append(last); root.append(p);
+    for (const profile of ["text-v1", EPUB_TEXT_NORMALIZATION] as const) {
+      const map = buildSectionTextMap(root, "line.xhtml", undefined, profile);
+      expect(map.text).toBe("a\n\nb\n");
+      const atBreak = rangeForLocation(map, 2, 2)!;
+      expect(atBreak.startContainer).toBe(p);
+      expect(atBreak.startOffset).toBe(2);
+      expect(rangeForLocation(map, 3, 4)!.startContainer).toBe(last);
+      expect(rangeForLocation(map, 0, 1)!.endContainer).toBe(first);
+      expect(rangeForLocation(map, 5, 5)!.startContainer).toBe(root);
+    }
+  });
+
   it("paints exact raw UTF-16 fragments across CRLF, empty nodes and structural breaks", () => {
     const root = document.createElement("section"), p = document.createElement("p");
     const first = document.createTextNode("甲\u00a0📚"), empty = document.createTextNode(""), last = document.createTextNode("x\r\ny\rz");

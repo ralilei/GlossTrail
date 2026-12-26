@@ -40,6 +40,31 @@ async function storeFixture() {
 }
 
 describe("SW-01 ordinary SDK state update", () => {
+  it("pins the validated bytes even when a different, valid serialization silently replaces them", async () => {
+    const { store, vault } = await storeFixture();
+    let changed = false;
+    vault.hook = (call, phase) => {
+      if (changed || call.method !== "read" || call.path !== V3_MARKER || phase !== "after") return;
+      changed = true;
+      vault.files.set(V3_MARKER, encode(new TextDecoder().decode(vault.files.get(V3_MARKER)) + "\n"));
+    };
+    expect(await store.writeState(update, context())).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(changed).toBe(true);
+    expect(vault.calls.some(call => call.method === "state-activate")).toBe(false);
+    expect(vault.files.get(path)).toEqual(encode(state()));
+    expect(vault.listeners.size).toBe(0);
+  });
+
+  it("keeps independent state and Book readbacks while coalescing adjacent marker reads", async () => {
+    const { store, vault } = await storeFixture();
+    expect(await store.writeState(update, context())).toMatchObject({ ok: true });
+    const reads = (name: string) => vault.calls.filter(call => call.method === "read" && call.path === name).length;
+    expect(reads(V3_MARKER)).toBeLessThanOrEqual(9);
+    expect(reads(path)).toBeGreaterThanOrEqual(3);
+    expect(reads(`${V3_ROOT}/workspace/books/book-A.json`)).toBeGreaterThanOrEqual(3);
+    expect(vault.calls.filter(call => call.method === "state-activate")).toHaveLength(1);
+  });
+
   it("updates only the same canonical file without candidate or preimage I/O", async () => {
     const f = hostFixture();
     expect(await f.adapter.activateExistingReadingStateIfUnchanged?.(path, encode(state()), encode(state(1)), context()))
@@ -219,6 +244,27 @@ describe("SW-01 ordinary SDK state update", () => {
         expect([...vault.files.keys()].some(name => name.startsWith(`${V3_ARTIFACTS}/`))).toBe(true);
       }
     });
+
+  it("does not accept a short reported length hiding extra state bytes after activation", async () => {
+    const { vault, store } = await storeFixture();
+    const read = vault.read.bind(vault);
+    let activated = false;
+    vault.hook = (call, phase) => {
+      if (call.method === "state-activate" && phase === "after") {
+        activated = true;
+        vault.files.set(path, new Uint8Array([...vault.files.get(path)!, 88]));
+      }
+    };
+    vault.read = async (key, ctx) => {
+      const result = await read(key, ctx);
+      if (activated && key === path && result.ok) {
+        Object.defineProperty(result.value, "length", { value: result.value.byteLength - 1 });
+      }
+      return result;
+    };
+    expect(await store.writeState(update, context())).toMatchObject({ ok: false, error: { code: "partial" } });
+    expect(vault.files.get(path)?.byteLength).toBe(encode(state(1)).length + 1);
+  });
 
   it("never claims success after the marker changes during the last state readback", async () => {
     const { vault, store } = await storeFixture();

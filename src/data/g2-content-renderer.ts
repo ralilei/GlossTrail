@@ -1,12 +1,12 @@
 import type { PublicationContentNode, PublicationContentSection } from "./publication-contracts";
 import { EPUB_TEXT_NORMALIZATION, isEpubImageCfiPath, isJsonObject, isPublicationRuntimeToken, isStableId, type EpubSelectionPayload, type SelectionSnapshot } from "./contracts";
-import { buildSectionTextMap, captureEpubTextLocator, type SectionTextMap } from "../anchor";
+import { captureEpubTextLocator, captureRenderedEpubText, type SectionTextMap } from "../anchor";
 import { readEpubNodePresentation, renderEpubNodePresentation, renderEpubSectionPresentation } from "../epub-presentation";
 import { isTrustedRasterImageDimensions } from "../publication/raster-image-dimensions";
 
 type ContentContainer = HTMLElement | DocumentFragment;
 type RenderedImage = { element: HTMLImageElement; cfiPath: string; src: string };
-type RenderSession = { doc: Document; fragment: DocumentFragment; scope?: string; targets: Set<string>; refs: string[] };
+type RenderSession = { doc: Document; fragment: DocumentFragment; scope?: string; targets: Set<string>; refs: string[]; verifiedRasterUrls: Set<string> };
 
 const TAGS = new Set([
   "h1", "h2", "h3", "h4", "h5", "h6", "p", "ul", "ol", "li", "strong", "em", "b", "i",
@@ -45,6 +45,16 @@ function applyContentReference(element: HTMLElement, token: string | undefined, 
   });
 }
 
+function isValidRasterUrl(value: unknown, session: RenderSession): value is string {
+  if (typeof value !== "string" || value.length > MAX_IMAGE_URL_LENGTH) return false;
+  if (session.verifiedRasterUrls.has(value)) return true;
+  if (!IMAGE.test(value)) return false;
+  // The set belongs to one projection and only references existing strings.
+  // Cap dictionary growth for galleries with many distinct images.
+  if (session.verifiedRasterUrls.size < 256) session.verifiedRasterUrls.add(value);
+  return true;
+}
+
 function renderNode(node: PublicationContentNode, session: RenderSession, images: RenderedImage[], scope: string | undefined,
   depth: number, inheritedLanguage: string): Node {
   if (depth > MAX_DEPTH) throw new Error("EPUB content exceeds nesting limit");
@@ -56,7 +66,7 @@ function renderNode(node: PublicationContentNode, session: RenderSession, images
       readEpubNodePresentation(node);
       return session.doc.createTextNode(node.text);
     case "image": {
-      if (typeof node.src !== "string" || typeof node.alt !== "string" || node.src.length > MAX_IMAGE_URL_LENGTH || !IMAGE.test(node.src)) break;
+      if (!isValidRasterUrl(node.src, session) || typeof node.alt !== "string") break;
       const hasWidth = node.width !== undefined, hasHeight = node.height !== undefined;
       if (hasWidth !== hasHeight || (hasWidth && !isTrustedRasterImageDimensions(node.width, node.height))) throw new Error("unsafe EPUB image dimensions");
       const presentation = readEpubNodePresentation(node), image = session.doc.createElement("img");
@@ -118,7 +128,7 @@ export function renderG2Content(container: ContentContainer, sections: readonly 
 export function renderG2Content(container: ContentContainer, sections: readonly PublicationContentSection[],
   yieldAndCheckOwner?: () => Promise<boolean>): void | Promise<boolean> {
   const doc = container.ownerDocument;
-  const session: RenderSession = { doc, fragment: doc.createDocumentFragment(), targets: new Set(), refs: [] };
+  const session: RenderSession = { doc, fragment: doc.createDocumentFragment(), targets: new Set(), refs: [], verifiedRasterUrls: new Set() };
   function publish() {
     if (session.refs.some(token => !session.targets.has(token))) throw new Error("missing EPUB runtime target");
     container.replaceChildren(session.fragment);
@@ -163,15 +173,18 @@ export function captureV3Selection(
   if (!ordinal || !/^(0|[1-9]\d*)$/.test(ordinal)) return null;
   const index = Number(ordinal);
   // STYLE and paginator end-markers are not part of the chapter sequence.
-  const chapters = Array.from(container.children).filter(isGeneratedSection);
-  if (!Number.isSafeInteger(index) || !sections[index] || chapters.length !== sections.length || chapters[index] !== start) return null;
-  for (const [position, chapter] of chapters.entries()) {
-    if (chapter.getAttribute("data-section-index") !== String(position)) return null;
+  if (!Number.isSafeInteger(index) || !sections[index]) return null;
+  let position = 0;
+  for (let chapter = container.firstElementChild; chapter; chapter = chapter.nextElementSibling) {
+    if (!isGeneratedSection(chapter)) continue;
+    if (chapter.getAttribute("data-section-index") !== String(position) || (position === index && chapter !== start)) return null;
+    position++;
   }
+  if (position !== sections.length || index >= position) return null;
   const href = sections[index].sourceHref;
   if (sectionMap && (sectionMap.root !== start || sectionMap.spineHref !== href || sectionMap.profile !== EPUB_TEXT_NORMALIZATION)) return null;
-  const map = sectionMap ?? buildSectionTextMap(start, href, undefined, EPUB_TEXT_NORMALIZATION);
-  const locator = captureEpubTextLocator(map, range, provenance.purpose);
+  const locator = sectionMap ? captureEpubTextLocator(sectionMap, range, provenance.purpose)
+    : captureRenderedEpubText(container, start, href, range, provenance.purpose);
   return locator ? { format: "epub", payload: {
     ...locator.payload, sourceId: provenance.sourceId, generation: provenance.generation, purpose: provenance.purpose,
   } } : null;

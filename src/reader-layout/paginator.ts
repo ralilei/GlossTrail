@@ -3,11 +3,11 @@ import { setIcon } from "obsidian";
 import type { ReaderLayoutEngine, ReaderLayoutSettings } from "../cleanroom-contracts/reader-layout";
 import type { PublicationContentSection } from "../data/publication-contracts";
 import { renderG2Content } from "../data/g2-content-renderer";
+import { releaseEpubCaptureIndex } from "../anchor";
 import { applyEpubPresentation } from "../epub-presentation";
 import { uiText } from "../i18n";
 import { readReaderPreferences } from "../reader-settings";
 import { appendChapterHtml, chapterBlocks } from "./chapter-content";
-import { pageBlockInset } from "./page-effects";
 import { defaults, fontStacks } from "./preferences";
 
 // A measured viewport can have spare space below already fitted columns.
@@ -31,6 +31,14 @@ interface MountedChapter {
 const EPSILON = 0.5;
 const SCROLL_BLOCK_EPSILON = 0.05;
 const SCROLL_DEBOUNCE_MS = 140;
+const MOBILE_STRIP_HOST = ".obe-v3-reader-modal, body.is-mobile";
+
+function clipSize({ clip, container }: MountedChapter) {
+  return {
+    width: Math.max(1, clip.clientWidth || container.clientWidth || container.offsetWidth),
+    height: Math.max(1, clip.clientHeight || container.clientHeight || container.offsetHeight),
+  };
+}
 
 function resolveFontStack(family: string | undefined): string {
   if (family === "lora" || family === "inter" || family === "georgia") return fontStacks[family];
@@ -154,15 +162,27 @@ export class Paginator implements ReaderLayoutEngine {
       chapter.blocks = this.collectStructuredBlocks(targetFlow);
     }
 
+    let initialSize: ReturnType<typeof clipSize> | undefined;
     if (!reuse) {
       await yieldFrame(doc);
       if (!current()) return null;
       this.detachChapter();
       this.clipOverride = null;
       this.flowOverride = null;
+      // Bind the new paged viewport before attaching the book. Reading
+      // scrollTop with an unstyled flow would lay out the entire publication.
+      const pagedBook = structured && settings.readMode !== "scroll";
+      if (!pagedBook) chapter.clip.append(chapter.flow);
       container.append(chapter.clip);
       this.chapter = chapter;
       this.bindScroll(chapter.clip);
+      if (pagedBook) {
+        // Mobile strips resize to the occupied width. Keep the measurement
+        // after applying book styles there, so the first highlight doesn't
+        // have to reflow a long chapter. Desktop pages use the empty viewport.
+        if (!container.closest(MOBILE_STRIP_HOST)) initialSize = clipSize(chapter);
+        chapter.clip.append(chapter.flow);
+      }
     }
 
     if (structured) {
@@ -175,7 +195,7 @@ export class Paginator implements ReaderLayoutEngine {
     }
 
     this.invalidateCaches();
-    const settled = await this.measureAndLayout(chapter, settings, current, pageFrame);
+    const settled = await this.measureAndLayout(chapter, settings, current, pageFrame, initialSize);
     if (!settled || !current()) return null;
 
     this.spread = this.clamp(savedSpread);
@@ -426,12 +446,33 @@ export class Paginator implements ReaderLayoutEngine {
     // A long paragraph may span this edge, and host CSS can move an earlier
     // sibling past a later one. Keep document order and measure each block once.
     const stripScroll = this.stripOffset(flow);
+    const prototype = start > 0 && blocks.length >= 64 && flow.isConnected
+      ? flow.ownerDocument.defaultView?.Element.prototype : undefined;
     let prior = 0;
+    let skipped = -1;
     for (let index = 0; index < blocks.length; index++) {
-      const extent = this.blockExtents(blocks[index], origin, stripScroll);
+      const block = blocks[index];
+      // A browser-computed union bounds every nonempty fragment. A union
+      // wholly before the start cannot contain the first visible fragment.
+      if (prototype && block.getBoundingClientRect === prototype.getBoundingClientRect
+        && block.getClientRects === prototype.getClientRects) {
+        const bounds = block.getBoundingClientRect();
+        const end = this.scrollMode ? bounds.bottom - origin.top : bounds.right - origin.left + stripScroll;
+        if (end <= start + EPSILON) {
+          skipped = index;
+          continue;
+        }
+      }
+      const extent = this.blockExtents(block, origin, stripScroll);
       if (!extent) continue;
       if (extent[1] > start + EPSILON) return index;
       if (extent[0] < start) prior = index;
+    }
+    // Only the empty-tail fallback needs actual fragment validity for blocks
+    // whose rightmost (or bottommost) possible position was already excluded.
+    for (let index = skipped; index > prior; index--) {
+      const extent = this.blockExtents(blocks[index], origin, stripScroll);
+      if (extent && extent[0] < start) return index;
     }
     return prior;
   }
@@ -491,7 +532,6 @@ export class Paginator implements ReaderLayoutEngine {
       flow.append(content, endMarker);
     }
 
-    clip.append(flow);
     return { container, clip, flow, content, endMarker, source, structured, blocks };
   }
 
@@ -506,13 +546,13 @@ export class Paginator implements ReaderLayoutEngine {
     settings: ReaderLayoutSettings,
     current: () => boolean,
     pageFrame?: PageFrame,
+    initialSize?: ReturnType<typeof clipSize>,
   ): Promise<boolean> {
     const { container, clip, flow, content, endMarker, structured } = chapter;
     const scroll = settings.readMode === "scroll";
     clip.classList.toggle("obe-clip-scroll", scroll);
 
-    const width = Math.max(1, clip.clientWidth || container.clientWidth || container.offsetWidth);
-    const viewportHeight = Math.max(1, clip.clientHeight || container.clientHeight || container.offsetHeight);
+    const { width, height: viewportHeight } = initialSize ?? clipSize(chapter);
     const height = !scroll && structured && pageFrame?.width === width && pageFrame.height === viewportHeight
       && pageFrame.columnHeight > 0 && pageFrame.columnHeight < viewportHeight ? pageFrame.columnHeight : viewportHeight;
     const narrow = width <= 700;
@@ -527,7 +567,7 @@ export class Paginator implements ReaderLayoutEngine {
     this.widthMatchesAuto = maxCh > 0 && pad === side;
 
     const epubPages = !scroll && structured;
-    const mobileStrip = epubPages && Boolean(container.closest(".obe-v3-reader-modal, body.is-mobile"));
+    const mobileStrip = epubPages && Boolean(container.closest(MOBILE_STRIP_HOST));
     this._epubPages = epubPages;
     this._mobileEpubStrip = mobileStrip;
     this.scrollMode = scroll;
@@ -615,6 +655,14 @@ export class Paginator implements ReaderLayoutEngine {
       if (!current() || chapter.clip.parentElement !== container) return false;
       await yieldFrame(clip.ownerDocument);
       if (!current() || chapter.clip.parentElement !== container) return false;
+      if (initialSize) {
+        // Host CSS and late insets can change even a paged clip. Settle once
+        // more using the mounted dimensions in that case, without guessing.
+        const mounted = clipSize(chapter);
+        if (mounted.width !== width || mounted.height !== viewportHeight) {
+          return this.measureAndLayout(chapter, settings, current, pageFrame);
+        }
+      }
     }
 
     if (scroll) {
@@ -707,8 +755,7 @@ export class Paginator implements ReaderLayoutEngine {
     const mode = this.verticalAlign;
     const flow = this.flow;
     if (mode === "top" || !flow || !this.chapter?.structured) return 0;
-    return this.shortPages.read(this.spread, flow, () => this._blocks(), (items) =>
-      pageBlockInset({ left: this._spreadOffset(), width: this.sw, height: flow.clientHeight }, items, mode));
+    return this.shortPages.readSpread(this.spread, flow, () => this._blocks(), this.sw, mode);
   }
 
   private readonly onScroll = (event: Event): void => {
@@ -810,6 +857,7 @@ export class Paginator implements ReaderLayoutEngine {
     this.clipOverride = null;
     this.flowOverride = null;
     if (!this.chapter) return;
+    releaseEpubCaptureIndex(this.chapter.flow);
     this.chapter.clip.remove();
     this.chapter = null;
   }

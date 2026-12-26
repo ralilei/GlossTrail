@@ -111,10 +111,14 @@ function boundaries(lines: readonly Line[], bodyStart: number, fenced: ReadonlyS
   return { ok: true, value: found };
 }
 
+const entryHashConcurrency = 16;
+const hexBytes = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, "0"));
+
 async function entryHash(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-  return `sha256:${hex}`;
+  let text = "sha256:";
+  for (const byte of new Uint8Array(digest)) text += hexBytes[byte];
+  return text;
 }
 
 /** Shared wire and physical-Markdown context for semantic parsing of the same snapshot. */
@@ -144,11 +148,22 @@ export async function parseBookNoteV3Document(
   const parsedBoundaries = boundaries(lines, bodyStart, fenced);
   if (!parsedBoundaries.ok) return parsedBoundaries;
   const units: NoteUnitV3[] = [];
-  for (const boundary of parsedBoundaries.value) {
-    units.push({
-      ...boundary,
-      entryHash: await entryHash(snapshot.subarray(boundary.start, boundary.end)),
-    });
+  const boundariesToHash = parsedBoundaries.value;
+  for (let offset = 0; offset < boundariesToHash.length; offset += entryHashConcurrency) {
+    const chunk = boundariesToHash.slice(offset, offset + entryHashConcurrency);
+    const digest = (boundary: Boundary) => entryHash(snapshot.subarray(boundary.start, boundary.end));
+    if (chunk.length === 1) {
+      units.push({ ...chunk[0], entryHash: await digest(chunk[0]) });
+      continue;
+    }
+    // Keep a bounded number of byte ranges in flight, and observe rejections
+    // and results in document order regardless of completion timing.
+    const hashes = await Promise.allSettled(chunk.map(digest));
+    for (let index = 0; index < chunk.length; index++) {
+      const hash = hashes[index];
+      if (hash.status === "rejected") throw hash.reason;
+      units.push({ ...chunk[index], entryHash: hash.value });
+    }
   }
   return {
     ok: true,
@@ -196,9 +211,10 @@ export async function patchBookNoteUnitV3(
     return invalid("patch changes unit boundaries or non-target entries");
   }
   const delta = replacementSnapshot.length - (unit.end - unit.start);
+  const checkedById = new Map(checked.value.units.map(candidate => [candidate.annotationId, candidate]));
   for (const previous of parsed.value.units) {
     if (previous.annotationId === annotationId) continue;
-    const next = checked.value.units.find(candidate => candidate.annotationId === previous.annotationId);
+    const next = checkedById.get(previous.annotationId);
     const shift = previous.start >= unit.end ? delta : 0;
     if (!next || next.entryHash !== previous.entryHash || next.start !== previous.start + shift ||
         next.end !== previous.end + shift) {

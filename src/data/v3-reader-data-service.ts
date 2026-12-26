@@ -122,7 +122,7 @@ type DeleteIntent = {
 };
 type G3Intent = SetColorIntent | NoteIntent | DeleteIntent | CreateHighlightIntent | AddBookmarkIntent | RemoveBookmarkIntent;
 type NotePatchOperation = MarkdownPatchReceipt["operation"];
-type AggregateView = { aggregate: MarkdownAggregate; duplicateIds: ReadonlySet<string> };
+type AggregateView = { aggregate: MarkdownAggregate; duplicateIds: ReadonlySet<string>; byId: ReadonlyMap<string, UnitLookup> };
 type MutationView = { book: BookDocumentV3; markdown: AggregateView };
 type MutationObserver = (context: OperationContext) => Promise<Result<MutationView | null>>;
 type UnitLookup = { unit?: MarkdownUnit; count: number };
@@ -2683,16 +2683,17 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
 
     // Duplicate classification and optional coverage use a snapshot, not port-owned state.
     const units = aggregate.units.map(unit => ({ ...unit, noteMarkdown: unit.noteMarkdown ?? null }));
-    const counts = new Map<string, number>();
-    const firstSeenIds: string[] = [];
+    const byId = new Map<string, UnitLookup>();
     for (const unit of units) {
       const id = unit.annotationId;
-      const count = counts.get(id) ?? 0;
-      if (count === 0) firstSeenIds.push(id);
-      counts.set(id, count + 1);
+      const previous = byId.get(id);
+      if (previous) previous.count++;
+      else byId.set(id, { unit, count: 1 });
     }
 
-    const duplicateIds = new Set(firstSeenIds.filter(id => (counts.get(id) ?? 0) > 1));
+    // Report conflicts in first-appearance order, even when duplicates are interleaved.
+    const duplicateIds = new Set<string>();
+    for (const [id, match] of byId) if (match.count > 1) duplicateIds.add(id);
 
     return okResult(operationId, {
       aggregate: {
@@ -2703,6 +2704,7 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
           : {}),
       },
       duplicateIds,
+      byId,
     });
   }
 
@@ -2887,7 +2889,7 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
     }
 
     const document = latest.value;
-    const view: AggregateView = notes.ok ? notes.value : { aggregate: { bookId, units: [] }, duplicateIds: new Set() };
+    const view: AggregateView = notes.ok ? notes.value : { aggregate: { bookId, units: [] }, duplicateIds: new Set(), byId: new Map() };
     const diagnostics: ReconcileDiagnostic[] = notes.ok ? [] : [{ kind: 'note-missing' }];
     const externalDiagnostic = external?.diagnostic(document);
     if (externalDiagnostic) diagnostics.push({ kind: externalDiagnostic });
@@ -2956,8 +2958,7 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
   }
 
   function lookupUnit(view: AggregateView, annotationId: AnnotationId): UnitLookup {
-    const matches = view.aggregate.units.filter(unit => unit.annotationId === annotationId);
-    return { unit: matches[0], count: matches.length };
+    return view.byId.get(annotationId) ?? { count: 0 };
   }
 
   function targetMustBeUnique(view: AggregateView, id: AnnotationId): DomainError | null {

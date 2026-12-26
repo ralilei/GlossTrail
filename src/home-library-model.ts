@@ -134,23 +134,22 @@ function compareHomeLibraryIds(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function compareHomeLibraryTitles(
-  a: HomeLibraryBook,
-  b: HomeLibraryBook,
-  locale?: string,
-): number {
-  return a.title.localeCompare(b.title, locale) || compareHomeLibraryIds(a.bookId, b.bookId);
-}
-
-function compareHomeLibraryTimestampsDescending(a?: string, b?: string): number {
-  const aTime = a ? Date.parse(a) : Number.NaN;
-  const bTime = b ? Date.parse(b) : Number.NaN;
-  const aValid = Number.isFinite(aTime);
-  const bValid = Number.isFinite(bTime);
-  if (aValid && bValid) return bTime - aTime;
-  if (aValid) return -1;
-  if (bValid) return 1;
-  return 0;
+function timestampOrder() {
+  const parsed = new Map<string, number>();
+  function time(value?: string): number {
+    if (!value) return Number.NaN;
+    const cached = parsed.get(value);
+    if (cached !== undefined) return cached;
+    const result = Date.parse(value);
+    parsed.set(value, result);
+    return result;
+  }
+  return (a?: string, b?: string): number => {
+    if (a === b) return 0;
+    const aTime = time(a), bTime = time(b);
+    if (Number.isFinite(aTime)) return Number.isFinite(bTime) ? bTime - aTime : -1;
+    return Number.isFinite(bTime) ? 1 : 0;
+  };
 }
 
 function isFormalHomeLibraryRead(book: HomeLibraryBook): boolean {
@@ -163,14 +162,17 @@ export function sortHomeLibraryBooks(
   sort: HomeLibrarySort,
   locale?: string,
 ): HomeLibraryBook[] {
-  const sorted = [...books];
+  const sorted = [...books], compareTimestamps = timestampOrder();
+  let collator: Intl.Collator | undefined;
+  const compareTitles = (a: HomeLibraryBook, b: HomeLibraryBook) =>
+    (collator ??= new Intl.Collator(locale)).compare(a.title, b.title) || compareHomeLibraryIds(a.bookId, b.bookId);
   sorted.sort((a, b) => {
-    if (sort === 'title') return compareHomeLibraryTitles(a, b, locale);
+    if (sort === 'title') return compareTitles(a, b);
 
     if (sort === 'added') {
       return (
-        compareHomeLibraryTimestampsDescending(a.addedAt, b.addedAt) ||
-        compareHomeLibraryTitles(a, b, locale)
+        compareTimestamps(a.addedAt, b.addedAt) ||
+        compareTitles(a, b)
       );
     }
 
@@ -179,14 +181,24 @@ export function sortHomeLibraryBooks(
     if (aFormal !== bFormal) return aFormal ? -1 : 1;
 
     const timestampOrder = aFormal
-      ? compareHomeLibraryTimestampsDescending(
+      ? compareTimestamps(
           a.reading.status === 'ready' ? a.reading.value.lastReadAt : undefined,
           b.reading.status === 'ready' ? b.reading.value.lastReadAt : undefined,
         )
-      : compareHomeLibraryTimestampsDescending(a.addedAt, b.addedAt);
-    return timestampOrder || compareHomeLibraryTitles(a, b, locale);
+      : compareTimestamps(a.addedAt, b.addedAt);
+    return timestampOrder || compareTitles(a, b);
   });
   return sorted;
+}
+
+function searchWords(query: string, locale?: string): string[] {
+  return query.normalize('NFKC').trim().toLocaleLowerCase(locale).split(/\s+/u).filter(Boolean);
+}
+
+function matchesWords(book: HomeLibraryBook, words: readonly string[], locale?: string): boolean {
+  if (!words.length) return true;
+  const haystack = `${book.title} ${book.authors.join(' ')}`.normalize('NFKC').toLocaleLowerCase(locale);
+  return words.every((word) => haystack.includes(word));
 }
 
 export function homeLibraryMatchesSearch(
@@ -194,16 +206,7 @@ export function homeLibraryMatchesSearch(
   query: string,
   locale?: string,
 ): boolean {
-  const haystack = `${book.title} ${book.authors.join(' ')}`
-    .normalize('NFKC')
-    .toLocaleLowerCase(locale);
-  const words = query
-    .normalize('NFKC')
-    .trim()
-    .toLocaleLowerCase(locale)
-    .split(/\s+/u)
-    .filter(Boolean);
-  return words.every((word) => haystack.includes(word));
+  return matchesWords(book, searchWords(query, locale), locale);
 }
 
 export function selectHomeLibraryBooks(
@@ -214,40 +217,34 @@ export function selectHomeLibraryBooks(
   const selected: HomeLibraryBook[] = [];
   let unknownCount = 0;
 
+  const words = searchWords(query.query, locale);
   for (const book of uniqueHomeLibraryBooks(books)) {
-    if (!homeLibraryMatchesSearch(book, query.query, locale)) continue;
-
-    const checks: (boolean | 'unknown')[] = [];
     const membership = homeLibraryMembership(book);
-    checks.push(membership === 'unknown' ? 'unknown' : membership === query.membership);
+    if (membership !== 'unknown' && membership !== query.membership) continue;
+    let unknown = membership === 'unknown';
 
     if (query.status !== 'all') {
-      if (query.status === 'reading') {
-        checks.push(homeLibraryIsReading(book));
-      } else if (query.status === 'wanted' || query.status === 'completed') {
-        const intent = book.intent;
-        checks.push(
-          intent.status !== 'ready'
-            ? 'unknown'
-            : query.status === 'wanted'
-              ? intent.value.wanted
-              : intent.value.completed,
-        );
-      }
+      const intent = book.intent;
+      const status = query.status === 'reading' ? homeLibraryIsReading(book)
+        : intent.status !== 'ready' ? 'unknown' : query.status === 'wanted' ? intent.value.wanted : intent.value.completed;
+      if (status === false) continue;
+      unknown ||= status === 'unknown';
     }
 
     if (query.withNotes) {
       const notes = book.notes;
-      checks.push(notes.status === 'ready' ? notes.value.withNotes > 0 : 'unknown');
+      if (notes.status === 'ready' && !(notes.value.withNotes > 0)) continue;
+      unknown ||= notes.status !== 'ready';
     }
 
     if (query.missingSource) {
       const source = book.source;
-      checks.push(source.status === 'ready' ? source.value === 'missing' : 'unknown');
+      if (source.status === 'ready' && source.value !== 'missing') continue;
+      unknown ||= source.status !== 'ready';
     }
 
-    if (checks.includes(false)) continue;
-    if (checks.includes('unknown')) {
+    if (!matchesWords(book, words, locale)) continue;
+    if (unknown) {
       unknownCount += 1;
       continue;
     }
@@ -261,7 +258,7 @@ export function groupHomeLibraryBooks(
   input: readonly HomeLibraryBook[],
   locale?: string,
 ) {
-  const registered = uniqueHomeLibraryBooks(input);
+  const registered = uniqueHomeLibraryBooks(input), compareTimestamps = timestampOrder();
   const active: HomeLibraryBook[] = [];
   let incomplete = false;
   let pending = false;
@@ -280,7 +277,7 @@ export function groupHomeLibraryBooks(
   const reading = active
     .filter((book) => homeLibraryIsReading(book) === true)
     .sort((a, b) => {
-      const order = compareHomeLibraryTimestampsDescending(
+      const order = compareTimestamps(
         a.reading.status === 'ready' ? a.reading.value.lastReadAt : undefined,
         b.reading.status === 'ready' ? b.reading.value.lastReadAt : undefined,
       );
@@ -297,7 +294,7 @@ export function groupHomeLibraryBooks(
       if (aHasOrder !== bHasOrder) return aHasOrder ? -1 : 1;
       if (aHasOrder && bHasOrder && aOrder !== bOrder) return aOrder - bOrder;
 
-      const wantedAtOrder = compareHomeLibraryTimestampsDescending(
+      const wantedAtOrder = compareTimestamps(
         a.intent.status === 'ready' ? a.intent.value.wantedAt : undefined,
         b.intent.status === 'ready' ? b.intent.value.wantedAt : undefined,
       );
@@ -307,7 +304,7 @@ export function groupHomeLibraryBooks(
   const completed = active
     .filter((book) => book.intent.status === 'ready' && book.intent.value.completed)
     .sort((a, b) => {
-      const completedAtOrder = compareHomeLibraryTimestampsDescending(
+      const completedAtOrder = compareTimestamps(
         a.intent.status === 'ready' ? a.intent.value.completedAt : undefined,
         b.intent.status === 'ready' ? b.intent.value.completedAt : undefined,
       );
@@ -315,7 +312,7 @@ export function groupHomeLibraryBooks(
 
       const aFormalRead = isFormalHomeLibraryRead(a);
       const bFormalRead = isFormalHomeLibraryRead(b);
-      const lastReadOrder = compareHomeLibraryTimestampsDescending(
+      const lastReadOrder = compareTimestamps(
         aFormalRead && a.reading.status === 'ready' ? a.reading.value.lastReadAt : undefined,
         bFormalRead && b.reading.status === 'ready' ? b.reading.value.lastReadAt : undefined,
       );

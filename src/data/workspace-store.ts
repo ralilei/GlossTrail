@@ -23,7 +23,7 @@ import { bookNoteOwnershipFiles, bookNoteOwnershipKey, decodeBookNoteOwnershipCl
 import { prepareBookNoteRename, prepareMarkdownBookNoteRename, type BookNoteRenameProof, type BookNoteRenameSettlement } from "./book-note-rename";
 import { parseSemanticBookNoteV3, rebindBookNoteWorkspaceV3 } from "./book-notes-v3-semantic";
 import { projectionNoteHash } from "./projection-coverage-v1";
-import { sha256Hex as sha256 } from "./source-bytes";
+import { equalBytes, sha256Hex as sha256 } from "./source-bytes";
 import type { OrdinaryHighlightChange, OrdinaryHighlightCommit, OrdinaryHighlightKind, OrdinaryHighlightPlanner } from "./highlight-transaction";
 import { commitOrdinaryHighlight, inspectOrdinaryHighlight } from "./ordinary-highlight-execution";
 import { captureBookNoteOwnershipInputs, readBookNoteOwnershipFiles, readMarkdownNoteIdentity } from "./book-note-authority";
@@ -405,7 +405,7 @@ export class V3WorkspaceStore implements WorkspaceStore {
     }
   }
 
-  private async marker(ctx: OperationContext): Promise<Result<WorkspaceMarkerV3>> {
+  private async marker(ctx: OperationContext, snapshot?: { bytes?: Uint8Array }): Promise<Result<WorkspaceMarkerV3>> {
     const read = await this.vault.read(this.paths.V3_MARKER, ctx);
     if (!read.ok) {
       if (read.error.code !== 'missing') return failure(ctx, read.error);
@@ -420,7 +420,10 @@ export class V3WorkspaceStore implements WorkspaceStore {
 
     try {
       const validated = validateWorkspaceMarkerV3(JSON.parse(decoder.decode(read.value)));
-      if (validated.ok) return okResult(ctx.operationId, validated.value);
+      if (validated.ok) {
+        if (snapshot) snapshot.bytes = Uint8Array.from(read.value);
+        return okResult(ctx.operationId, validated.value);
+      }
       return failure(ctx, issueError('invalid or unknown V3 marker', [
         workspaceIssue(
           recoveryMarkerPath,
@@ -436,14 +439,14 @@ export class V3WorkspaceStore implements WorkspaceStore {
     }
   }
 
-  private async ready(ctx: OperationContext): Promise<Result<WorkspaceMarkerV3>> {
+  private async ready(ctx: OperationContext, snapshot?: { bytes?: Uint8Array }): Promise<Result<WorkspaceMarkerV3>> {
     if (this.recoveryMaintenance) {
       return failure(ctx, conflict('workspace recovery requires a fresh application after activation'));
     }
     if (!this.workspaceId) {
       return failure(ctx, securityRejected('V3 workspace has not been validated'));
     }
-    const marker = await this.marker(ctx);
+    const marker = await this.marker(ctx, snapshot);
     if (!marker.ok) return marker;
     if (marker.value.workspaceId !== this.workspaceId || marker.value.schemaVersion !== this.ownershipVersion) {
       return failure(ctx, securityRejected('V3 workspace identity or ownership version changed'));
@@ -2400,10 +2403,26 @@ export class V3WorkspaceStore implements WorkspaceStore {
     });
   }
 
-  private async readJson(
+  // One bounded validation result per store. Always read and parse the active
+  // document anew: a revision, file object or mtime cannot prove its contents.
+  // No mutable objects, path checks or write approvals are reused.
+  #validatedBookText?: string;
+
+  private decodeBook(bytes: Uint8Array): ReturnType<typeof validateBookDocumentV3> {
+    const text = decoder.decode(bytes);
+    const parsed: unknown = JSON.parse(text);
+    if (text === this.#validatedBookText) {
+      return { ok: true, value: parsed as BookDocumentV3, issues: [] };
+    }
+    const checked = validateBookDocumentV3(parsed);
+    if (checked.ok) this.#validatedBookText = text.length >= 4096 && text.length <= 256 * 1024 ? text : undefined;
+    return checked;
+  }
+
+  private async readBookJson(
     context: OperationContext,
     path: string,
-  ): Promise<Result<unknown>> {
+  ): Promise<Result<ReturnType<typeof validateBookDocumentV3>>> {
     const exists = await this.vault.exists(path, context);
     if (!exists.ok) return failure(context, exists.error);
     if (!exists.value) {
@@ -2416,7 +2435,7 @@ export class V3WorkspaceStore implements WorkspaceStore {
     if (!read.ok) return failure(context, read.error);
 
     try {
-      return okResult(context.operationId, JSON.parse(decoder.decode(read.value)) as unknown);
+      return okResult(context.operationId, this.decodeBook(read.value));
     } catch (cause) {
       return failure(context, securityRejected("invalid V3 JSON", cause));
     }
@@ -2631,13 +2650,13 @@ export class V3WorkspaceStore implements WorkspaceStore {
     const ready = await this.ready(context);
     if (!ready.ok) return failure(context, ready.error);
 
-    const read = await this.readJson(context, path);
+    const read = await this.readBookJson(context, path);
     if (!read.ok) {
       if (read.error.code !== "missing") return failure(context, read.error);
       return failure(context, await this.missingJsonError(bookId, "books", context, read.error));
     }
 
-    const valid = validateBookDocumentV3(read.value);
+    const valid = read.value;
     if (!valid.ok || valid.value.bookId !== bookId) {
       return failure(context, securityRejected("invalid V3 BookDocument identity or schema", valid.issues));
     }
@@ -2708,13 +2727,12 @@ export class V3WorkspaceStore implements WorkspaceStore {
         return failure(ctx, error);
       }
       const bookBytes = Uint8Array.from(first.value);
-      let parsed: unknown;
+      let valid: ReturnType<typeof validateBookDocumentV3>;
       try {
-        parsed = JSON.parse(decoder.decode(bookBytes));
+        valid = this.decodeBook(bookBytes);
       } catch {
         return failure(ctx, securityRejected('Malformed canonical BookNotes owner'));
       }
-      const valid = validateBookDocumentV3(parsed);
       if (
         !valid.ok ||
         valid.value.bookId !== bookId ||
@@ -3233,21 +3251,26 @@ export class V3WorkspaceStore implements WorkspaceStore {
         payload.resume || payload.portableView || payload.lastOpenedAt);
       const guard = watchWorkspaceMarker(vault, checkBook ? cmd.bookId : undefined);
       release = guard.close;
-      const initialReady = await this.ready(ctx);
+      // Pin the exact bytes we validated, never a later unvalidated second read.
+      const snapshot: { bytes?: Uint8Array } = {};
+      const initialReady = await this.ready(ctx, snapshot);
       if (!initialReady.ok) return failure(ctx, initialReady.error);
-
-      const marker = await vault.read(this.paths.V3_MARKER, ctx);
-      if (!marker.ok) return failure(ctx, marker.error);
-      const markerBytes = Uint8Array.from(marker.value);
+      const markerBytes = snapshot.bytes;
+      if (!markerBytes) return failure(ctx, conflict('Missing validated workspace marker'));
       const writeScope = guard.bind(markerBytes, () => !this.recoveryMaintenance &&
         this.workspaceId === initialReady.value.workspaceId && this.ownershipVersion === initialReady.value.schemaVersion);
 
       const scope = async (checkCtx: OperationContext): Promise<Result<true>> => {
-        const ready = await this.ready(checkCtx);
-        if (!ready.ok) return failure(ctx, ready.error);
-
+        // The guard reads the current marker, compares all bytes and checks
+        // ownership. Preserve the full diagnostic on a workspace change.
         const markerCheck = await writeScope.check(checkCtx);
-        if (!markerCheck.ok) return markerCheck;
+        if (!markerCheck.ok) {
+          if (markerCheck.error.code === 'missing' || markerCheck.error.code === 'conflict' || markerCheck.error.code === 'stale') {
+            const ready = await this.ready(checkCtx);
+            if (!ready.ok) return failure(ctx, ready.error);
+          }
+          return markerCheck;
+        }
 
         const layout = await this.checkedLayout(checkCtx, true);
         if (!layout.ok) return layout;
@@ -4813,9 +4836,4 @@ function sameJsonSnapshot(left: JsonValue, right: JsonValue): boolean {
       Object.prototype.hasOwnProperty.call(rightObject, key) &&
       sameJsonSnapshot(leftObject[key], rightObject[key]),
     );
-}
-
-function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
-  return left.length === right.length &&
-    left.every((byte, index) => byte === right[index]);
 }

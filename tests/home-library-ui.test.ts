@@ -1166,6 +1166,29 @@ describe("home/library local page controller", () => {
     expect(mountCover).toHaveBeenCalledTimes(2); expect(mountCover.mock.calls[0][0]).not.toBe(mountCover.mock.calls[1][0]);
     f.ui.showLibrary(); expect(released).toHaveBeenCalledTimes(2); f.ui.dispose(); expect(released).toHaveBeenCalledTimes(3);
   });
+  it("retains loaded cover nodes when appending cards and releases them on sort and mode changes", () => {
+    const registered = new Set<HTMLElement>();
+    const f = fixture([book("first"), book("second"), book("third")], {
+      batchSize: 1,
+      mountCover(node) {
+        registered.add(node);
+        return () => { expect(registered.delete(node)).toBe(true); };
+      },
+    });
+    const check = () => expect([...registered]).toEqual(Array.from(f.ui.scrollElement.querySelectorAll(".obe-home-library-cover")));
+    f.ui.showLibrary(); check();
+    const initial = f.find("read:first").querySelector(".obe-home-library-cover");
+    f.click("more-results"); check();
+    expect(f.find("read:first").querySelector(".obe-home-library-cover")).toBe(initial);
+    expect(f.find("more-results").getAttribute("aria-label")).toBe("Show more books (2 of 3)");
+    f.click("sort:title"); check();
+    expect(initial?.isConnected).toBe(false);
+    f.click("mode:grid"); check();
+    while (f.find("more-results")) { f.click("more-results"); check(); }
+    expect(f.visibleIds()).toEqual(["first", "second", "third"]);
+    expect(document.activeElement).toBe(f.find("read:third"));
+    f.ui.dispose(); expect(registered.size).toBe(0);
+  });
   it("opens the collection from its title and chevron without paging or view-all buttons", () => {
     const f = fixture([book('marked', { intent: ready({ wanted: true, completed: false }) }), book('unmarked')]);
     const link = f.find('all:wanted'); expect(link.closest('h2')).not.toBeNull();

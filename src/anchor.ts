@@ -91,11 +91,20 @@ interface SyntheticBoundary {
 interface MutableMap {
   text: string;
   nodes: TextNodeMapping[];
+  captureStarts?: Map<Node, number>;
+  nonemptyNodes: number;
+  endsWithLf: boolean;
   boundaryOffsets: Map<Element, number[]>;
   syntheticBoundaries: SyntheticBoundary[];
 }
 
-const endpointIndexes = new WeakMap<SectionTextMap, SyntheticBoundary[]>();
+interface EndpointIndex {
+  boundaries: SyntheticBoundary[];
+  lookups: number;
+  byText?: Map<Node, TextNodeMapping>;
+}
+
+const endpointIndexes = new WeakMap<SectionTextMap, EndpointIndex>();
 
 function normalizeText(value: string): { text: string; domToCanonical: number[] | null } {
   // Only CRLF changes UTF-16 length. Lone CR and NBSP still normalize their character.
@@ -127,9 +136,22 @@ function normalizeText(value: string): { text: string; domToCanonical: number[] 
 }
 
 function appendText(map: MutableMap, node: Text): void {
-  const normalized = normalizeText(node.nodeValue || "");
   const start = map.text.length;
+  const value = node.nodeValue || "";
+  if (map.captureStarts) {
+    map.captureStarts.set(node, start);
+    if (value) {
+      map.nonemptyNodes++;
+      map.text += value.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ");
+    }
+    return;
+  }
+  const normalized = normalizeText(value);
   map.text += normalized.text;
+  if (normalized.text.length) {
+    map.nonemptyNodes++;
+    map.endsWithLf = normalized.text.endsWith("\n");
+  }
   map.nodes.push({
     node,
     canonicalStart: start,
@@ -139,15 +161,13 @@ function appendText(map: MutableMap, node: Text): void {
 }
 
 function appendBoundary(map: MutableMap): { start: number; end: number } | null {
-  if (!map.text || map.text.endsWith("\n")) return null;
-  const start = map.text.length;
-  map.text += "\n";
-  return { start, end: map.text.length };
+  return !map.text || map.endsWithLf ? null : appendLineBreak(map);
 }
 
 function appendLineBreak(map: MutableMap): { start: number; end: number } {
   const start = map.text.length;
   map.text += "\n";
+  map.endsWithLf = true;
   return { start, end: map.text.length };
 }
 
@@ -162,6 +182,7 @@ function walk(node: Node, map: MutableMap, parent?: Element, parentChildIndex?: 
   if (IGNORED_TAGS.has(tag)) return;
   if (tag === "BR") {
     const boundary = appendLineBreak(map);
+    if (map.captureStarts) return;
     const childIndex = parentChildIndex ?? 0;
     const before = parent
       ? { node: parent, offset: childIndex }
@@ -176,19 +197,20 @@ function walk(node: Node, map: MutableMap, parent?: Element, parentChildIndex?: 
   const safeProfile = profile === EPUB_TEXT_NORMALIZATION;
   // The projection root is a host container, not publication content; nested DIVs still contribute their LF.
   const isBlock = (safeProfile ? !!parent && SAFE_BLOCK_TAGS.has(tag) : BLOCK_TAGS.has(tag));
-  const firstTextNode = map.nodes.length;
-  const boundaries = [map.text.length];
+  const before = map.nonemptyNodes;
+  const boundaries = map.captureStarts ? undefined : [map.text.length];
   let childCount = 0;
   for (let child = element.firstChild; child; child = child.nextSibling) {
     walk(child, map, element, childCount++, profile);
-    boundaries.push(map.text.length);
+    boundaries?.push(map.text.length);
   }
   // The separator after a block is structural. A DOM point at the end of the
   // block is before that separator, just like a text-node endpoint at the end.
-  if (isBlock && (!safeProfile || map.nodes.slice(firstTextNode).some((item) => item.canonicalEnd > item.canonicalStart))) {
+  if (isBlock && (!safeProfile || map.nonemptyNodes !== before)) {
     const contentEnd = map.text.length;
     // Safe-content keeps every nested block LF, but never manufactures text for an empty/image block.
     const boundary = safeProfile ? appendLineBreak(map) : appendBoundary(map);
+    if (!boundaries) return;
     boundaries[boundaries.length - 1] = contentEnd;
     if (boundary) {
       const childIndex = parentChildIndex ?? 0;
@@ -199,7 +221,7 @@ function walk(node: Node, map: MutableMap, parent?: Element, parentChildIndex?: 
       map.syntheticBoundaries.push({ ...boundary, before, after });
     }
   }
-  map.boundaryOffsets.set(element, boundaries);
+  if (boundaries) map.boundaryOffsets.set(element, boundaries);
 }
 
 export function buildSectionTextMap(
@@ -208,6 +230,8 @@ export function buildSectionTextMap(
   const map: MutableMap = {
     text: "",
     nodes: [],
+    nonemptyNodes: 0,
+    endsWithLf: false,
     boundaryOffsets: new Map(),
     syntheticBoundaries: [],
   };
@@ -221,7 +245,7 @@ export function buildSectionTextMap(
     contentFingerprint,
     boundaryOffsets: map.boundaryOffsets,
   };
-  endpointIndexes.set(sectionMap, map.syntheticBoundaries);
+  endpointIndexes.set(sectionMap, { boundaries: map.syntheticBoundaries, lookups: 0 });
   return sectionMap;
 }
 
@@ -229,10 +253,24 @@ function isWithin(root: Node, node: Node): boolean {
   return node === root || root.contains(node);
 }
 
+function mappingForNode(map: SectionTextMap, node: Node): TextNodeMapping | undefined {
+  // Most transient selections only read two endpoints. Pay for a reverse
+  // index only when the same snapshot is reused across multiple ranges.
+  const index = endpointIndexes.get(map);
+  if (index && map.nodes.length >= 64 && ++index.lookups > 4) {
+    if (!index.byText) {
+      index.byText = new Map();
+      for (const mapping of map.nodes) index.byText.set(mapping.node, mapping);
+    }
+    return index.byText.get(node);
+  }
+  return map.nodes.find(item => item.node === node);
+}
+
 function pointToOffset(map: SectionTextMap, node: Node, offset: number): number | null {
   if (!isWithin(map.root, node)) return null;
   if (node.nodeType === TEXT_NODE) {
-    const mapping = map.nodes.find((item) => item.node === node);
+    const mapping = mappingForNode(map, node);
     if (!mapping) return null;
     const clamped = Math.max(0, Math.min(offset, rawTextLength(mapping)));
     return mapping.canonicalStart + (mapping.domToCanonical?.[clamped] ?? clamped);
@@ -250,13 +288,13 @@ function pointToOffset(map: SectionTextMap, node: Node, offset: number): number 
   for (const child of before) {
     const descendantText = collectTextNodes(child);
     if (descendantText.length) {
-      const end = map.nodes.find((item) => item.node === descendantText[descendantText.length - 1]);
+      const end = mappingForNode(map, descendantText[descendantText.length - 1]);
       if (end) last = end.canonicalEnd;
     }
   }
   if (!before.length) {
     const first = collectTextNodes(element)[0];
-    const mapping = first && map.nodes.find((item) => item.node === first);
+    const mapping = first && mappingForNode(map, first);
     return mapping?.canonicalStart ?? 0;
   }
   return last;
@@ -412,11 +450,15 @@ export function captureEpubTextLocatorAt(
   return validateEpubTextLocator(locator).ok ? locator : null;
 }
 
+function validTextPoint(value: string, offset: number): boolean {
+  return isCanonicalBoundary(value, offset) && !(value[offset - 1] === "\r" && value[offset] === "\n");
+}
+
 function strictPointToOffset(map: SectionTextMap, node: Node, offset: number): number | null {
   if (!Number.isSafeInteger(offset) || offset < 0 || !isWithin(map.root, node)) return null;
   if (node.nodeType === TEXT_NODE) {
     const value = node.nodeValue ?? "";
-    if (!isCanonicalBoundary(value, offset) || value[offset - 1] === "\r" && value[offset] === "\n") return null;
+    if (!validTextPoint(value, offset)) return null;
   } else if (node.nodeType !== ELEMENT_NODE || !map.boundaryOffsets?.has(node as Element)
     || offset > node.childNodes.length) return null;
   return pointToOffset(map, node, offset);
@@ -429,6 +471,75 @@ export function captureEpubTextLocator(
   const start = strictPointToOffset(map, range.startContainer, range.startOffset);
   const end = strictPointToOffset(map, range.endContainer, range.endOffset);
   return start === null || end === null ? null : captureEpubTextLocatorAt(map, start, end, purpose);
+}
+
+interface CaptureIndex {
+  section: Element;
+  starts: Map<Node, number>;
+  text: string;
+}
+
+// Keep at most one chapter per mounted flow. A text-to-offset capture needs
+// neither per-element boundaries nor synthetic DOM points for the reverse trip.
+const recentCaptures = new WeakMap<HTMLElement, CaptureIndex & { observer: MutationObserver }>();
+
+/** A host or pending command may keep a retired flow alive after the view closes. */
+export function releaseEpubCaptureIndex(flow: HTMLElement): void {
+  const index = recentCaptures.get(flow);
+  if (!index) return;
+  recentCaptures.delete(flow);
+  index.observer.disconnect();
+}
+
+function captureIndex(flow: HTMLElement, section: Element): CaptureIndex {
+  const previous = recentCaptures.get(flow);
+  if (previous) {
+    if (previous.section === section && previous.observer.takeRecords().length === 0) return previous;
+    releaseEpubCaptureIndex(flow);
+  }
+  const starts = new Map<Node, number>();
+  const map: MutableMap = { text: "", nodes: [], nonemptyNodes: 0, endsWithLf: false,
+    boundaryOffsets: new Map(), syntheticBoundaries: [], captureStarts: starts };
+  walk(section, map, undefined, undefined, EPUB_TEXT_NORMALIZATION);
+  const index = { section, starts, text: map.text };
+  const Observer = flow.ownerDocument.defaultView?.MutationObserver;
+  if (Observer && flow.isConnected && starts.size <= 65536 && map.text.length <= 2 * 1024 * 1024) {
+    let observer: MutationObserver | undefined;
+    try {
+      observer = new Observer(() => {
+        if (recentCaptures.get(flow)?.observer !== observer) return;
+        releaseEpubCaptureIndex(flow);
+      });
+      // Includes chapter removal/replacement and synchronously split highlight nodes.
+      if (typeof observer.takeRecords !== "function" || typeof observer.disconnect !== "function") return index;
+      observer.observe(flow, { subtree: true, characterData: true, childList: true });
+      recentCaptures.set(flow, { ...index, observer });
+    } catch {
+      observer?.disconnect();
+    }
+  }
+  return index;
+}
+
+/** Capture a live DOM selection. Element endpoints still need the full boundary map. */
+export function captureRenderedEpubText(
+  flow: HTMLElement, section: Element, href: string, range: Range, purpose: "highlight" | "resume",
+): TypedEpubTextLocator | null {
+  if (range.startContainer.nodeType !== TEXT_NODE || range.endContainer.nodeType !== TEXT_NODE) {
+    return captureEpubTextLocator(buildSectionTextMap(section, href, undefined, EPUB_TEXT_NORMALIZATION), range, purpose);
+  }
+  const index = captureIndex(flow, section);
+  const offsetAt = (node: Node, offset: number) => {
+    const start = index.starts.get(node), text = node.nodeValue || "";
+    if (start === undefined || !validTextPoint(text, offset)) return null;
+    const firstPair = text.indexOf("\r\n");
+    return start + (firstPair >= 0 && firstPair < offset ? text.slice(0, offset).replace(/\r\n/g, "\n").length : offset);
+  };
+  const start = offsetAt(range.startContainer, range.startOffset);
+  const end = range.collapsed ? start : offsetAt(range.endContainer, range.endOffset);
+  return start === null || end === null ? null : captureEpubTextLocatorAt({
+    text: index.text, spineHref: href, profile: EPUB_TEXT_NORMALIZATION,
+  }, start, end, purpose);
 }
 
 /** Full context, including section edges, is proof; an empty exact is never a wildcard. */
@@ -476,37 +587,31 @@ function clampCanonicalOffset(map: SectionTextMap, offset: number): number | nul
   return Math.max(0, Math.min(offset, map.text.length));
 }
 
-function hasTextStartAt(map: SectionTextMap, offset: number): boolean {
-  return map.nodes.some((item) => item.canonicalStart === offset && item.canonicalEnd > item.canonicalStart);
-}
-
-function hasTextEndAt(map: SectionTextMap, offset: number): boolean {
-  return map.nodes.some((item) => item.canonicalEnd === offset && item.canonicalEnd > item.canonicalStart);
-}
-
 function syntheticPointForOffset(
   map: SectionTextMap,
   offset: number,
   affinity: EndpointAffinity,
 ): DomPoint | undefined {
-  const syntheticBoundaries = endpointIndexes.get(map);
-  if (!syntheticBoundaries) return undefined;
-  for (const boundary of syntheticBoundaries) {
-    if (offset < boundary.start || offset > boundary.end) continue;
-    if (offset === boundary.start) {
-      if (affinity === "end" && hasTextEndAt(map, offset)) return undefined;
-      return boundary.before;
-    }
-    if (offset === boundary.end) {
-      // A text node beginning at this offset is the forward point for a start
-      // endpoint. Endpoints retain the point after the synthetic character so
-      // they do not split a BR or structural line break.
-      if (affinity === "start" && hasTextStartAt(map, offset)) return undefined;
-      return boundary.after;
-    }
-    return affinity === "start" ? boundary.before : boundary.after;
+  const boundaries = endpointIndexes.get(map)?.boundaries;
+  if (!boundaries) return undefined;
+  // At consecutive structural LFs both boundaries touch the same offset.
+  // Preserve document order by selecting the first one ending at or after it.
+  let lo = 0, hi = boundaries.length;
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (boundaries[mid].end < offset) lo = mid + 1; else hi = mid;
   }
-  return undefined;
+  const boundary = boundaries[lo];
+  if (!boundary || offset < boundary.start) return undefined;
+  if (offset === boundary.start) {
+    if (affinity === "end" && mappingForOffset(map, offset, affinity)?.canonicalEnd === offset) return undefined;
+    return boundary.before;
+  }
+  if (offset === boundary.end) {
+    if (affinity === "start" && mappingForOffset(map, offset, affinity)?.canonicalStart === offset) return undefined;
+    return boundary.after;
+  }
+  return affinity === "start" ? boundary.before : boundary.after;
 }
 
 function mappingForOffset(
@@ -514,25 +619,23 @@ function mappingForOffset(
   offset: number,
   affinity: EndpointAffinity,
 ): TextNodeMapping | undefined {
-  const nonEmpty = map.nodes.filter((item) => item.canonicalEnd > item.canonicalStart);
-  if (affinity === "start") {
-    const containing = nonEmpty.find((item) => offset >= item.canonicalStart && offset < item.canonicalEnd);
-    if (containing) return containing;
-    const next = nonEmpty.find((item) => item.canonicalStart >= offset);
-    if (next) return next;
-    return [...nonEmpty].reverse().find((item) => item.canonicalEnd <= offset);
+  // Both ends of a mapping are monotone. An adjacent text boundary belongs
+  // to the following node for starts and to the preceding node for ends.
+  const nodes = map.nodes;
+  let lo = 0, hi = nodes.length;
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    const end = nodes[mid].canonicalEnd;
+    if (end < offset || (affinity === "start" && end === offset)) lo = mid + 1; else hi = mid;
   }
-
-  for (let index = nonEmpty.length - 1; index >= 0; index -= 1) {
-    const item = nonEmpty[index];
-    if (offset > item.canonicalStart && offset <= item.canonicalEnd) return item;
+  let next = lo;
+  while (next < nodes.length && nodes[next].canonicalStart === nodes[next].canonicalEnd) next++;
+  const candidate = nodes[next];
+  if (candidate && (affinity === "start" || candidate.canonicalStart <= offset)) return candidate;
+  for (let previous = lo - 1; previous >= 0; previous--) {
+    if (nodes[previous].canonicalStart < nodes[previous].canonicalEnd) return nodes[previous];
   }
-  const atStart = nonEmpty.find((item) => offset >= item.canonicalStart && offset < item.canonicalEnd);
-  if (atStart) return atStart;
-  for (let index = nonEmpty.length - 1; index >= 0; index -= 1) {
-    if (nonEmpty[index].canonicalEnd <= offset) return nonEmpty[index];
-  }
-  return nonEmpty.find((item) => item.canonicalStart >= offset);
+  return candidate;
 }
 
 export function rawTextLength(mapping: TextNodeMapping): number {
@@ -543,13 +646,12 @@ function domOffsetForCanonical(mapping: TextNodeMapping, relative: number): numb
   if (!mapping.domToCanonical) return relative;
   // Use the last source boundary for a normalized offset. In particular, this
   // keeps CRLF together instead of returning a point between CR and LF.
-  for (let index = mapping.domToCanonical.length - 1; index >= 0; index -= 1) {
-    if (mapping.domToCanonical[index] === relative) return index;
+  let lo = 0, hi = mapping.domToCanonical.length;
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (mapping.domToCanonical[mid] <= relative) lo = mid + 1; else hi = mid;
   }
-  for (let index = 0; index < mapping.domToCanonical.length; index += 1) {
-    if (mapping.domToCanonical[index] > relative) return Math.max(0, index - 1);
-  }
-  return mapping.domToCanonical.length - 1;
+  return Math.max(0, lo - 1);
 }
 
 /** Return only actual text touched by a canonical half-open interval; structural LFs have no node. */
@@ -615,8 +717,7 @@ export function rangeForLocation(map: SectionTextMap, start: number, end: number
   if (fromOffset === null || toOffset === null || fromOffset > toOffset) return null;
 
   const from = canonicalToDomPoint(map, fromOffset, "start");
-  const to = canonicalToDomPoint(map, toOffset, "end");
-  if (!from || !to) return null;
+  if (!from) return null;
   const document = map.root.ownerDocument;
   if (!document) return null;
 
@@ -634,6 +735,8 @@ export function rangeForLocation(map: SectionTextMap, start: number, end: number
     return range;
   }
 
+  const to = canonicalToDomPoint(map, toOffset, "end");
+  if (!to) return null;
   try {
     if (compareDomPoints(document, from, to) > 0) return null;
   } catch {

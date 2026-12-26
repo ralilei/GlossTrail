@@ -1435,6 +1435,22 @@ describe("V3 EPUB capture and resolution", () => {
 
 
 describe("G4 one-shot source locator proof", () => {
+  it("flattens deeply nested unknown wrappers without losing later siblings or overflowing the JS stack", async () => {
+    const depth = 3000;
+    const zip = await contentZip("<x-test>".repeat(depth) + "<p>可定位文字</p>" + "</x-test>".repeat(depth)
+      + "<pre>  after  </pre><p>  final  paragraph</p>");
+    const data = await zip.generateAsync({ type: "uint8array" });
+    const handle = await openZip(zip);
+    const map = sectionMap(handle.content!()[0]);
+    expect(map.text).toBe("可定位文字\n  after  \n final paragraph\n");
+    const locator = currentLocator(handle, "可定位文字");
+    await handle.close(context());
+    const adapter = new EpubPublicationAdapter(vault(data));
+    expect(await adapter.resolveSourceLocators({
+      source: { ...source }, bytes: data, expectedSha256: await shaOf(data), expectedByteSize: data.length, locators: [locator],
+    }, context())).toMatchObject({ ok: true, value: [{ status: "exact", payload: { sectionIndex: 0, start: 0, end: 5 } }] });
+  }, 30000);
+
   async function fixtureForProof() {
     const zip = await contentZip('<p>first a📚b last</p><script>not readable</script>');
     const data = await zip.generateAsync({ type: "uint8array" });
@@ -1476,6 +1492,57 @@ describe("G4 one-shot source locator proof", () => {
       expect(f.storage.read).not.toHaveBeenCalled(); expect(f.storage.exists).not.toHaveBeenCalled();
     } finally { parseSpy.mockRestore(); digest.mockRestore(); }
   });
+  it("proves canonical text around raster, unavailable and filtered content without encoding images", async () => {
+    const zip = await contentZip('<p>before <img src="image.png" alt="local pixel"/> after</p>'
+      + '<p>external <img src="https://invalid.example/external.png"/> and <img src="bad.png"/> references</p>'
+      + '<svg xmlns="http://www.w3.org/2000/svg"><text>excluded</text></svg>');
+    for (const name of ["image", "bad"]) {
+      zip.file(`OEBPS/${name}.png`, name === "image" ? pixelPng() : Uint8Array.of(1, 2, 3));
+    }
+    const opf = await zip.file("OEBPS/content.opf")!.async("string");
+    zip.file("OEBPS/content.opf", opf.replace("</manifest>",
+      '<item id="image" href="image.png" media-type="image/png"/>'
+      + '<item id="bad" href="bad.png" media-type="image/png"/></manifest>'));
+    const original = await openZip(zip);
+    const locators = ["before", "after", "external", "references"].map(word => currentLocator(original, word));
+    const expected = await Promise.all(locators.map(locator => original.resolveLocator(locator, context())));
+    await original.close(context());
+    const data = await zip.generateAsync({ type: "uint8array" });
+    const storage = vault(data), adapter = new EpubPublicationAdapter(storage);
+    const request = { source, bytes: data, expectedSha256: await shaOf(data), expectedByteSize: data.length, locators };
+    const load = JSZip.loadAsync.bind(JSZip), rasterReads: string[] = [];
+    let failRasterRead = false;
+    const spy = vi.spyOn(JSZip, "loadAsync").mockImplementation(async (...args) => {
+      const archive = await load(...args);
+      for (const name of ["image", "bad"]) {
+        const entry = archive.file(`OEBPS/${name}.png`)!;
+        const read = entry.async.bind(entry);
+        entry.async = (async (type: any) => {
+          rasterReads.push(name);
+          if (name === "image" && failRasterRead) throw new Error("fixture raster read failed");
+          return read(type);
+        }) as typeof entry.async;
+      }
+      return archive;
+    });
+    const encode = vi.spyOn(globalThis, "btoa");
+    const encodeNative = typeof (Uint8Array.prototype as any).toBase64 === "function"
+      ? vi.spyOn(Uint8Array.prototype as any, "toBase64") : undefined;
+    try {
+      expect(await adapter.resolveSourceLocators(request, context())).toEqual(okResult(
+        context().operationId, expected.map(result => result.ok ? result.value : null)));
+      expect(rasterReads).toEqual(["image", "bad"]);
+      expect(encode).not.toHaveBeenCalled();
+      if (encodeNative) expect(encodeNative).not.toHaveBeenCalled();
+      failRasterRead = true;
+      expect(await adapter.resolveSourceLocators(request, context())).toMatchObject({ ok: false, error: { code: "failed" } });
+    } finally {
+      encodeNative?.mockRestore();
+      encode.mockRestore();
+      spy.mockRestore();
+    }
+  });
+
   it.each(["sha", "size", "path", "malformed-locator", "cancelled"])("refuses %s before parsing or Vault access", async mode => {
     const f = await fixtureForProof(), controller = new AbortController();
     if (mode === "sha") f.request.expectedSha256 = "0".repeat(64);
@@ -1703,6 +1770,78 @@ describe("G4 one-shot source locator proof", () => {
         expect((await replacement.close(next)).ok).toBe(true);
       } finally { zipLoad.mockRestore(); digest.mockRestore(); }
     });
+
+    it("reopens repeated rasters from a bounded projection while retaining handle-local content and image points", async () => {
+      const zip = await contentZip('<p>readable</p>' + '<figure><img src="image.png"/></figure>'.repeat(20));
+      const image = new Uint8Array(256 * 1024);
+      image.set(pixelPng());
+      zip.file("OEBPS/image.png", image);
+      const opf = await zip.file("OEBPS/content.opf")!.async("string");
+      zip.file("OEBPS/content.opf", opf.replace("</manifest>",
+        '<item id="image" href="image.png" media-type="image/png"/></manifest>'));
+      const data = await zip.generateAsync({ type: "uint8array" }), sha = await shaOf(data);
+      const storage = vault(data), service = createService(storage), firstCtx = readerContext(1), next = readerContext(2);
+      const first = await openReader(service, firstCtx, sha);
+      function imagesIn(nodes: readonly PublicationContentNode[]): Array<Extract<PublicationContentNode, { kind: "image" }>> {
+        return nodes.flatMap(node => node.kind === "element" ? imagesIn(node.children) : node.kind === "image" ? [node] : []);
+      }
+      const firstSections = first.content!();
+      const images = imagesIn(firstSections[0].nodes);
+      expect(images).toHaveLength(20);
+      expect(images[0].src.length * images.length).toBeGreaterThan(4 * 1024 * 1024);
+      const expectedSrc = images[0].src;
+      const expectedPaths = images.map(image => image.imageCfiPath);
+      const token = firstSections[0].targetToken;
+      images[0].src = "caller cannot replace the cached image";
+      await first.close(firstCtx);
+      expect(first.content!()).toEqual([]);
+      expect(firstSections[0].targetToken).toBe(token);
+      const zipLoad = vi.spyOn(JSZip, "loadAsync");
+      try {
+        const reopened = await openReader(service, next, sha);
+        const secondSections = reopened.content!();
+        const secondImages = imagesIn(secondSections[0].nodes);
+        expect(zipLoad).not.toHaveBeenCalled();
+        expect(storage.read).toHaveBeenCalledTimes(2);
+        expect(secondSections[0].targetToken).not.toBe(token);
+        expect(secondImages.map(image => image.imageCfiPath)).toEqual(expectedPaths);
+        expect(secondImages.every(image => image.src === expectedSrc)).toBe(true);
+        const flow = document.createElement("div");
+        renderG2Content(flow, secondSections);
+        expect(flow.querySelectorAll("img")).toHaveLength(20);
+        expect((await reopened.close(next)).ok).toBe(true);
+      } finally {
+        zipLoad.mockRestore();
+      }
+    });
+
+    it("reopens a densely formatted chapter within the same budget without losing text, presentation or link identity", async () => {
+      const body = '<p id="start" lang="zh">原文 <strong>er-literal-7</strong><a href="#start">返回</a></p>'
+        + '<blockquote><p lang="fr">déjà <em>vu</em><br/>📖</p></blockquote>'.repeat(1250)
+        + '<pre>' + "x".repeat(1_920_000) + '</pre>';
+      const data = await (await contentZip(body)).generateAsync({ type: "uint8array", compression: "DEFLATE" });
+      const storage = vault(data), service = createService(storage), sha = await shaOf(data);
+      const firstCtx = readerContext(1), first = await openReader(service, firstCtx, sha);
+      const snapshot = (section: PublicationContentSection) => JSON.stringify(section.nodes, (key, value: unknown) =>
+        (key === "targetToken" || key === "refToken") && typeof value === "string"
+          ? value.replace(section.runtimeScope!, "scope") : value);
+      const before = first.content!()[0], expected = snapshot(before);
+      expect(JSON.stringify(before).length).toBeGreaterThan(4 * 1024 * 1024);
+      expect(expected).toContain("refToken");
+      expect(expected).toContain("epubPresentation");
+      expect(expected).toContain("er-literal-7");
+      expect((await first.close(firstCtx)).ok).toBe(true);
+      const zipLoad = vi.spyOn(JSZip, "loadAsync");
+      try {
+        const next = readerContext(2), reopened = await openReader(service, next, sha);
+        const after = reopened.content!()[0];
+        expect(zipLoad).not.toHaveBeenCalled();
+        expect(after.runtimeScope).not.toBe(before.runtimeScope);
+        expect(after.text === before.text && snapshot(after) === expected).toBe(true);
+        expect(after.nodes[1]).not.toBe(before.nodes[1]);
+        expect((await reopened.close(next)).ok).toBe(true);
+      } finally { zipLoad.mockRestore(); }
+    }, 30_000);
 
     it("does not cache an oversized projection, or serve a cached book after deletion", async () => {
       // Stored both as fallback text and in its text node; compressed EPUB size is not a memory bound.

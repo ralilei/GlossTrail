@@ -169,7 +169,11 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   const text = options.uiText;
   let locale = options.locale, countFormat = new Intl.NumberFormat(locale);
   let disposed = false, snapshot = structuredClone(options.snapshot), epoch = 0;
-  let identityLabels = homeLibraryIdentityLabels(snapshot.books);
+  let identityLabels: ReturnType<typeof homeLibraryIdentityLabels> | undefined;
+  // The UI owns a cloned snapshot. Reuse projections during this snapshot's
+  // render, scroll restoration and control updates without retaining prior rows.
+  let registeredBooks = uniqueHomeLibraryBooks(snapshot.books);
+  const selections = new Map<string, ReturnType<typeof selectHomeLibraryBooks>>();
   const initialPreferences: HomeLibraryPreferences = {
     sort: validSort(options.preferences?.sort) ? options.preferences.sort : HOME_LIBRARY_DEFAULT_PREFERENCES.sort,
     mode: validMode(options.preferences?.mode) ? options.preferences.mode : HOME_LIBRARY_DEFAULT_PREFERENCES.mode,
@@ -234,6 +238,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   searchStatus.setAttribute("role", "status"); searchStatus.setAttribute("aria-live", "polite"); searchStatus.setAttribute("aria-atomic", "true");
   const searchResults = make("div", "obe-home-library-search-results", searchPanel);
   let page: HTMLElement, results: HTMLElement | null = null, firstRead: HTMLElement | null = null;
+  let listedBatch: { list: HTMLElement; books: readonly HomeLibraryBook[]; shown: number; more: HTMLButtonElement } | null = null;
   let firstReadLayer: { close(): void } | null = null;
   interface SearchState {
     trigger: string | null;
@@ -338,7 +343,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   }
   function titleFocus() { page?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }); }
   function bookById(id?: string) { return snapshot.books.find(book => book.bookId === id); }
-  function removedBooks() { return uniqueHomeLibraryBooks(snapshot.books).filter(book => homeLibraryMembership(book) === "removed"); }
+  function removedBooks() { return registeredBooks.filter(book => homeLibraryMembership(book) === "removed"); }
   function itemElements(parent: HTMLElement) { return Array.from(parent.querySelectorAll<HTMLElement>("[data-book-id]")); }
   // The sticky library toolbar occludes the scroll root's top; capture and restore use its lower edge in the same viewport coordinates.
   function anchorTop(parent: HTMLElement): number {
@@ -538,7 +543,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     return book.intent.value.wanted ? text("Want to read") : text("New");
   }
   function identityLabel(book: HomeLibraryBook) {
-    const identity = identityLabels.get(book.bookId);
+    const identity = (identityLabels ??= homeLibraryIdentityLabels(registeredBooks)).get(book.bookId);
     return identity ? text("Book ID: {0}", identity) : "";
   }
   function copy(parent: HTMLElement, book: HomeLibraryBook, showProgress = true) {
@@ -604,7 +609,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   }
   function countLabel(membership: HomeLibraryMembership = "active", retainKnown = false) {
     if (snapshot.status !== "ready" && !(retainKnown && snapshot.status === "loading" && snapshot.books.length)) return text(snapshot.status === "error" ? "Count unavailable" : "Loading…");
-    const books = uniqueHomeLibraryBooks(snapshot.books);
+    const books = registeredBooks;
     const total = books.filter(book => homeLibraryMembership(book) === membership).length;
     const incomplete = books.some(book => homeLibraryMembership(book) === "unknown");
     if (snapshot.partial || incomplete) {
@@ -731,7 +736,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   }
   function homeView() {
     header(text("Home"), true);
-    const groups = groupHomeLibraryBooks(firstRead ? [] : snapshot.books, locale);
+    const groups = groupHomeLibraryBooks(firstRead ? [] : registeredBooks, locale);
     const count = firstRead ? "" : countLabel("active", true);
     const entry = button(page, firstRead ? text("My library") : text("My library: {0}", count), "library", undefined, "library-entry");
     entry.className = "obe-home-library-entry"; entry.replaceChildren();
@@ -760,7 +765,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
       return true;
     }
     if (!groups.books.length) {
-      const hasRemoved = uniqueHomeLibraryBooks(snapshot.books).some(book => homeLibraryMembership(book) === "removed");
+      const hasRemoved = registeredBooks.some(book => homeLibraryMembership(book) === "removed");
       if (hasRemoved) statePanel(page, text("Your library is empty"), text("Open removed books and saved records in the library."));
       else if (groups.incomplete) statePanel(page, text("Reading state unavailable"), text("Some books could not be grouped. Your books and notes have not changed."));
       else emptyOrPending(page);
@@ -819,15 +824,27 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     results = make("div", "obe-home-library-results", panel); renderResults();
   }
   function selection(withNotes = session.withNotes) {
-    return selectHomeLibraryBooks(snapshot.books, { ...session, query: "", withNotes }, locale);
+    return select({ ...session, query: "", withNotes });
   }
   function requestNoteSummaries(books: readonly HomeLibraryBook[]) {
     const ids = books.filter(book => book.notes.status === "unknown").map(book => book.bookId);
     if (ids.length) options.onNeedNoteSummaries?.(ids);
   }
   function searchSelection() {
-    return selectHomeLibraryBooks(snapshot.books, { ...session, query: session.query, membership: "active", status: "all",
-      withNotes: false, missingSource: false }, locale);
+    return select({ ...session, membership: "active", status: "all", withNotes: false, missingSource: false });
+  }
+  function select(query: Parameters<typeof selectHomeLibraryBooks>[1]) {
+    const key = JSON.stringify([query.query, query.membership, query.status, query.sort, query.withNotes, query.missingSource]);
+    let result = selections.get(key);
+    if (!result) {
+      result = selectHomeLibraryBooks(registeredBooks, query, locale);
+      if (selections.size === 3) {
+        const oldest = selections.keys().next();
+        if (!oldest.done) selections.delete(oldest.value);
+      }
+      selections.set(key, result);
+    }
+    return result;
   }
   function commitSearchQuery(value: string) {
     session.query = value; searchLimit = initialBatchSize;
@@ -897,7 +914,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     const condition = conditions.join(" · ");
     const count = snapshot.status !== "ready" || !filtered ? countLabel(session.membership)
       : text(selected.books.length === 1 ? "{0} book{1}" : "{0} books{1}", countFormat.format(selected.books.length), incomplete ? text(" · partial results") : "");
-    const registered = uniqueHomeLibraryBooks(snapshot.books).filter(book => homeLibraryMembership(book) === session.membership).length;
+    const registered = registeredBooks.filter(book => homeLibraryMembership(book) === session.membership).length;
     const compactCount = filtered ? selected.books.length : registered;
     const shortCount = snapshot.status !== "ready" ? text("—")
       : compactCount === 1 && !(snapshot.partial || incomplete)
@@ -927,11 +944,12 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   }
   function renderResults() {
     if (!results) return;
+    listedBatch = null;
     results.replaceChildren();
     if (session.membership === "active" && snapshot.status === "ready" && !snapshot.partial
       && session.status === "all" && !session.withNotes && !session.missingSource
-      && uniqueHomeLibraryBooks(snapshot.books).some(book => homeLibraryMembership(book) === "removed")
-      && uniqueHomeLibraryBooks(snapshot.books).every(book => homeLibraryMembership(book) === "removed")) {
+      && registeredBooks.some(book => homeLibraryMembership(book) === "removed")
+      && registeredBooks.every(book => homeLibraryMembership(book) === "removed")) {
       statePanel(results, text("Your library is empty"), text("Open removed books and saved records in the library.")); return;
     }
     if (!snapshot.books.length) { emptyOrPending(results); return; }
@@ -953,8 +971,41 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     const shown = selected.books.slice(0, limit);
     for (const book of shown) card(list, book, session.mode);
     if (!session.withNotes && session.mode === "list") requestNoteSummaries(shown);
-    if (selected.books.length > limit) button(results, text("Show more books ({0} of {1})", Math.min(limit, selected.books.length), selected.books.length), "more-results", undefined, "more-results", true);
+    if (selected.books.length > limit) {
+      const more = button(results, moreBooksLabel(shown.length, selected.books.length), "more-results", undefined, "more-results", true);
+      listedBatch = { list, books: selected.books, shown: shown.length, more };
+    }
     resize();
+  }
+  function moreBooksLabel(shown: number, total: number) {
+    return text("Show more books ({0} of {1})", shown, total);
+  }
+  function appendLibraryResults() {
+    const batch = listedBatch;
+    if (!batch) return;
+    const position = capturePosition(), nextBook = batch.books[batch.shown];
+    session.library = position;
+    limit += Math.max(1, Math.floor(options.batchSize || 60));
+    const shown = Math.min(limit, batch.books.length);
+    for (const book of batch.books.slice(batch.shown, shown)) card(batch.list, book, session.mode);
+    batch.shown = shown;
+    if (shown < batch.books.length) {
+      const label = moreBooksLabel(shown, batch.books.length);
+      batch.more.title = label;
+      batch.more.setAttribute("aria-label", label);
+      const caption = batch.more.querySelector(".obe-home-library-button-label");
+      if (caption) caption.textContent = label;
+    } else {
+      batch.more.remove();
+      listedBatch = null;
+    }
+    if (!session.withNotes && session.mode === "list") requestNoteSummaries(batch.books.slice(0, shown));
+    resize();
+    restorePosition(position);
+    const matched = batch.books.length;
+    live.textContent = text(matched === 1 ? "{0} matching book" : "{0} matching books", matched);
+    options.onSessionChange?.(structuredClone(session));
+    if (!focusKey("more-results") && nextBook) focusKey(`read:${nextBook.bookId}`);
   }
   function clearNotImportedRefreshTimer() {
     if (notImportedRefreshTimer !== undefined) win?.clearTimeout(notImportedRefreshTimer);
@@ -1411,7 +1462,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     }
   }
   function render(position: HomeLibraryPosition = notImportedActive ? notImportedPosition : session[session.route], focus = false) {
-    releaseCovers(); results = null;
+    releaseCovers(); results = null; listedBatch = null;
     if (notImportedActive) notImportedPosition = position;
     page = make("div", `obe-home-library-page obe-home-library-${firstRead ? "home" : session.route}-page`);
     const listLoading = !firstRead && (notImportedActive || session.route !== "home") && snapshot.status === "loading";
@@ -1628,7 +1679,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   }
   function canOfferSample(): boolean {
     if (!options.onImportSample || snapshot.status !== "ready" || snapshot.partial) return false;
-    const books = uniqueHomeLibraryBooks(snapshot.books);
+    const books = registeredBooks;
     if (books.some(book => homeLibraryMembership(book) === "unknown")) return false;
     for (const book of books) {
       if (homeLibraryMembership(book) !== "active") continue;
@@ -1982,11 +2033,8 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     else if (action === "clear-search" && !composing) {
       cancelQuery(); searchInput.value = ""; commitSearchQuery("");
       searchInput.focus({ preventScroll: true });
-    } else if (action === "more-results") {
-      const position = capturePosition(), nextBook = selection().books[limit];
-      limit += Math.max(1, Math.floor(options.batchSize || 60)); updateResults(); restorePosition(position);
-      if (!focusKey("more-results") && nextBook) focusKey(`read:${nextBook.bookId}`);
-    } else if (action === "search-more-results") {
+    } else if (action === "more-results") appendLibraryResults();
+    else if (action === "search-more-results") {
       searchLimit += initialBatchSize; renderSearchResults(); focusKey("search-more-results");
     } else if (action === "book-menu" && book) openMenu("book", node, book.bookId, { triggerEvent: event });
     else if (action === "candidate-menu") openMenu("candidate", node, undefined, { triggerEvent: event });
@@ -2155,12 +2203,15 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     element, scrollElement: scroll,
     update(next) {
       if (!current()) return;
-      const oldWorkspace = snapshot.workspaceKey, oldRegistry = notImportedRegistryFingerprint(snapshot.books), focused = ownsPassiveFocus();
-      const registryChanged = oldRegistry !== notImportedRegistryFingerprint(next.books);
+      const oldWorkspace = snapshot.workspaceKey, focused = ownsPassiveFocus();
+      const registryChanged = (notImportedActive || vaultDrawer?.isOpen) &&
+        notImportedRegistryFingerprint(snapshot.books) !== notImportedRegistryFingerprint(next.books);
       const position = capturePosition(menu?.bookId);
       if (notImportedActive) notImportedPosition = position; else session[session.route] = position;
       snapshot = structuredClone(next);
-      identityLabels = homeLibraryIdentityLabels(snapshot.books);
+      identityLabels = undefined;
+      registeredBooks = uniqueHomeLibraryBooks(snapshot.books);
+      selections.clear();
       if (oldWorkspace !== next.workspaceKey) {
         if (pointer) finishPointer(true);
         epoch++; closeSurfaces();
@@ -2191,6 +2242,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
       if (!current()) return;
       if (nextLocale && nextLocale !== locale) {
         locale = nextLocale;
+        selections.clear();
         countFormat = new Intl.NumberFormat(locale);
         element.lang = locale;
       }
@@ -2277,7 +2329,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
       firstReadLayer?.close(); firstReadLayer = null;
       closeSurfaces(); vaultDrawer?.dispose();
       for (const cleanup of cleanups.splice(0).reverse()) cleanup();
-      releaseCovers(); options.onHomeCoverSurface?.(null); menu = null; element.remove();
+      releaseCovers(); listedBatch = null; selections.clear(); options.onHomeCoverSurface?.(null); menu = null; element.remove();
       if (owners.get(options.root) === ui) owners.delete(options.root);
     },
   };

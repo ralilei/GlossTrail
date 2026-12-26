@@ -81,6 +81,52 @@ describe("home/library real-service host", () => {
     expect(row.addedAt).toBe(timestamp); expect(f.sourceExists).toHaveBeenCalledWith(`ob-ebook/library/${id}.epub`);
     expect(f.service.queryBook).not.toHaveBeenCalled();
   });
+  it.each(["shared", "changed-file", "obsolete-list", "failed-read", "invalid-receipt", "cancelled"] as const)(
+    "reuses only valid overlapping cover metadata reads (%s)", async mode => {
+      let version = 0;
+      const f = fixture({ captureCoverBookWitness: () => {
+        const captured = version;
+        return () => version === captured;
+      } });
+      const original = f.service.loadBook, originalBook = book(), movedBook = book();
+      movedBook.source.path = "library/replacement.epub";
+      let resolve!: (value: Awaited<ReturnType<ReaderDataService["loadBook"]>>) => void;
+      let firstOperation = "";
+      vi.mocked(original).mockImplementationOnce((_id, request) => {
+        firstOperation = request.operationId;
+        return new Promise(value => { resolve = value; });
+      });
+      vi.mocked(original).mockImplementation(async (_id, request) => okResult(request.operationId, movedBook));
+      await f.host.refresh(); await settle();
+      const cancel = new AbortController();
+      const request = { bookId: id, operationId: "cover-waiter", generation: 1, signal: cancel.signal };
+      const reading = f.host.loadBookForCover(id, request);
+      expect(original).toHaveBeenCalledTimes(1);
+      if (mode === "changed-file") version++;
+      if (mode === "obsolete-list") await f.host.refresh({ changedBookIds: new Set(), isCurrent: () => true });
+      if (mode === "cancelled") {
+        cancel.abort();
+        await expect(reading).resolves.toMatchObject({ ok: false, operationId: "cover-waiter", error: { code: "cancelled" } });
+      }
+      resolve(mode === "failed-read" ? errorResult(firstOperation, createDomainError("missing"))
+        : okResult(mode === "invalid-receipt" ? "wrong-operation" : firstOperation, originalBook));
+      await settle();
+      if (mode === "shared") {
+        expect(await reading).toEqual(okResult(request.operationId, originalBook));
+        expect(original).toHaveBeenCalledTimes(1);
+      } else if (mode === "cancelled") {
+        expect(original).toHaveBeenCalledTimes(1);
+        expect(f.host.getBookDocument(id)?.source.path).toBe(originalBook.source.path);
+      } else {
+        expect(await reading).toEqual(okResult(request.operationId, movedBook));
+        expect(original).toHaveBeenCalledTimes(2);
+      }
+      // Completed work cannot be reused even if the file version is the same.
+      await expect(f.host.loadBookForCover(id, { ...request, signal: new AbortController().signal }))
+        .resolves.toEqual(okResult(request.operationId, movedBook));
+      expect(vi.mocked(original).mock.lastCall).toEqual([id, expect.objectContaining({ operationId: "cover-waiter" })]);
+    },
+  );
   it("reads exactly the approved wantToReadAt/completedAt fields without changing formal resume", async () => {
     const document = { ...book(), libraryMetadata: { wantToReadAt: timestamp, completedAt: timestamp } };
     const f = fixture({}, [document]); await f.host.refresh(); await settle();
@@ -176,6 +222,24 @@ describe("home/library real-service host", () => {
     expect(f.service.setLibraryMark).toHaveBeenLastCalledWith(expect.objectContaining({ bookId: id, mark: "want-to-read", value: true, expectedRevision: 1, expectedDocument: book() }), expect.anything());
     expect(f.host.getSnapshot().books[0].intent).toMatchObject({ status: "ready", value: { wanted: true, completed: false } });
     expect(f.service.loadReadingState).toHaveBeenCalledTimes(1);
+  });
+  it("never exposes a retained action's private book to returned values or service calls", async () => {
+    const f = fixture();
+    enableRemoval(f);
+    await f.host.refresh(); await settle();
+    const mark = f.host.getMarkActions(id, text)[0];
+    const removal = f.host.getRemovalAction(id)!;
+    const returned = f.host.getBookDocument(id)!;
+    returned.metadata.title = "Changed outside";
+    vi.mocked(f.service.setLibraryMark!).mockImplementationOnce(async (request, context) => {
+      expect(request.expectedDocument).toEqual(book());
+      (request.expectedDocument as BookDocumentV3).metadata.title = "Changed in service";
+      return errorResult(context.operationId, createDomainError("conflict"));
+    });
+    await expect(mark.run!()).rejects.toThrow("conflict");
+    expect(f.host.getBookDocument(id)).toEqual(book());
+    await removal.run();
+    expect(f.service.setLibraryRemoval).toHaveBeenCalledWith(expect.objectContaining({ expectedDocument: book() }), expect.anything());
   });
   it.each(["missing", "unknown"] as const)("does not offer put-back when the original source is %s, while normal removal stays available", async sourceState => {
     const removed = { ...book(), libraryMetadata: { removedFromLibraryAt: timestamp } };
@@ -598,7 +662,9 @@ describe("LibraryView production connection contract", () => {
     expect(library).toContain('this.plugin._openV3BackupRestoreDialog({ kind: "plugin-page", owner: this, ownerKind: "library" })');
     expect(library).toContain("focus: this._g2ReturnFocus"); expect(library).toContain("this._g2HomeUi?.restoreSession(this._g2ReturnSession, true)");
     expect(library).not.toContain("autoFocus("); expect(library).not.toContain("erChoice(");
-    expect(library).toContain('state.cards.set(element, { bookId, cover: element, placeholder, home: !!element.closest(".obe-home-library-home-page") })');
+    expect(library).toContain('const card = { bookId, cover: element, placeholder, home: !!element.closest(".obe-home-library-home-page") }');
+    expect(library).toContain('this._registerG2LibraryCover(card, state)');
+    expect(library).toContain('state.cards.set(cover, card)');
     expect(library).toContain("onHomeCoverSurface: surface => this._setG2HomeCoverSurface(surface)");
     expect(library).toContain("state.cache.size > 32"); expect(library).toContain("state.active");
     expect(library).toContain("saveHomeLibraryPreferences(this.app, workspaceKey, value)");

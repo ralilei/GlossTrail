@@ -185,6 +185,58 @@ describe("G2 allowlisted content renderer", () => {
     expect(JSON.parse(JSON.stringify(captured))).toEqual(captured);
   });
 
+  it("refreshes live capture offsets before observer delivery, after edits and on chapter replacement", async () => {
+    const flow = document.createElement("div");
+    const sections = [section([{ kind: "element", tag: "div", children: [
+      { kind: "element", tag: "p", children: [{ kind: "text", text: "One\r\n" }, { kind: "element", tag: "br", children: [] }] },
+      { kind: "element", tag: "p", children: [{ kind: "text", text: "A\r\n😀 Beta" }] },
+    ] }])];
+    document.body.append(flow);
+    try {
+      renderG2Content(flow, sections);
+      const compare = (range: Range, purpose: "resume" | "highlight" = "highlight") => {
+        const info = { ...provenance, purpose };
+        const map = buildSectionTextMap(flow.firstElementChild!, sections[0].sourceHref, undefined, EPUB_TEXT_NORMALIZATION);
+        const expected = captureV3Selection(flow, sections, range, info, map);
+        expect(captureV3Selection(flow, sections, range, info)).toEqual(expected);
+        return expected;
+      };
+      const paragraphs = flow.querySelectorAll("p");
+      const end = paragraphs[1].firstChild as Text;
+      expect(compare(textRange(end, 6, 10))?.payload.quote).toMatchObject({ exact: "Beta" });
+      expect(compare(textRange(end, 6, 6), "resume")).not.toBeNull();
+      expect(compare(textRange(end, 2, 3))).toBeNull();
+      expect(compare(textRange(end, 4, 5))).toBeNull();
+      (paragraphs[0].firstChild as Text).data = "同期编辑";
+      expect(compare(textRange(end, 6, 10))?.payload.quote).toMatchObject({ prefix: expect.stringContaining("同期编辑") });
+      const split = end.splitText(6), mark = document.createElement("span");
+      split.replaceWith(mark); mark.append(split);
+      expect(compare(textRange(split, 0, 4))?.payload.quote).toMatchObject({ exact: "Beta" });
+      paragraphs[0].remove();
+      await Promise.resolve();
+      expect(compare(textRange(split, 0, 4))?.payload.quote).toMatchObject({ prefix: "A\n😀 " });
+      expect(compare(textRange(mark, 0, 1))?.payload.quote).toMatchObject({ exact: "Beta" });
+      flow.replaceChildren();
+      renderG2Content(flow, sections);
+      expect(compare(textRange(flow.querySelectorAll("p")[1].firstChild!, 6, 10))?.payload.quote).toMatchObject({ prefix: expect.stringContaining("One") });
+    } finally { flow.remove(); }
+  });
+
+  it("reads the current chapter when mutation observation is unavailable", () => {
+    const doc = document.implementation.createHTMLDocument();
+    const flow = doc.createElement("div"), sections = [section([{ kind: "text", text: "first" }])];
+    doc.body.append(flow);
+    renderG2Content(flow, sections);
+    const text = flow.firstChild!.firstChild! as Text;
+    const select = () => {
+      const range = doc.createRange(); range.selectNodeContents(text);
+      return captureV3Selection(flow, sections, range, provenance)?.payload.quote;
+    };
+    expect(select()).toMatchObject({ exact: "first" });
+    text.data = "second";
+    expect(select()).toMatchObject({ exact: "second" });
+  });
+
   it("keeps raw endpoint and provenance validation when capturing with a same-phase chapter map", () => {
     const container = document.createElement("div");
     const sections = [section([{ kind: "text", text: "A\r\n😀 Beta" }])];

@@ -6,7 +6,7 @@ import {
 import type { VaultAdapter, VaultChange } from "./adapter-contracts";
 import { decodeBookNoteAuthorityMarker } from "./book-note-authority";
 import { bootstrapBytes } from "./bootstrap-publication";
-import { sha256Hex } from "./source-bytes";
+import { equalBytes, sha256Hex } from "./source-bytes";
 import { watchWorkspaceMarker } from "./workspace-marker-guard";
 import { createBookNotesArtifacts } from "./workspace-artifacts-knowledge";
 import {
@@ -33,10 +33,7 @@ function cancelled() {
   return createDomainError("cancelled");
 }
 
-function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) return false;
-  return left.every((byte, index) => byte === right[index]);
-}
+const MAX_MUTATION_PARSE_BYTES = 1024 * 1024;
 
 function equalBinding(left: BookNoteBinding, right: BookNoteBinding): boolean {
   return left.bookId === right.bookId
@@ -284,7 +281,11 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     }
     if (ctx.signal.aborted) return errorResult(ctx.operationId, cancelled());
 
-    if (!cacheHit && slot) slot.last = { binding: { ...owner }, bytes: latestBytes.value, aggregate };
+    if (!cacheHit && slot) {
+      slot.last = latestBytes.value.byteLength <= MAX_MUTATION_PARSE_BYTES
+        ? { binding: { ...owner }, bytes: latestBytes.value, aggregate }
+        : undefined;
+    }
 
     return okResult(ctx.operationId, {
       book: final.book,
@@ -323,10 +324,20 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
       );
     }
 
-    const parsed = await parseSemanticBookNoteV3(initial.value, bookId, owner.workspaceId);
-    if (!parsed.ok) {
-      const error = parsed.code === "conflict" ? conflict(parsed.reason) : securityRejected(parsed.reason);
-      return errorResult(ctx.operationId, error);
+    // Paired and legacy ownership still perform both binding and byte reads.
+    // Share only the pure parse of exact Markdown within one active mutation.
+    const slot = withCoverage ? undefined : mutationParses.get(bookId);
+    const previous = slot?.last;
+    let aggregate: MarkdownAggregate;
+    if (previous && equalBinding(previous.binding, owner) && equalBytes(previous.bytes, initial.value)) {
+      aggregate = previous.aggregate;
+    } else {
+      const parsed = await parseSemanticBookNoteV3(initial.value, bookId, owner.workspaceId);
+      if (!parsed.ok) {
+        const error = parsed.code === "conflict" ? conflict(parsed.reason) : securityRejected(parsed.reason);
+        return errorResult(ctx.operationId, error);
+      }
+      aggregate = semanticBookNoteAggregateV3(parsed.value);
     }
     let coverage: ProjectionCoverageV1 | undefined;
     if (withCoverage) {
@@ -366,8 +377,14 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     }
     if (ctx.signal.aborted) return errorResult(ctx.operationId, cancelled());
 
+    if (slot && aggregate !== previous?.aggregate) {
+      slot.last = initial.value.byteLength <= MAX_MUTATION_PARSE_BYTES
+        ? { binding: { ...owner }, bytes: initial.value, aggregate }
+        : undefined;
+    }
     return okResult(ctx.operationId, {
-      ...semanticBookNoteAggregateV3(parsed.value),
+      bookId,
+      units: slot ? aggregate.units.map(unit => ({ ...unit })) : aggregate.units,
       ...(coverage ? { coverage } : {}),
     });
   }
@@ -886,11 +903,9 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
         parseSlot?.last &&
         equalBinding(parseSlot.last.binding, authority)
       ) {
-        parseSlot.last = {
-          binding: { ...authority },
-          bytes: finalRead.value,
-          aggregate: output,
-        };
+        parseSlot.last = finalRead.value.byteLength <= MAX_MUTATION_PARSE_BYTES
+          ? { binding: { ...authority }, bytes: finalRead.value, aggregate: output }
+          : undefined;
       }
 
       const published = await area.published(
