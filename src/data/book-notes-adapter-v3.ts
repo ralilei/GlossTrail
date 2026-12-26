@@ -179,17 +179,28 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     return errorResult(ctx.operationId, conflict("BookNotes workspace identity changed"));
   }
 
-  async function readBytes(
+  // The Vault owns the returned view. Consume it synchronously: keep a private
+  // copy for later use, or compare it immediately without cloning the EPUB.
+  async function inspectBytes<T>(
     path: string,
     ctx: OperationContext,
-  ): Promise<Result<Uint8Array>> {
+    inspect: (value: Uint8Array) => T,
+  ): Promise<Result<T>> {
     const result = await boundary(ctx, "Vault note read", () => vault.read(path, ctx));
     if (!result.ok) return errorResult(ctx.operationId, result.error);
     const value = result.value;
     if (!ArrayBuffer.isView(value) || Object.prototype.toString.call(value) !== "[object Uint8Array]") {
       return errorResult(ctx.operationId, securityRejected("Vault note read returned non-byte data"));
     }
-    return okResult(ctx.operationId, new Uint8Array(value));
+    return okResult(ctx.operationId, inspect(value));
+  }
+
+  function readBytes(path: string, ctx: OperationContext) {
+    return inspectBytes(path, ctx, value => new Uint8Array(value));
+  }
+
+  function matchesBytes(path: string, expected: Uint8Array, ctx: OperationContext) {
+    return inspectBytes(path, ctx, value => equalBytes(value, expected));
   }
 
   async function raw(
@@ -431,8 +442,8 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     proposed: Uint8Array,
     ctx: OperationContext,
   ): Promise<boolean> => {
-    const observed = await readBytes(authority.notePath, ctx);
-    if (!observed.ok || !equalBytes(observed.value, proposed)) return false;
+    const observed = await matchesBytes(authority.notePath, proposed, ctx);
+    if (!observed.ok || !observed.value) return false;
     const stable = await unchanged(authority, ctx);
     return stable.ok;
   };
@@ -748,9 +759,9 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
         return conflict("source-order BookDocument changed during activation");
       }
       if (!proof.source) return undefined;
-      const currentSource = await readBytes(`${locationPaths.V3_ROOT}/${proof.document.source.path}`, checkContext);
+      const currentSource = await matchesBytes(`${locationPaths.V3_ROOT}/${proof.document.source.path}`, proof.source, checkContext);
       if (!currentSource.ok) return currentSource.error;
-      if (!equalBytes(currentSource.value, proof.source)) return createDomainError("source-changed", { message: "source-order EPUB changed during activation" });
+      if (!currentSource.value) return createDomainError("source-changed", { message: "source-order EPUB changed during activation" });
       return undefined;
     };
     const plannedResult = cohort
@@ -1330,9 +1341,9 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
           receipt: patched.value.receipt,
           async verifySource(checkContext) {
             if (!proof.value.source) return okResult(checkContext.operationId, true);
-            const observed = await readBytes(`${locationPaths.V3_ROOT}/${pending.source.path}`, checkContext);
+            const observed = await matchesBytes(`${locationPaths.V3_ROOT}/${pending.source.path}`, proof.value.source, checkContext);
             if (!observed.ok) return observed;
-            if (!equalBytes(observed.value, proof.value.source)) {
+            if (!observed.value) {
               return errorResult(checkContext.operationId, createDomainError("source-changed", { message: "source-order EPUB changed during highlight transaction" }));
             }
             return okResult(checkContext.operationId, true);

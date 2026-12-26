@@ -15665,7 +15665,27 @@ describe("G4 Library cover and visible identity", () => {
       await settleLibrarySummaries(f);
       const before = g4Bytes(f.vault), covers = Array.from(f.library.contentEl.querySelectorAll(".obe-home-library-cover")) as HTMLElement[];
       await vi.waitFor(() => expect(f.library._g2CoverState.timer).toBeNull()); expect(reads).not.toHaveBeenCalled();
-      const observer = observers.at(-1)!; observer.emit(covers[0], true);
+      const observer = observers.at(-1)!;
+      // Scroll away while the metadata read is pending. The stale request must
+      // not start a ZIP read or mark this book unavailable on its next visit.
+      const host = f.library._g2HomeHost;
+      const load = host.loadBookForCover.bind(host);
+      let resume!: () => void;
+      const gate = new Promise<void>(resolve => { resume = resolve; });
+      const pending = vi.spyOn(host, "loadBookForCover").mockImplementationOnce(async (...args: unknown[]) => {
+        const metadata = await load(...args);
+        await gate;
+        return metadata;
+      });
+      observer.emit(covers[0], true);
+      try {
+        await vi.waitFor(() => expect(pending).toHaveBeenCalledOnce());
+        observer.emit(covers[0], false);
+        await vi.waitFor(() => expect(f.library._g2CoverState.visible.size).toBe(0));
+      } finally { resume(); pending.mockRestore(); }
+      await vi.waitFor(() => expect(f.library._g2CoverState.active).toBeNull());
+      expect(reads).not.toHaveBeenCalled();
+      observer.emit(covers[0], true);
       await vi.waitFor(() => expect(covers[0].querySelector(".obe-lib-cover-probe")).not.toBeNull());
       observer.emit(covers[1], true); expect(reads).toHaveBeenCalledOnce();
       covers[0].querySelector(".obe-lib-cover-probe")!.dispatchEvent(new Event("load"));

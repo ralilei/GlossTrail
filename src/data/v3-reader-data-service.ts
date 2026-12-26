@@ -1244,7 +1244,8 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
       (work): work is Extract<BufferedWork, { kind: 'knowledge' }> =>
         work.kind === 'knowledge',
     );
-    if (!reconciliation && (!completed.length || tracked.length)) {
+    const stateOnly = completed.length > 0 && tracked.length === 0;
+    if (!reconciliation && !stateOnly) {
       const blocked = await guardBookMutation(bookId, context);
       if (blocked) return errorResult(context.operationId, blocked);
     }
@@ -1280,11 +1281,12 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
     let end: Unsubscribe | undefined;
     let businessSettled = false;
     try {
-      end = dependencies.bookNotes?.beginMutation?.(
-        bookId,
-        operation,
-        scope?.owner,
-      );
+      // Position saves share the queue and Book scope, but do not write notes.
+      // An empty note mutation would defer external events and trigger a fresh
+      // ownership lookup on every page turn when its subscription is released.
+      if (!stateOnly) {
+        end = dependencies.bookNotes?.beginMutation?.(bookId, operation, scope?.owner);
+      }
 
       const result = await run(operation);
       if (!result.ok) return result;

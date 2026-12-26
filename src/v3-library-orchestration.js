@@ -1378,6 +1378,7 @@ export const v3LibraryMethods = {
     if (!state) return;
     this._dropStaleG2ReaderCover();
     state.controller.abort();
+    state.activeController?.abort();
     this._cancelG2HomeCoverBatch(state);
     state.observer?.disconnect();
     state.win.clearTimeout(state.timer);
@@ -1399,7 +1400,7 @@ export const v3LibraryMethods = {
       win, runtime, workspaceId, publications, readerData: this._g2Service, cards: new Map(), cardsByBook: new Map(), homeCards: new Set(), nextCardOrder: 0,
       visibleCards: new Set(), visible: new Set(), listVisible: new Set(), attempted: new Set(),
       vault: this.app.vault, paths: createWorkspacePaths(this._g2Service.workspaceRoot), fileRevisions: new WeakMap(), coverFolderRevision: 0,
-      unavailable: new Set(), cache: new Map(), cacheChars: 0, active: null, jobs: new Set(), timer: null, observer: null,
+      unavailable: new Set(), cache: new Map(), cacheChars: 0, active: null, activeController: null, jobs: new Set(), timer: null, observer: null,
       home: { surface: null, batch: null, visible: new Set(), shown: false, published: new Set(), held: new Set(),
         settling: false, moved: false, bounds: null, top: 0, left: new Map() } };
     this._g2CoverState = state;
@@ -1484,6 +1485,9 @@ export const v3LibraryMethods = {
       }
     }
     for (const id of previous) if (!state.visible.has(id)) state.attempted.delete(id);
+    // Only retire the lazy request after the last visible placement leaves.
+    // The first Home batch has its own deadline and cancellation policy.
+    if (state.active && !state.visible.has(state.active)) state.activeController?.abort();
   },
   _registerG2LibraryCover(card, state) {
     const { bookId, cover, home } = card;
@@ -1624,7 +1628,8 @@ export const v3LibraryMethods = {
     // Only the known sample can replace a held Home placeholder after the cutoff.
     // Late sample work reuses the bounded lazy lane and verifies the original bytes.
     state.active = bookId; state.attempted.add(bookId);
-    void this._loadG2LibraryCover(bookId, state, state.controller.signal, true, verifiedSample(bookId));
+    state.activeController = new AbortController();
+    void this._loadG2LibraryCover(bookId, state, state.activeController.signal, true, verifiedSample(bookId));
   },
   _decodeG2LibraryCover(bookId, src, state, signal) {
     return new Promise(resolve => {
@@ -1732,7 +1737,7 @@ export const v3LibraryMethods = {
       if (current()) state.unavailable.add(bookId);
     } finally {
       state.jobs.delete(bookId);
-      if (serial) state.active = null;
+      if (serial) { state.active = null; state.activeController = null; }
       state.updateVisible();
     }
   },

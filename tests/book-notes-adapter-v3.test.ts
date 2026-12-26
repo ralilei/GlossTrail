@@ -1726,6 +1726,24 @@ describe("V3 verified source-order insertion", () => {
     const original = beforeParsed.value.units[0];
     expectBytes(after.subarray(preserved.start, preserved.end), f.initial.bytes.subarray(original.start, original.end));
   });
+  it("rejects a same-size last-byte edit during the pre-activation EPUB comparison", async () => {
+    const f = await batchFixture();
+    const path = `${V3_ROOT}/library/original.epub`;
+    let reads = 0;
+    f.vault.hook = (call, phase) => {
+      if (call.method !== "read" || call.path !== path || phase !== "before" || ++reads !== 2) return;
+      const changed = f.vault.files.get(path)!.slice();
+      changed[changed.length - 1] ^= 1;
+      f.vault.files.set(path, changed);
+    };
+    expect(await f.notes.patch(createCommand(otherAnnotationId), context())).toMatchObject({
+      ok: false, error: { code: "source-changed" },
+    });
+    expect(reads).toBe(2);
+    expectBytes(f.vault.files.get(notePath)!, f.initial.bytes);
+    expect(f.vault.calls.some(call => call.method === "activate" && call.path === notePath)).toBe(false);
+  });
+
   it.each([false, true])("deferred create retirement checks the source at receipt without a pre-cleanup read (source replaced=%s)", async replace => {
     const f = await batchFixture(), ctx = context(), end = f.notes.beginMutation!(bookId, ctx);
     const path = `${V3_ROOT}/library/original.epub`;

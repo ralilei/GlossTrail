@@ -88,6 +88,51 @@ async function failedStateFixture() {
 }
 
 describe("real G3 buffered knowledge cohorts", () => {
+  it.each([false, true])("keeps buffered position saves independent of note ownership (external edit=%s)", async external => {
+    const f = await fixture();
+    const binding = vi.spyOn(f.store, "readBookNoteBinding");
+    const begin = vi.spyOn(f.notes, "beginMutation");
+    const changed = vi.fn();
+    const off = f.notes.subscribe(bookId, changed);
+    try {
+      await vi.waitFor(() => expect(binding.mock.settledResults[0]?.type).toBe("fulfilled"));
+      const initial = await f.service.loadReadingState(bookId, context());
+      if (!initial.ok) throw initial.error;
+      binding.mockClear();
+      let activated = false;
+      f.vault.hook = (call, phase) => {
+        if (call.method !== "state-activate" || phase !== "before") return;
+        activated = true;
+        if (external) {
+          f.vault.files.set(notePath, bytes(f.free + "External edit\n"));
+          f.vault.emit({ kind: "modify", path: notePath });
+        }
+      };
+      const queued = f.service.bufferReadingState!(bookId, { payload: {
+        expectedRevision: 0, expectedSnapshot: initial.value, expectedSource: f.source, reason: "toc",
+        resume: { locator: { kind: "epub-text", payload: { href: "chapter.xhtml",
+          range: { unit: "utf16", start: 8, end: 8 },
+          quote: { normalization: "safe-content-utf16-v1", exact: "", prefix: "", suffix: "" } } } },
+      } }, context());
+      if (!queued.ok) throw queued.error;
+      expect((await f.service.flushPendingWrites!(context())).ok).toBe(true);
+      expect(await queued.value.completion).toMatchObject({ ok: true, value: { kind: "committed", state: { revision: 1 } } });
+      expect(activated).toBe(true);
+      if (external) {
+        await vi.waitFor(() => expect(changed).toHaveBeenCalledWith(expect.objectContaining({
+          bookId, payload: expect.objectContaining({ kind: "refreshed" }),
+        })));
+        expect(decode(f.vault.files.get(notePath)!)).toBe(f.free + "External edit\n");
+      } else {
+        expect(binding).not.toHaveBeenCalled();
+        expect(changed).not.toHaveBeenCalled();
+      }
+      expect(begin).not.toHaveBeenCalled();
+    } finally {
+      off(); binding.mockRestore(); begin.mockRestore(); f.service.dispose!();
+    }
+  });
+
   it("observes a late throw after state activation without replaying or notifying a commit", async () => {
     const f = await fixture();
     const caller = new AbortController();
