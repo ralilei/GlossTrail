@@ -133,6 +133,42 @@ describe("V3 semantic parser scan bounds", () => {
 });
 
 describe("V3 canonical semantic unit and exact byte spans", () => {
+  it("hashes only new bytes during an edit and a creation cohort", async () => {
+    const ids = Array.from({ length: 64 }, (_, index) =>
+      `123e4567-e89b-12d3-a456-${(index + 1).toString(16).padStart(12, "0")}`);
+    const original = utf8(header("\r\n") + ids.map(id => unit(id, "pinned body", "\r\n")).join(""));
+    const before = value(await parse(original));
+    const target = before.units[31];
+    const command = update(target.entryHash, "set-note", "replacement 📚", target.annotationId);
+    const digest = vi.spyOn(crypto.subtle, "digest");
+    try {
+      const edited = value(await apply(original, command));
+      expect(digest).toHaveBeenCalledTimes(ids.length + 1);
+      expect(edited.aggregate).toEqual(semanticBookNoteAggregateV3(value(await parse(edited.bytes))));
+
+      digest.mockClear();
+      const commands = [65, 66, 67].map(index =>
+        create("new unit", undefined, `123e4567-e89b-12d3-a456-${index.toString(16).padStart(12, "0")}`, "\r\n"));
+      const batch = value(await patchSemanticBookNoteCreateBatchV3(original, bookId, workspaceId, commands));
+      expect(digest).toHaveBeenCalledTimes(ids.length + commands.length);
+      expect(batch.aggregate).toEqual(semanticBookNoteAggregateV3(value(await parse(batch.bytes))));
+      expectBytesEqual(batch.bytes.subarray(0, original.length), original);
+    } finally {
+      digest.mockRestore();
+    }
+  });
+
+  it("checks unchanged units again when an edit changes shared Markdown references", async () => {
+    const quotedReference = unit(second).replace("> editable quotation 📚", "> [shared]");
+    const others = Array.from({ length: 64 }, (_, index) =>
+      unit(`123e4567-e89b-12d3-a456-${(index + 3).toString(16).padStart(12, "0")}`)).join("");
+    const original = utf8(header() + unit(first, "old body") + quotedReference + others);
+    const before = value(await parse(original));
+    expect(before.units[1].excerpt).toBe("[shared]");
+    const after = await apply(original, update(before.units[0].entryHash, "set-note", "[shared]: https://example.test/note"));
+    expect(after).toMatchObject({ ok: false, reason: "patch changes non-target semantics, hashes, or boundaries" });
+  });
+
   it("rejects sparse, accessor and revoked-proxy create cohorts without invoking caller code", async () => {
     let accessed = 0;
     const accessor: MarkdownPatchCommand[] = [];

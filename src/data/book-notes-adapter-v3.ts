@@ -34,6 +34,11 @@ function cancelled() {
 }
 
 const MAX_MUTATION_PARSE_BYTES = 1024 * 1024;
+const MAX_WATCHED_PARSE_BYTES = 512 * 1024;
+
+type ParseSlot = {
+  last?: { binding: BookNoteBinding; bytes: Uint8Array; aggregate: MarkdownAggregate };
+};
 
 function equalBinding(left: BookNoteBinding, right: BookNoteBinding): boolean {
   return left.bookId === right.bookId
@@ -184,7 +189,7 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     if (!ArrayBuffer.isView(value) || Object.prototype.toString.call(value) !== "[object Uint8Array]") {
       return errorResult(ctx.operationId, securityRejected("Vault note read returned non-byte data"));
     }
-    return okResult(ctx.operationId, Uint8Array.from(value));
+    return okResult(ctx.operationId, new Uint8Array(value));
   }
 
   async function raw(
@@ -213,16 +218,30 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     }
   }
 
-  const mutationParses = new Map<
-    BookId,
-    {
-      last?: {
-        binding: BookNoteBinding;
-        bytes: Uint8Array;
-        aggregate: ReturnType<typeof semanticBookNoteAggregateV3>;
-      };
-    }
-  >();
+  const mutationParses = new Map<BookId, ParseSlot>();
+  let watchedParse: { watch: Watch; slot: ParseSlot } | undefined;
+
+  function parseSlot(bookId: BookId, withCoverage: boolean): ParseSlot | undefined {
+    if (!withCoverage) return mutationParses.get(bookId);
+    const watch = watches.get(bookId);
+    if (!watch) return undefined;
+    // Keep at most one recently inspected Markdown across Reader notifications.
+    // The live binding, active file bytes and independent readback are required.
+    if (watchedParse?.watch !== watch) watchedParse = { watch, slot: {} };
+    return watchedParse.slot;
+  }
+
+  function previousParse(bookId: BookId, slot: ParseSlot | undefined) {
+    if (!slot || slot.last) return slot?.last;
+    return watchedParse && watchedParse.watch === watches.get(bookId) ? watchedParse.slot.last : undefined;
+  }
+
+  function rememberParse(
+    slot: ParseSlot, owner: BookNoteBinding, bytes: Uint8Array, aggregate: MarkdownAggregate, withCoverage: boolean,
+  ) {
+    const limit = withCoverage ? MAX_WATCHED_PARSE_BYTES : MAX_MUTATION_PARSE_BYTES;
+    slot.last = bytes.byteLength <= limit ? { binding: { ...owner }, bytes, aggregate } : undefined;
+  }
 
   async function observeEmbedded(
     bookId: BookId,
@@ -231,9 +250,12 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
   ): Promise<Result<BookNoteMutationObservation | null>> {
     if (!store.readEmbeddedNoteSnapshot) return okResult(ctx.operationId, null);
 
-    const slot = withCoverage ? undefined : mutationParses.get(bookId);
-    const previous = slot?.last;
-    const firstResult = await store.readEmbeddedNoteSnapshot(bookId, ctx, previous ? "verify" : "sample");
+    const slot = parseSlot(bookId, withCoverage);
+    // Reuse the Reader's parse, never its ownership observation. The first
+    // read in a new mutation must still detect edits between sample and verify.
+    const sample = withCoverage || !slot?.last;
+    const previous = previousParse(bookId, slot);
+    const firstResult = await store.readEmbeddedNoteSnapshot(bookId, ctx, sample ? "sample" : "verify");
     if (!firstResult.ok) return errorResult(ctx.operationId, firstResult.error);
     if (!firstResult.value) return okResult(ctx.operationId, null);
 
@@ -245,13 +267,11 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
       || `${locationPaths.V3_ROOT}/${book.note.path}` !== owner.notePath) {
       return errorResult(ctx.operationId, securityRejected("Embedded note snapshot identity mismatch"));
     }
-    const cacheHit = Boolean(
-      previous && equalBinding(previous.binding, owner) && equalBytes(previous.bytes, markdown),
-    );
+    const cacheHit = previous && equalBinding(previous.binding, owner) && equalBytes(previous.bytes, markdown);
     let aggregate: MarkdownAggregate;
     let final = first;
     let coverage: ProjectionCoverageV1 | undefined;
-    if (cacheHit) aggregate = previous!.aggregate;
+    if (cacheHit) aggregate = previous.aggregate;
     else {
       const parsed = await parseSemanticBookNoteV3(markdown, bookId, owner.workspaceId);
       if (!parsed.ok) {
@@ -259,12 +279,14 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
         return errorResult(ctx.operationId, error);
       }
       aggregate = semanticBookNoteAggregateV3(parsed.value);
-      if (withCoverage) {
-        try {
-          const [bookHash, noteHash] = await Promise.all([projectionBookHash(book), projectionNoteHash(markdown)]);
-          coverage = { kind: "book-notes-v1", ...owner, bookHash, noteHash };
-        } catch { /* Optional evidence cannot grant authority. */ }
-      }
+    }
+    if (withCoverage) {
+      try {
+        const [bookHash, noteHash] = await Promise.all([projectionBookHash(book), projectionNoteHash(markdown)]);
+        coverage = { kind: "book-notes-v1", ...owner, bookHash, noteHash };
+      } catch { /* Optional evidence cannot grant authority. */ }
+    }
+    if (!cacheHit || sample) {
       const verified = await store.readEmbeddedNoteSnapshot(bookId, ctx, "verify");
       if (!verified.ok) return errorResult(ctx.operationId, verified.error);
       if (!verified.value || !equalBinding(owner, verified.value.binding) || !equalBytes(markdown, verified.value.markdown)) {
@@ -281,10 +303,8 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     }
     if (ctx.signal.aborted) return errorResult(ctx.operationId, cancelled());
 
-    if (!cacheHit && slot) {
-      slot.last = latestBytes.value.byteLength <= MAX_MUTATION_PARSE_BYTES
-        ? { binding: { ...owner }, bytes: latestBytes.value, aggregate }
-        : undefined;
+    if (slot && aggregate !== slot.last?.aggregate) {
+      rememberParse(slot, owner, latestBytes.value, aggregate, withCoverage);
     }
 
     return okResult(ctx.operationId, {
@@ -325,9 +345,9 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     }
 
     // Paired and legacy ownership still perform both binding and byte reads.
-    // Share only the pure parse of exact Markdown within one active mutation.
-    const slot = withCoverage ? undefined : mutationParses.get(bookId);
-    const previous = slot?.last;
+    // Share only the pure parse of exact Markdown.
+    const slot = parseSlot(bookId, withCoverage);
+    const previous = previousParse(bookId, slot);
     let aggregate: MarkdownAggregate;
     if (previous && equalBinding(previous.binding, owner) && equalBytes(previous.bytes, initial.value)) {
       aggregate = previous.aggregate;
@@ -377,10 +397,8 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     }
     if (ctx.signal.aborted) return errorResult(ctx.operationId, cancelled());
 
-    if (slot && aggregate !== previous?.aggregate) {
-      slot.last = initial.value.byteLength <= MAX_MUTATION_PARSE_BYTES
-        ? { binding: { ...owner }, bytes: initial.value, aggregate }
-        : undefined;
+    if (slot && aggregate !== slot.last?.aggregate) {
+      rememberParse(slot, owner, initial.value, aggregate, withCoverage);
     }
     return okResult(ctx.operationId, {
       bookId,
@@ -560,7 +578,7 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
       }
       const request = {
         source: { sourceId: document.bookId, format: "epub" as const, relativePath: document.source.path },
-        bytes: Uint8Array.from(sourceBytes),
+        bytes: new Uint8Array(sourceBytes),
         expectedSha256: document.source.sha256,
         expectedByteSize: document.source.byteSize,
         locators: structuredClone(locators),
@@ -837,7 +855,7 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
         let activationFailure: DomainError | undefined;
         let activationUncertain = false;
         try {
-          const activation = await activateExisting!(authority.notePath, Uint8Array.from(before), Uint8Array.from(planned.bytes),
+          const activation = await activateExisting!(authority.notePath, new Uint8Array(before), new Uint8Array(planned.bytes),
             recoveryContext, () => lifetime.current() && markerCurrent());
           if (!isResult(activation) || activation.operationId !== recoveryContext.operationId) {
             activationFailure = securityRejected("invalid BookNotes conditional activation Result");
@@ -898,12 +916,12 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
       if (!committedMarker.ok) return retained(context, committedMarker.error, paths, false, true);
       committed = true;
 
-      const parseSlot = mutationParses.get(bookId);
+      const mutationSlot = mutationParses.get(bookId);
       if (
-        parseSlot?.last &&
-        equalBinding(parseSlot.last.binding, authority)
+        mutationSlot?.last &&
+        equalBinding(mutationSlot.last.binding, authority)
       ) {
-        parseSlot.last = finalRead.value.byteLength <= MAX_MUTATION_PARSE_BYTES
+        mutationSlot.last = finalRead.value.byteLength <= MAX_MUTATION_PARSE_BYTES
           ? { binding: { ...authority }, bytes: finalRead.value, aggregate: output }
           : undefined;
       }
@@ -945,6 +963,8 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
       const settledMarker = await verifyMarker(recoveryContext);
       if (!settledMarker.ok) return retained(context, settledMarker.error, paths, false, true);
 
+      const reader = parseSlot(bookId, true);
+      if (reader) rememberParse(reader, authority, cleanupRead.value, output, true);
       batchReceipts?.push(...receipts);
       return okResult(context.operationId, { ...planned.receipt });
     } catch (cause) {
@@ -1191,6 +1211,7 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
 
       if (ownedWatch.subscribers.size === 0 && watches.get(bookId) === ownedWatch) {
         watches.delete(bookId);
+        if (watchedParse?.watch === ownedWatch) watchedParse = undefined;
       }
 
       if (!watches.size && upstream) {
@@ -1212,7 +1233,7 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
           ? artifacts.begin(bookId, context, owner)
           : undefined;
       const depth = mutationDepth.get(bookId) ?? 0;
-      if (!mutationDepth.has(bookId)) mutationParses.set(bookId, {});
+      if (!depth) mutationParses.set(bookId, {});
       mutationDepth.set(bookId, depth + 1);
 
       let ended = false;

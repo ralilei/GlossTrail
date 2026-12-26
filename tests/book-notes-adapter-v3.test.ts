@@ -1994,6 +1994,55 @@ describe("embedded semantic snapshot validation", () => {
       end(); digest.mockClear(); await observe(); expect(digest.mock.calls.length).toBeGreaterThanOrEqual(300);
     } finally { end(); digest.mockRestore(); }
   });
+  it.each([false, true])("detects an external edit between the first sample and verification (subscribed=%s)", async subscribed => {
+    const { vault, notes, original } = await embeddedFixture();
+    const stop = subscribed ? notes.subscribe(bookId, vi.fn()) : undefined;
+    await settle();
+    const external = bytes(decoder.decode(original) + "\nExternal edit\n");
+    try {
+      expect((await notes.load(bookId, context())).ok).toBe(true);
+      const end = notes.beginMutation!(bookId, context());
+      let edited = false;
+      vault.hook = (call, phase) => {
+        if (!edited && call.method === "read" && call.path === notePath && phase === "after") {
+          edited = true;
+          vault.files.set(notePath, external);
+        }
+      };
+      try {
+        expect(await notes.loadMutationObservation!(bookId, context())).toMatchObject({ ok: false, error: { code: "conflict" } });
+        expect(edited).toBe(true);
+        expectBytes(vault.files.get(notePath)!, external);
+      } finally { end(); }
+    } finally { stop?.(); }
+  });
+
+  it("reuses only the Reader parse on first edit and verifies both fresh observations", async () => {
+    const { vault, notes, store } = await embeddedFixture();
+    const stop = notes.subscribe(bookId, vi.fn());
+    await settle();
+    const read = vi.spyOn(store, "readEmbeddedNoteSnapshot");
+    const digest = vi.spyOn(crypto.subtle, "digest");
+    try {
+      expect((await notes.load(bookId, context())).ok).toBe(true);
+      const end = notes.beginMutation!(bookId, context());
+      try {
+        const offset = vault.calls.length;
+        read.mockClear(); digest.mockClear();
+        const current = await notes.loadMutationObservation!(bookId, context());
+        expect(current).toMatchObject({ ok: true, value: { aggregate: { units: [{ annotationId }] } } });
+        expect(read.mock.calls.map(([, , phase]) => phase)).toEqual(["sample", "verify"]);
+        expect(vault.calls.slice(offset).filter(call => call.method === "read" && call.path === notePath)).toHaveLength(4);
+        expect(digest).not.toHaveBeenCalled();
+      } finally { end(); }
+      stop(); await settle(); digest.mockClear();
+      expect((await notes.loadMutationObservation!(bookId, context())).ok).toBe(true);
+      expect(digest).toHaveBeenCalled();
+    } finally {
+      stop(); read.mockRestore(); digest.mockRestore();
+    }
+  });
+
   it.each(["late-edit", "foreign", "removed"] as const)("cannot reuse a previous parse across %s", async mode => {
     const { vault, notes, store, original } = await embeddedFixture(), end = notes.beginMutation!(bookId, context());
     try {
@@ -2052,6 +2101,63 @@ describe("G4 auxiliary hash failure", () => {
       expect(result.value.coverage).toBeUndefined(); expect(result.value.units[0].entryHash).toBe(f.hash);
       expectBytes(f.vault.files.get(notePath), f.original);
     } finally { spy.mockRestore(); }
+  });
+});
+
+describe("BookNotes reuse during a Reader subscription", () => {
+  it("avoids reparsing identical Markdown while repeating reads and revalidating book coverage", async () => {
+    const f = await noteFixture();
+    const parsed = await parseSemanticBookNoteV3(f.original, bookId, workspaceId);
+    if (!parsed.ok) throw Error(parsed.reason);
+    const unit = parsed.value.units[0], template = decoder.decode(f.original.subarray(unit.start, unit.end));
+    const ids = Array.from({ length: 300 }, (_, i) =>
+      `${i.toString(16).padStart(8, "0")}-1234-4234-8234-123456789abc`);
+    const markdown = decoder.decode(f.original.subarray(0, unit.start)) +
+      ids.map(id => template.replaceAll(annotationId, id)).join("\n");
+    f.vault.files.set(notePath, bytes(markdown));
+
+    const off = f.notes.subscribe(bookId, vi.fn());
+    await settle();
+    const digest = vi.spyOn(crypto.subtle, "digest");
+    try {
+      const load = async () => {
+        const offset = f.vault.calls.length;
+        const result = await f.notes.load(bookId, context());
+        expect(result.ok).toBe(true);
+        if (!result.ok) throw Error("note load failed");
+        const noteReads = f.vault.calls.slice(offset)
+          .filter(call => call.method === "read" && call.path === notePath).length;
+        return { aggregate: result.value, noteReads };
+      };
+
+      const cold = await load();
+      expect(digest.mock.calls.length).toBeGreaterThanOrEqual(ids.length);
+      const originalHash = cold.aggregate.units[0].entryHash;
+      cold.aggregate.units[0].entryHash = "mutated in consumer";
+      digest.mockClear();
+
+      const warm = await load();
+      expect(warm.aggregate.units[0].entryHash).toBe(originalHash);
+      expect(warm.aggregate.coverage).toEqual(cold.aggregate.coverage);
+      expect(warm.noteReads).toBe(cold.noteReads);
+      expect(warm.noteReads).toBeGreaterThanOrEqual(2);
+      expect(digest.mock.calls.length).toBeLessThan(12);
+      expect(cold.aggregate.coverage).toBeDefined();
+
+      // The exact byte comparison also catches an external edit without a Vault event.
+      f.vault.files.set(notePath, bytes(markdown.replace("Original note", "original note")));
+      expect(decoder.decode(f.vault.files.get(notePath)) === markdown).toBe(false);
+      const edited = await load();
+      expect(edited.aggregate.coverage?.noteHash).not.toBe(warm.aggregate.coverage?.noteHash);
+
+      off();
+      digest.mockClear();
+      await load();
+      expect(digest.mock.calls.length).toBeGreaterThanOrEqual(ids.length);
+    } finally {
+      off();
+      digest.mockRestore();
+    }
   });
 });
 

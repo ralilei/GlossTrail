@@ -1,6 +1,6 @@
 import { isStableId, type JsonObject } from "./contracts";
 import { createBookNoteBacklinkV3, inspectBookNoteBacklinkV3, parseBookNoteBacklinkV3 } from "./book-note-backlink-v3";
-import { parseBookNoteV3Document, type NoteUnitV3, type ParsedBookNoteV3Document } from "./book-notes-v3";
+import { createBookNoteV3PatchParser, parseBookNoteV3Document, type NoteUnitV3, type ParsedBookNoteV3Document } from "./book-notes-v3";
 import {
   invalidNote, noteMarkdownParser, noteMarkdownBlockParser, notePhysicalLines, noteUtf8Decoder, spliceNoteBytes,
   type NoteOutcome, type NotePhysicalLine,
@@ -113,20 +113,49 @@ function provenExcerpt(
 }
 
 /** Wire-valid does not imply semantically writable. */
-export async function parseSemanticBookNoteV3(
+export function parseSemanticBookNoteV3(
   bytes: Uint8Array,
   bookId: string,
   workspaceId: string,
+): Promise<NoteOutcome<ParsedSemanticBookNoteV3>> {
+  return parseSemanticSnapshot(bytes, bookId, workspaceId, parseBookNoteV3Document);
+}
+
+function createSemanticPatchParser(): typeof parseSemanticBookNoteV3 {
+  const parseWire = createBookNoteV3PatchParser();
+  const state: { units?: ReadonlyMap<string, SemanticNoteUnitV3> } = {};
+  return (bytes, bookId, workspaceId) => parseSemanticSnapshot(bytes, bookId, workspaceId, parseWire, state);
+}
+
+async function parseSemanticSnapshot(
+  bytes: Uint8Array,
+  bookId: string,
+  workspaceId: string,
+  parseWire: typeof parseBookNoteV3Document,
+  previous?: { units?: ReadonlyMap<string, SemanticNoteUnitV3> },
 ): Promise<NoteOutcome<ParsedSemanticBookNoteV3>> {
   if (!isStableId(workspaceId)) {
     return invalidNote("invalid active workspace identity");
   }
 
   const documentEnvironment: Record<string, unknown> = {};
-  const wireResult = await parseBookNoteV3Document(bytes, bookId, documentEnvironment);
+  const wireResult = await parseWire(bytes, bookId, documentEnvironment);
   if (!wireResult.ok) return wireResult;
 
-  return parseSemanticDocument(wireResult.value, bookId, workspaceId, documentEnvironment);
+  const wire = wireResult.value;
+  // Reference definitions can change the interpretation of any quotation,
+  // including a byte-identical unit. Full parsing remains necessary there.
+  const reusable = previous && wire.byteIdenticalUnits
+    && !wire.lines.some(line => line.text.includes("]:"));
+  const result = parseSemanticDocument(
+    wire, bookId, workspaceId, documentEnvironment, reusable ? previous.units : undefined,
+  );
+  if (previous) {
+    previous.units = reusable && result.ok
+      ? new Map(result.value.units.map(unit => [unit.annotationId, unit]))
+      : undefined;
+  }
+  return result;
 }
 
 function parseSemanticDocument(
@@ -134,6 +163,7 @@ function parseSemanticDocument(
   bookId: string,
   workspaceId: string,
   documentEnvironment: Record<string, unknown>,
+  previousUnits?: ReadonlyMap<string, SemanticNoteUnitV3>,
 ): NoteOutcome<ParsedSemanticBookNoteV3> {
   const lines = wire.lines;
   const markersByAnnotationId = new Map<string, number[]>();
@@ -157,6 +187,12 @@ function parseSemanticDocument(
   const knownFooters = new Set<string>();
   let physicalIndex = wire.bodyStart;
   for (const unit of wire.parsed.units) {
+    const previousUnit = wire.byteIdenticalUnits?.has(unit.annotationId) && previousUnits?.get(unit.annotationId);
+    const unitMarkers = markersByAnnotationId.get(unit.annotationId) ?? [];
+    if (previousUnit && sameSemanticMarkers(previousUnit, unit.start, lines, unitMarkers)) {
+      semanticUnits.push(moveSemanticUnit(previousUnit, unit.start));
+      continue;
+    }
     while (physicalIndex < lines.length && lines[physicalIndex].start < unit.start) physicalIndex++;
     const startIndex = physicalIndex;
     while (physicalIndex < lines.length && lines[physicalIndex].end < unit.end) physicalIndex++;
@@ -290,7 +326,6 @@ function parseSemanticDocument(
 
     let noteMarkdown: string | null = null;
     let noteSlot: NoteSlotSpansV3 | null = null;
-    const unitMarkers = markersByAnnotationId.get(unit.annotationId) ?? [];
     if (unitMarkers.length === 0) {
       if (firstRemainingNonblank !== footerIndex) {
         return invalidNote("unknown unit structure outside note slot");
@@ -396,6 +431,44 @@ function parseSemanticDocument(
   };
 }
 
+function sameSemanticMarkers(
+  previous: SemanticNoteUnitV3, start: number, lines: readonly NotePhysicalLine[], indices: readonly number[],
+): boolean {
+  // The full wire parse still determines which note markers are outside
+  // fences. Unchanged bytes can acquire different marker semantics.
+  const slot = previous.spans.noteSlot;
+  if (!slot) return indices.length === 0;
+  const delta = start - previous.start;
+  return indices.length === 2
+    && lines[indices[0]].start === slot.start + delta
+    && lines[indices[1]].start === slot.framing.end + delta;
+}
+
+function moveSemanticUnit(unit: SemanticNoteUnitV3, start: number): SemanticNoteUnitV3 {
+  const delta = start - unit.start;
+  if (!delta) return unit;
+  const move = (span: NoteByteSpanV3): NoteByteSpanV3 => ({ start: span.start + delta, end: span.end + delta });
+  const { body, footer, divider, quote, backlink, noteSlot } = unit.spans;
+  return {
+    ...unit,
+    ...move(unit),
+    spans: {
+      body: move(body),
+      footer: move(footer),
+      divider: move(divider),
+      quote: move(quote),
+      backlink: move(backlink),
+      noteSlot: noteSlot && {
+        ...move(noteSlot),
+        heading: move(noteSlot.heading),
+        userMarkdown: move(noteSlot.userMarkdown),
+        framing: move(noteSlot.framing),
+        eol: noteSlot.eol,
+      },
+    },
+  };
+}
+
 type ClosureNoteLiteralMatchV3 = {
   literal: string;
   index: number;
@@ -475,7 +548,7 @@ export async function rebindBookNoteWorkspaceV3(
   historicalWorkspaceIds: string[];
   changedAnnotationIds: string[];
 }>> {
-  const capturedBytes = Uint8Array.from(bytes);
+  const capturedBytes = new Uint8Array(bytes);
   if (!isStableId(targetWorkspaceId)) {
     return invalidNote("invalid recovery target identity");
   }
@@ -588,7 +661,7 @@ export async function rebindImportedBookNoteV3(
   from: { bookId: string; workspaceId: string },
   to: { bookId: string; workspaceId: string },
 ): Promise<NoteOutcome<Uint8Array>> {
-  const capturedBytes = Uint8Array.from(bytes);
+  const capturedBytes = new Uint8Array(bytes);
   if (!isStableId(from.workspaceId)) return invalidNote("invalid active workspace identity");
   const environment: Record<string, unknown> = {};
   const document = await parseBookNoteV3Document(capturedBytes, from.bookId, environment);
@@ -924,8 +997,10 @@ export async function patchSemanticBookNoteV3(
   command: MarkdownPatchCommand,
   order?: BookNoteSourceOrderV3,
 ): Promise<NoteOutcome<SemanticBookNotePatchV3>> {
+  const snapshot = bytes === null ? null : new Uint8Array(bytes);
+  const parseNote = snapshot && snapshot.byteLength >= 16 * 1024 ? createSemanticPatchParser() : parseSemanticBookNoteV3;
   const result = await patchSemanticSnapshot(
-    bytes === null ? null : Uint8Array.from(bytes), bookId, workspaceId, command, order && structuredClone(order),
+    snapshot, bookId, workspaceId, command, parseNote, order && structuredClone(order),
   );
   if (!result.ok) return result;
   const { parsed, bytes: patchedBytes, receipt } = result.value;
@@ -937,6 +1012,7 @@ async function patchSemanticSnapshot(
   bookId: string,
   workspaceId: string,
   command: MarkdownPatchCommand,
+  parseNote: typeof parseSemanticBookNoteV3,
   orderSnapshot?: BookNoteSourceOrderV3,
   beforeSnapshot?: ParsedSemanticBookNoteV3,
 ): Promise<NoteOutcome<Omit<SemanticBookNotePatchV3, "aggregate"> & { parsed: ParsedSemanticBookNoteV3 }>> {
@@ -961,7 +1037,7 @@ async function patchSemanticSnapshot(
   } else if (beforeSnapshot) {
     before = beforeSnapshot;
   } else {
-    const beforeResult = await parseSemanticBookNoteV3(sourceSnapshot, bookId, workspaceId);
+    const beforeResult = await parseNote(sourceSnapshot, bookId, workspaceId);
     if (!beforeResult.ok) return beforeResult;
     before = beforeResult.value;
   }
@@ -1060,7 +1136,7 @@ async function patchSemanticSnapshot(
 
   const nextBytes = spliceNoteBytes(sourceForPatch, spliceStart, spliceEnd, replacement);
   const spliceDelta = replacement.byteLength - (spliceEnd - spliceStart);
-  const afterResult = await parseSemanticBookNoteV3(nextBytes, bookId, workspaceId);
+  const afterResult = await parseNote(nextBytes, bookId, workspaceId);
   if (!afterResult.ok) {
     return invalidNote(`patch produces an invalid semantic note: ${afterResult.reason}`);
   }
@@ -1189,7 +1265,8 @@ export async function patchSemanticBookNoteCreateBatchV3(
   const cohort = captureSemanticMarkdownCreateCohort(commands);
   if (!cohort || cohort[0].bookId !== bookId) return invalidNote('invalid creation cohort');
   const workingOrder = order && structuredClone(order);
-  let currentBytes = bytes === null ? null : Uint8Array.from(bytes);
+  let currentBytes = bytes === null ? null : new Uint8Array(bytes);
+  const parseNote = createSemanticPatchParser();
   let provenSnapshot: ParsedSemanticBookNoteV3 | undefined;
   const receipts: MarkdownPatchReceipt[] = [];
 
@@ -1197,7 +1274,7 @@ export async function patchSemanticBookNoteCreateBatchV3(
     // The next command reads the exact in-memory candidate the preceding
     // command already verified. Both bytes and the parse stay local.
     const patch = await patchSemanticSnapshot(
-      currentBytes, bookId, workspaceId, command, workingOrder, provenSnapshot,
+      currentBytes, bookId, workspaceId, command, parseNote, workingOrder, provenSnapshot,
     );
     if (!patch.ok) return patch;
 

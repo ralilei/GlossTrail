@@ -1,4 +1,5 @@
 /* The V3 note wire is byte-oriented: do not normalize line endings before hashing or patching. */
+import { equalBytes } from "./source-bytes";
 import {
   NOTE_UUID as UUID, NOTE_ENTRY_HASH as ENTRY_HASH, invalidNote as invalid,
   notePhysicalLines as linesOf, noteFenceMask, noteUtf8Decoder, spliceNoteBytes,
@@ -128,15 +129,38 @@ export interface ParsedBookNoteV3Document {
   lines: readonly Line[];
   bodyStart: number;
   fenced: ReadonlySet<number>;
+  byteIdenticalUnits?: ReadonlySet<string>;
+}
+
+type EntryDigest = { bytes: Uint8Array; entryHash: string };
+const maxDigestCacheBytes = 2 * 1024 * 1024;
+
+/** Scope digest reuse to one plan. Each parse still validates the complete document. */
+export function createBookNoteV3PatchParser(): typeof parseBookNoteV3Document {
+  let previous = new Map<string, EntryDigest>();
+  return async (bytes, expectedBookId, environment) => {
+    const current = new Map<string, EntryDigest>();
+    const cache = bytes.byteLength <= maxDigestCacheBytes ? { previous, current } : undefined;
+    const result = await parseBookNoteWire(bytes, expectedBookId, environment, cache);
+    if (result.ok) previous = current;
+    return result;
+  };
 }
 
 /** Parse only the frozen V3 identity/boundary wire, against an explicit BookDocument bookId. */
-export async function parseBookNoteV3Document(
+export function parseBookNoteV3Document(
   bytes: Uint8Array, expectedBookId: string, environment: Record<string, unknown>,
+): Promise<Outcome<ParsedBookNoteV3Document>> {
+  return parseBookNoteWire(bytes, expectedBookId, environment);
+}
+
+async function parseBookNoteWire(
+  bytes: Uint8Array, expectedBookId: string, environment: Record<string, unknown>,
+  cache?: { previous: ReadonlyMap<string, EntryDigest>; current: Map<string, EntryDigest> },
 ): Promise<Outcome<ParsedBookNoteV3Document>> {
   if (!UUID.test(expectedBookId)) return invalid("invalid expected bookId");
   // Snapshot mutable caller memory before asynchronous hashing to keep offsets and hashes coherent.
-  const snapshot = Uint8Array.from(bytes);
+  const snapshot = new Uint8Array(bytes);
   const physical = linesOf(snapshot);
   if (!physical.ok) return physical;
   const lines = physical.value;
@@ -149,25 +173,38 @@ export async function parseBookNoteV3Document(
   if (!parsedBoundaries.ok) return parsedBoundaries;
   const units: NoteUnitV3[] = [];
   const boundariesToHash = parsedBoundaries.value;
+  const byteIdenticalUnits = cache ? new Set<string>() : undefined;
   for (let offset = 0; offset < boundariesToHash.length; offset += entryHashConcurrency) {
     const chunk = boundariesToHash.slice(offset, offset + entryHashConcurrency);
-    const digest = (boundary: Boundary) => entryHash(snapshot.subarray(boundary.start, boundary.end));
-    if (chunk.length === 1) {
-      units.push({ ...chunk[0], entryHash: await digest(chunk[0]) });
-      continue;
-    }
-    // Keep a bounded number of byte ranges in flight, and observe rejections
-    // and results in document order regardless of completion timing.
-    const hashes = await Promise.allSettled(chunk.map(digest));
+    const ranges = chunk.map(boundary => snapshot.subarray(boundary.start, boundary.end));
+    const reused = chunk.map((boundary, index) => {
+      const saved = cache?.previous.get(boundary.annotationId);
+      return saved && equalBytes(saved.bytes, ranges[index]) ? saved : undefined;
+    });
+    // Hash only changed bytes. Observe asynchronous errors and append results
+    // in document order, even when some entries reuse the prior digest.
+    const pending = ranges.flatMap((range, index) => reused[index] ? [] : [entryHash(range)]);
+    const hashes = pending.length ? await Promise.allSettled(pending) : [];
+    let nextHash = 0;
     for (let index = 0; index < chunk.length; index++) {
-      const hash = hashes[index];
+      const boundary = chunk[index];
+      const saved = reused[index];
+      if (saved) {
+        cache!.current.set(boundary.annotationId, saved);
+        byteIdenticalUnits!.add(boundary.annotationId);
+        units.push({ ...boundary, entryHash: saved.entryHash });
+        continue;
+      }
+      const hash = hashes[nextHash++];
       if (hash.status === "rejected") throw hash.reason;
-      units.push({ ...chunk[index], entryHash: hash.value });
+      // Copy just this unit so a cache hit never retains a prior document.
+      cache?.current.set(boundary.annotationId, { bytes: ranges[index].slice(), entryHash: hash.value });
+      units.push({ ...boundary, entryHash: hash.value });
     }
   }
   return {
     ok: true,
-    value: { parsed: { bookId: expectedBookId, units }, snapshot, lines, bodyStart, fenced },
+    value: { parsed: { bookId: expectedBookId, units }, snapshot, lines, bodyStart, fenced, byteIdenticalUnits },
   };
 }
 
@@ -185,8 +222,8 @@ export async function patchBookNoteUnitV3(
   replacement: Uint8Array,
 ): Promise<Outcome<Uint8Array>> {
   if (!UUID.test(annotationId) || !ENTRY_HASH.test(expectedEntryHash)) return invalid("invalid target identity or hash");
-  const snapshot = Uint8Array.from(bytes);
-  const replacementSnapshot = Uint8Array.from(replacement);
+  const snapshot = new Uint8Array(bytes);
+  const replacementSnapshot = new Uint8Array(replacement);
   const parsed = await parseBookNoteV3(snapshot, bookId);
   if (!parsed.ok) return parsed;
   const unit = parsed.value.units.find((item) => item.annotationId === annotationId);
