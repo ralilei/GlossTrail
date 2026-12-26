@@ -1771,6 +1771,36 @@ describe("G4 one-shot source locator proof", () => {
       } finally { zipLoad.mockRestore(); digest.mockRestore(); }
     });
 
+    it("rebuilds released locator maps from the checked reopen projection", async () => {
+      const data = await (await contentZip("<p>first target last</p>")).generateAsync({ type: "uint8array" });
+      const storage = vault(data), service = createService(storage), sha = await shaOf(data);
+      const firstCtx = readerContext(1), first = await openReader(service, firstCtx, sha);
+      const locator = currentLocator(first, "target");
+      const next = readerContext(2);
+      await first.close(firstCtx);
+      const originalDeref = WeakRef.prototype.deref;
+      let evicted = false;
+      const weak = vi.spyOn(WeakRef.prototype, "deref").mockImplementation(function (this: WeakRef<object>) {
+        const value = originalDeref.call(this);
+        if (Array.isArray(value) && Array.isArray(value[0]?.map?.nodes) === false
+          && value[0]?.map?.profile === EPUB_TEXT_NORMALIZATION) {
+          evicted = true;
+          return undefined;
+        }
+        return value;
+      });
+      const zipLoad = vi.spyOn(JSZip, "loadAsync");
+      try {
+        const reopened = await openReader(service, next, sha);
+        try {
+          expect(evicted).toBe(true);
+          expect(zipLoad).not.toHaveBeenCalled();
+          expect(storage.read).toHaveBeenCalledTimes(2);
+          expect(await reopened.resolveLocator(locator, next)).toMatchObject({ ok: true, value: { status: "exact" } });
+        } finally { await reopened.close(next); }
+      } finally { weak.mockRestore(); zipLoad.mockRestore(); }
+    });
+
     it("reopens repeated rasters from a bounded projection while retaining handle-local content and image points", async () => {
       const zip = await contentZip('<p>readable</p>' + '<figure><img src="image.png"/></figure>'.repeat(20));
       const image = new Uint8Array(256 * 1024);

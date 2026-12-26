@@ -737,9 +737,13 @@ type PackedElement = [PublicationContentTag, readonly PublicationContentNode[], 
 interface ReopenProjection {
   json: string;
   rasterSources: readonly string[];
+  // An open handle owns these maps. After it closes, warm reopen can reuse
+  // them until the runtime needs their memory back.
+  locators?: WeakRef<readonly LocatorSection[]>;
 }
 
-function packForReopen(content: OpenContent, projectedImages: Iterable<RasterImageAsset | null>): ReopenProjection | undefined {
+function packForReopen(content: OpenContent, projectedImages: Iterable<RasterImageAsset | null>,
+  locators: readonly LocatorSection[]): ReopenProjection | undefined {
   let budget = REOPEN_CHAR_LIMIT;
   const rasterSources: string[] = [];
   const imageIndices = new Map<string, number>();
@@ -772,7 +776,17 @@ function packForReopen(content: OpenContent, projectedImages: Iterable<RasterIma
       if (budget < 0) throw new RangeError("EPUB reopen cache budget exceeded");
       return value;
     });
-    return json.length <= structureLimit ? { json, rasterSources } : undefined;
+    if (json.length > structureLimit) return undefined;
+    if (typeof WeakRef !== "function") return { json, rasterSources };
+    let locatorBudget = structureLimit - json.length;
+    for (const section of locators) {
+      locatorBudget -= section.map.text.length + section.map.spineHref.length + 128;
+      // The image strings are shared with rasterSources. Allow for the map
+      // entries and CFI paths, including punctuation and object overhead.
+      for (const path of section.imagePaths.keys()) locatorBudget -= path.length + 40;
+      if (locatorBudget < 0) return { json, rasterSources };
+    }
+    return { json, rasterSources, locators: new WeakRef(locators) };
   } catch (cause) {
     if (cause instanceof RangeError) return undefined;
     throw cause;
@@ -864,7 +878,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
     if (!read.ok) return read;
     try {
       // Only the late, sample-specific fallback pays for a whole-source digest.
-      const bytes = proof ? Uint8Array.from(read.value) : read.value;
+      const bytes = proof ? new Uint8Array(read.value) : read.value;
       if (proof) {
         const matches = await matchesBookSource(bytes, proof);
         if (cancelled(context)) return stopped(context);
@@ -904,7 +918,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
       locators.push(structuredClone(checked.value));
     }
     const { sourceId, relativePath } = request.source;
-    const bytes = Uint8Array.from(request.bytes), expectedSha256 = request.expectedSha256.toLowerCase();
+    const bytes = new Uint8Array(request.bytes), expectedSha256 = request.expectedSha256.toLowerCase();
     const expectedByteSize = request.expectedByteSize;
     if (cancelled(context)) return stopped(context);
     if (bytes.length !== expectedByteSize) return errorResult(context.operationId,
@@ -982,7 +996,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
     const read = await this.readSource(source, context);
     if (!read.ok) return read;
     try {
-      const sourceBytes = Uint8Array.from(read.value);
+      const sourceBytes = new Uint8Array(read.value);
       let locatorSourceVerified = false;
       let captureSource: PublicationCaptureSource | undefined;
       if (options?.expectedSha256 !== undefined || options?.locatorSourceSha256 !== undefined) {
@@ -1006,8 +1020,13 @@ export class EpubPublicationAdapter implements PublicationAdapter {
         && cached.sha === readerSource.sha256 && cached.size === readerSource.byteSize) {
         const { content, runtimeTargets } = unpackForReopen(cached.packed, runtimeScope);
         const sections = content.sections;
+        const locatorSections = cached.packed.locators?.deref()?.slice()
+          ?? sections.map(section => buildLocatorSection(section.nodes, section.sourceHref));
+        if (cached.packed.locators && typeof WeakRef === "function") {
+          cached.packed.locators = new WeakRef(locatorSections);
+        }
         return this.openHandle(source, context, options, captureSource, locatorSourceVerified, content, runtimeScope, runtimeTargets,
-          indexSpine(sections.map(section => section.sourceHref)), sections.map(section => buildLocatorSection(section.nodes, section.sourceHref)));
+          indexSpine(sections.map(section => section.sourceHref)), locatorSections);
       }
       const archive = await validateArchive(sourceBytes);
       if (cancelled(context)) return stopped(context);
@@ -1144,7 +1163,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
       }
       const content = { bookMetadata, navigation, sections };
       if (readerSource) {
-        const packed = packForReopen(content, imageCache.values());
+        const packed = packForReopen(content, imageCache.values(), locatorSections);
         this.reopen = packed ? { id: source.sourceId, path: source.relativePath, sha: readerSource.sha256,
           size: readerSource.byteSize, packed } : undefined;
       }
@@ -1158,7 +1177,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
   private openHandle(source: PublicationSourceRef, context: OperationContext, options: PublicationOpenOptions | undefined,
     captureSource: PublicationCaptureSource | undefined, locatorSourceVerified: boolean, content: OpenContent,
     runtimeScope: string, runtimeTargets: Map<string, number>, indicesFor: (href: string) => number[],
-    locatorSections: LocatorSection[]): Result<PublicationHandle> {
+    locatorSections: readonly LocatorSection[]): Result<PublicationHandle> {
     const { bookMetadata } = content;
     let navigation: PublicationNavigation | undefined = content.navigation;
     let sections: PublicationContentSection[] | undefined = content.sections;
@@ -1248,7 +1267,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
       return okResult(callContext.operationId, resolveIndexedLocator(
         checked.value, indicesFor(checked.value.payload.href), sectionAt, verifiedCapture, captureSource?.sha256));
     };
-    const readerIndex: OpenReaderLocatorIndex | undefined = locatorSourceVerified && captureSource && context.bookId === source.sourceId
+    let readerIndex: OpenReaderLocatorIndex | undefined = locatorSourceVerified && captureSource && context.bookId === source.sourceId
       ? { source, generation: context.generation, signal: context.signal, identity: captureSource,
         indicesFor, sections: locatorSections }
       : undefined;
@@ -1272,8 +1291,9 @@ export class EpubPublicationAdapter implements PublicationAdapter {
         if (closed) return okResult(callContext.operationId, undefined);
         closed = true;
         if (readerIndex && this.openReaderLocatorIndex === readerIndex) this.openReaderLocatorIndex = undefined;
+        readerIndex = undefined;
         runtimeTargets.clear();
-        locatorSections.length = 0;
+        locatorSections = [];
         // Consumers may still hold the closed handle. Its returned arrays are
         // independent, so release the handle's references without clearing those arrays.
         navigation = undefined;

@@ -699,18 +699,6 @@ function canonicalToDomPoint(
   return { node: map.root, offset: 0 };
 }
 
-function compareDomPoints(document: Document, left: DomPoint, right: DomPoint): number {
-  // Same-node order depends only on offsets; the result Range still validates both endpoints.
-  if (left.node === right.node) return left.offset - right.offset;
-  const leftRange = document.createRange();
-  leftRange.setStart(left.node, left.offset);
-  leftRange.collapse(true);
-  const rightRange = document.createRange();
-  rightRange.setStart(right.node, right.offset);
-  rightRange.collapse(true);
-  return leftRange.compareBoundaryPoints(leftRange.START_TO_START, rightRange);
-}
-
 export function rangeForLocation(map: SectionTextMap, start: number, end: number): Range | null {
   const fromOffset = clampCanonicalOffset(map, start);
   const toOffset = clampCanonicalOffset(map, end);
@@ -737,19 +725,17 @@ export function rangeForLocation(map: SectionTextMap, start: number, end: number
 
   const to = canonicalToDomPoint(map, toOffset, "end");
   if (!to) return null;
-  try {
-    if (compareDomPoints(document, from, to) > 0) return null;
-  } catch {
-    return null;
-  }
   const range = document.createRange();
   try {
     range.setStart(from.node, from.offset);
+    const actualStartOffset = range.startOffset;
     range.setEnd(to.node, to.offset);
+    // Setting the end before the start, or on a different tree, moves both
+    // endpoints there. Reject that result without allocating comparison ranges.
+    return range.startContainer === from.node && range.startOffset === actualStartOffset ? range : null;
   } catch {
     return null;
   }
-  return range;
 }
 
 function pointIsInsideOrAfterHeading(point: Range, heading: Element): boolean {

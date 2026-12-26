@@ -153,6 +153,60 @@ export function renderG2Content(container: ContentContainer, sections: readonly 
 
 function isGeneratedSection(node: Element): boolean { return node.tagName === "SECTION" && node.hasAttribute("data-section-index"); }
 
+type ChapterSequence = { length: number; observer: MutationObserver };
+const chapterSequences = new WeakMap<HTMLElement, ChapterSequence>();
+
+export function releaseEpubChapterSequence(container: HTMLElement): void {
+  const cached = chapterSequences.get(container);
+  if (!cached) return;
+  chapterSequences.delete(container);
+  cached.observer.disconnect();
+}
+
+function hasCurrentChapterSequence(container: HTMLElement, start: Element, index: number, length: number): boolean {
+  const cached = chapterSequences.get(container);
+  if (cached) {
+    if (cached.observer.takeRecords().length === 0) {
+      // renderedSection already proved that start is a direct SECTION child
+      // with this index. The cached validation proved that each index is unique.
+      return cached.length === length && index < cached.length;
+    }
+    releaseEpubChapterSequence(container);
+  }
+  const Observer = container.ownerDocument.defaultView?.MutationObserver;
+  const chapterLimit = 4096;
+  let chapters: Element[] | undefined = Observer && container.isConnected && length >= 16 && length <= chapterLimit ? [] : undefined;
+  let position = 0;
+  for (let chapter = container.firstElementChild; chapter; chapter = chapter.nextElementSibling) {
+    if (chapter.tagName !== "SECTION") continue;
+    if (chapters?.length === chapterLimit) chapters = undefined;
+    chapters?.push(chapter);
+    if (!isGeneratedSection(chapter)) continue;
+    if (chapter.getAttribute("data-section-index") !== String(position) || (position === index && chapter !== start)) return false;
+    position++;
+  }
+  if (position !== length || index >= position) return false;
+
+  if (Observer && chapters) {
+    let observer: MutationObserver | undefined;
+    try {
+      observer = new Observer(() => {
+        if (chapterSequences.get(container)?.observer === observer) releaseEpubChapterSequence(container);
+      });
+      // Observe the chapter list and direct chapter-marker changes only. Text
+      // edits and highlight wrappers inside a chapter cannot change its index.
+      if (typeof observer.takeRecords !== "function" || typeof observer.disconnect !== "function") return true;
+      observer.observe(container, { childList: true });
+      const options = { attributes: true, attributeFilter: ["data-section-index"] };
+      for (const chapter of chapters) observer.observe(chapter, options);
+      chapterSequences.set(container, { length, observer });
+    } catch {
+      observer?.disconnect();
+    }
+  }
+  return true;
+}
+
 function renderedSection(container: HTMLElement, node: Node): HTMLElement | null {
   if (!container.contains(node)) return null;
   let current = node.nodeType === 1 ? node as HTMLElement : node.parentElement;
@@ -174,13 +228,7 @@ export function captureV3Selection(
   const index = Number(ordinal);
   // STYLE and paginator end-markers are not part of the chapter sequence.
   if (!Number.isSafeInteger(index) || !sections[index]) return null;
-  let position = 0;
-  for (let chapter = container.firstElementChild; chapter; chapter = chapter.nextElementSibling) {
-    if (!isGeneratedSection(chapter)) continue;
-    if (chapter.getAttribute("data-section-index") !== String(position) || (position === index && chapter !== start)) return null;
-    position++;
-  }
-  if (position !== sections.length || index >= position) return null;
+  if (!hasCurrentChapterSequence(container, start, index, sections.length)) return null;
   const href = sections[index].sourceHref;
   if (sectionMap && (sectionMap.root !== start || sectionMap.spineHref !== href || sectionMap.profile !== EPUB_TEXT_NORMALIZATION)) return null;
   const locator = sectionMap ? captureEpubTextLocator(sectionMap, range, provenance.purpose)

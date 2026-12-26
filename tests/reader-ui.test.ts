@@ -372,6 +372,22 @@ describe("G4 visible bookmark point", () => {
     return { clip, flow, node: flow.firstChild! };
   }
 
+  it("checks a visible leading glyph without a full prefix search", () => {
+    const f = pointFixture("a".repeat(512));
+    let probes = 0;
+    Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: function (this: Range) {
+      probes++;
+      return [new DOMRect(this.startOffset * 10, 0, (this.endOffset - this.startOffset) * 10, 20)];
+    } });
+    try {
+      const point = visibleReaderTextPoint(f.flow, f.clip)!;
+      expect(point.startContainer).toBe(f.node);
+      expect(point.startOffset).toBe(0);
+      expect(point.collapsed).toBe(true);
+      expect(probes).toBe(2);
+    } finally { f.clip.remove(); }
+  });
+
   it("captures inside a cross-page text node without selecting or mutating the document", () => {
     const f = pointFixture(), html = f.flow.innerHTML, selection = document.getSelection()!;
     selection.removeAllRanges();

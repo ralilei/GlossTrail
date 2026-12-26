@@ -293,6 +293,40 @@ describe("G2 allowlisted content renderer", () => {
     expect(captureV3Selection(container, sections, detached, provenance, map)).toBeNull();
   });
 
+  it("reuses a validated chapter sequence and checks pending mutations before capture", async () => {
+    const flow = document.createElement("div");
+    const sections = Array.from({ length: 32 }, (_, index) => ({
+      ...section([{ kind: "text", text: "one" }]), sourceHref: `chapter-${index}.xhtml`,
+    }));
+    document.body.append(flow);
+    try {
+      renderG2Content(flow, sections);
+      const first = flow.firstElementChild!, last = flow.lastElementChild!;
+      const capture = () => captureV3Selection(flow, sections, textRange(first.firstChild!, 0, 3), provenance);
+      const read = vi.spyOn(last, "getAttribute");
+      expect(capture()?.payload.quote).toMatchObject({ exact: "one" });
+      const verifiedReads = read.mock.calls.length;
+      expect(verifiedReads).toBeGreaterThan(0);
+      for (let index = 0; index < 10; index++) expect(capture()).not.toBeNull();
+      expect(read).toHaveBeenCalledTimes(verifiedReads);
+
+      last.setAttribute("data-section-index", "0");
+      expect(capture()).toBeNull();
+      last.setAttribute("data-section-index", "31");
+      expect(capture()).not.toBeNull();
+      const unindexed = document.createElement("section");
+      flow.append(unindexed);
+      expect(capture()).not.toBeNull();
+      unindexed.dataset.sectionIndex = "32";
+      await Promise.resolve();
+      expect(capture()).toBeNull();
+      unindexed.remove();
+      expect(capture()).not.toBeNull();
+      flow.prepend(last);
+      expect(capture()).toBeNull();
+    } finally { flow.remove(); }
+  });
+
   it("captures selections across inline nodes without using the plain-text fallback", () => {
     const container = document.createElement("div");
     const sections = [section([{ kind: "element", tag: "p", children: [

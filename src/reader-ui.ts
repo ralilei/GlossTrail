@@ -2052,6 +2052,22 @@ export function visibleReaderTextPoint(flow: HTMLElement, clip: HTMLElement,
       const text = node.data;
       measured.selectNodeContents(node);
       if (!isVisible()) continue;
+      const splitsCharacter = (offset: number) => offset > 0 && offset < text.length
+        && ((text[offset] === "\n" && text[offset - 1] === "\r")
+          || (text.charCodeAt(offset) >= 0xdc00 && text.charCodeAt(offset) <= 0xdfff
+            && text.charCodeAt(offset - 1) >= 0xd800 && text.charCodeAt(offset - 1) <= 0xdbff));
+      // Most pages start at a text-node boundary. If the first code unit
+      // is a complete visible character, the prefix search would return 1.
+      // Split characters still use the complete-fragment checks below.
+      if (text.length > 2 && !splitsCharacter(1)) {
+        measured.setEnd(node, 1);
+        if (isVisible()) {
+          const point = doc.createRange();
+          point.setStart(node, 0);
+          point.collapse(true);
+          return point;
+        }
+      }
       // A prefix gives a starting candidate in a fragmented paragraph.
       let low = 1, high = text.length;
       while (low < high) {
@@ -2060,10 +2076,6 @@ export function visibleReaderTextPoint(flow: HTMLElement, clip: HTMLElement,
         if (isVisible()) high = middle;
         else low = middle + 1;
       }
-      const splitsCharacter = (offset: number) => offset > 0 && offset < text.length
-        && ((text[offset] === "\n" && text[offset - 1] === "\r")
-          || (text.charCodeAt(offset) >= 0xdc00 && text.charCodeAt(offset) <= 0xdfff
-            && text.charCodeAt(offset - 1) >= 0xd800 && text.charCodeAt(offset - 1) <= 0xdbff));
       const start = splitsCharacter(low - 1) ? low - 2 : low - 1;
       const end = splitsCharacter(low) ? low + 1 : low;
       measured.setStart(node, start);

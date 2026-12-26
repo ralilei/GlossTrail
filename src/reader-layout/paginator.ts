@@ -2,7 +2,7 @@ import { countUnmeasuredPages, lineGutter, ShortPageCache } from "./geometry";
 import { setIcon } from "obsidian";
 import type { ReaderLayoutEngine, ReaderLayoutSettings } from "../cleanroom-contracts/reader-layout";
 import type { PublicationContentSection } from "../data/publication-contracts";
-import { renderG2Content } from "../data/g2-content-renderer";
+import { releaseEpubChapterSequence, renderG2Content } from "../data/g2-content-renderer";
 import { releaseEpubCaptureIndex } from "../anchor";
 import { applyEpubPresentation } from "../epub-presentation";
 import { uiText } from "../i18n";
@@ -159,7 +159,6 @@ export class Paginator implements ReaderLayoutEngine {
       );
       if (!completed || !current()) return null;
       targetFlow.insertBefore(rendered, chapter.endMarker);
-      chapter.blocks = this.collectStructuredBlocks(targetFlow);
     }
 
     let initialSize: ReturnType<typeof clipSize> | undefined;
@@ -858,6 +857,7 @@ export class Paginator implements ReaderLayoutEngine {
     this.flowOverride = null;
     if (!this.chapter) return;
     releaseEpubCaptureIndex(this.chapter.flow);
+    releaseEpubChapterSequence(this.chapter.flow);
     this.chapter.clip.remove();
     this.chapter = null;
   }

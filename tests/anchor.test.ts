@@ -498,8 +498,8 @@ describe("DOM range construction", () => {
           expect(range?.endContainer).toBe(last);
           expect([range?.startOffset, range?.endOffset]).toEqual([0, 2]);
         } else expect(range).toBeNull();
-        expect(createRange).toHaveBeenCalledTimes(state === "ordered" ? 3 : 2);
-        expect(compare).toHaveBeenCalledTimes(state === "stale-end" ? 0 : 1);
+        expect(createRange).toHaveBeenCalledOnce();
+        expect(compare).not.toHaveBeenCalled();
       } finally {
         createRange.mockRestore();
         compare.mockRestore();
