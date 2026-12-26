@@ -4250,6 +4250,19 @@
 }
 .obe-library-native-host.obe-g2-library-sheet-host[data-viewport-inset-bottom] .obe-library-native-modal .modal-content { padding-block-end:0; }
 .obe-library-native-host.obe-g2-library-sheet-host[data-library-panel="vault"] .modal.obe-library-native-modal { height:min(760px,100%); }
+/* Android three-button navigation can overlay the WebView with zero reported inset.
+   The sheet container already excludes any visual viewport clipping. */
+.is-android .obe-library-native-host.obe-g2-library-sheet-host[data-library-panel="vault"] .obe-library-native-modal .modal-content {
+  container:obe-vault-viewport / size;
+  --obe-vault-safe-bottom:max(48px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
+  padding-block-end:max(0px,calc(var(--obe-vault-safe-bottom) - var(--obe-home-library-overlay-bottom,0px)));
+}
+/* Keep a selectable row in short landscape sheets after reserving the inset. */
+@container obe-vault-viewport (max-height:300px) {
+  .obe-home-library-vault-description { display:none; }
+  .obe-home-library-vault-header { padding-block:4px; }
+  .obe-home-library-vault-search { margin-block:0 4px; }
+}
 .obe-library-native-host.obe-g2-library-sheet-host[data-library-panel="search"] .modal.obe-library-native-modal { height:min(760px,84%); }
 .obe-library-native-host.obe-g2-library-sheet-host[data-library-panel="search"]:is([data-viewport-tight],[data-viewport-visual-clipped],:has(.obe-home-library-search-input:focus)) .modal.obe-library-native-modal { height:100%; }
 .obe-home-library-surface[data-mobile="true"] .obe-home-library-search-results { flex:1 1 auto; max-height:none; }

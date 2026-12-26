@@ -87,6 +87,62 @@ describe("Vault drawer platform layout in Chromium", { concurrency: false }, () 
     } finally { await page.close(); }
   });
 
+  it("keeps Android Vault import above system navigation and counts viewport clipping once", async t => {
+    if (browserLaunchError) { t.skip(`Chromium runtime unavailable: ${browserLaunchError.message}`); return; }
+    const page = await mount({ mobile:true, count:1 });
+    try {
+      await page.evaluate(() => {
+        document.querySelector("#host").style.cssText = "width:100%;height:100%";
+        document.body.classList.add("is-android");
+        // Three-button navigation can cover the WebView without changing its viewport.
+        const bar = document.createElement("div");
+        bar.id = "system-navigation";
+        bar.style.cssText = "position:fixed;inset:auto 0 0;height:48px;z-index:9999";
+        document.body.append(bar);
+      });
+      await page.setViewportSize({ width:360, height:640 });
+      const submit = page.locator('[data-action="vault-import-selected"]');
+      const checkbox = page.locator('input[data-action="vault-select"]');
+      await checkbox.check();
+      async function checkGap(expected) {
+        const bounds = await submit.boundingBox();
+        const bar = await page.locator("#system-navigation").boundingBox();
+        assert.ok(bounds.height >= 44 && bounds.y + bounds.height <= bar.y,
+          `Import ends at ${bounds.y + bounds.height}, system navigation starts at ${bar.y}`);
+        assert.ok(Math.abs(page.viewportSize().height - bounds.y - bounds.height - expected) < 1,
+          `Expected a ${expected}px bottom gap, got ${page.viewportSize().height - bounds.y - bounds.height}px`);
+      }
+      await checkGap(60);
+      await page.evaluate(() => document.body.style.setProperty("--safe-area-inset-bottom", "64px"));
+      await checkGap(76);
+      // A resized visual viewport already excludes the keyboard.
+      await page.evaluate(() => {
+        Object.defineProperty(visualViewport, "height", { configurable:true, value:400 });
+        visualViewport.dispatchEvent(new Event("resize"));
+      });
+      await page.waitForFunction(() => document.querySelector('[data-viewport-inset-bottom]'), null, { timeout:3000 });
+      await checkGap(252);
+      await page.evaluate(() => {
+        document.body.style.removeProperty("--safe-area-inset-bottom");
+        delete visualViewport.height;
+        visualViewport.dispatchEvent(new Event("resize"));
+      });
+      await page.waitForFunction(() => !document.querySelector('[data-viewport-inset-bottom]'), null, { timeout:3000 });
+      for (const height of [360, 320]) {
+        await page.setViewportSize({ width:640, height });
+        await checkGap(60);
+        assert.ok((await page.locator(".obe-home-library-vault-scroll").boundingBox()).height >= 44);
+      }
+      await page.setViewportSize({ width:360, height:640 });
+      await checkGap(60);
+      assert.equal(await checkbox.isChecked(), true);
+      const box = await submit.boundingBox();
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForFunction(() => window.imported?.length, null, { timeout:3000 });
+      assert.deepEqual(await page.evaluate(() => window.imported), ["row-0"]);
+    } finally { await page.close(); }
+  });
+
   it("uses the native mobile bottom sheet rather than a Library leaf overlay", async t => {
     if (browserLaunchError) { t.skip(`Chromium runtime unavailable: ${browserLaunchError.message}`); return; }
     const page = await mount({ mobile:true });
