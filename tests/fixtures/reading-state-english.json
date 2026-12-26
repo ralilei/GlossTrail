@@ -1,0 +1,410 @@
+{
+  "D01-A-after-import.json": {
+    "workspace/books/347c111b-c8d7-413a-8759-a76248b354f5.json": {
+      "kind": "ob-ebook-book",
+      "schemaVersion": 1,
+      "bookId": "347c111b-c8d7-413a-8759-a76248b354f5",
+      "revision": 0,
+      "metadata": {
+        "title": "混排与唯一锚点测试",
+        "authors": [
+          "Native QA Fixture"
+        ],
+        "format": "epub"
+      },
+      "source": {
+        "path": "library/混排与唯一锚点测试--347c111b.epub",
+        "sha256": "d757468f4a146a6e257c3f0acac87e69fc92eca3791e9fc99a3f2ce12bf22c94",
+        "byteSize": 3740
+      },
+      "note": {
+        "path": "notes/混排与唯一锚点测试--347c111b.md",
+        "format": "reading-notes-v3"
+      },
+      "annotations": [],
+      "createdAt": "2026-11-10T07:19:24.318Z",
+      "updatedAt": "2026-11-10T07:19:24.318Z"
+    },
+    "workspace/books/a0c41e73-3313-4f83-8b6f-7fd42ca1c92b.json": {
+      "kind": "ob-ebook-book",
+      "schemaVersion": 1,
+      "bookId": "a0c41e73-3313-4f83-8b6f-7fd42ca1c92b",
+      "revision": 0,
+      "metadata": {
+        "title": "English UI Smoke Test",
+        "authors": [
+          "Generated UI Test Fixtures"
+        ],
+        "format": "epub"
+      },
+      "source": {
+        "path": "library/english-ui-smoke-test--a0c41e73.epub",
+        "sha256": "55c8750ede61e0368ee93ec7f292c2c115dc750702e82fb8e84e3599c2e04df7",
+        "byteSize": 2499
+      },
+      "note": {
+        "path": "notes/english-ui-smoke-test--a0c41e73.md",
+        "format": "reading-notes-v3"
+      },
+      "annotations": [],
+      "createdAt": "2026-11-11T14:19:20.277Z",
+      "updatedAt": "2026-11-11T14:19:20.277Z"
+    },
+    "workspace/states/347c111b-c8d7-413a-8759-a76248b354f5.json": {
+      "kind": "ob-ebook-reading-state",
+      "schemaVersion": 1,
+      "bookId": "347c111b-c8d7-413a-8759-a76248b354f5",
+      "revision": 4,
+      "resume": {
+        "locator": {
+          "kind": "epub-text",
+          "href": "OEBPS/text.xhtml",
+          "range": {
+            "unit": "utf16",
+            "start": 7460,
+            "end": 7460
+          },
+          "quote": {
+            "normalization": "safe-content-utf16-v1",
+            "exact": "",
+            "prefix": "内容测试内容ROW-40测试内容测试内容测试内容测试内容测试内容测试内容测试内容测试内容测试内容测试内容TABLE-ENDEND",
+            "suffix": "MIXED-END\n"
+          }
+        },
+        "updatedAt": "2026-11-10T07:24:23.543Z"
+      },
+      "portableView": {
+        "readingMode": "scroll"
+      }
+    },
+    "workspace/states/a0c41e73-3313-4f83-8b6f-7fd42ca1c92b.json": {
+      "kind": "ob-ebook-reading-state",
+      "schemaVersion": 1,
+      "bookId": "a0c41e73-3313-4f83-8b6f-7fd42ca1c92b",
+      "revision": 0
+    }
+  },
+  "D02-A-paged-after-close.json": {
+    "workspace/books/347c111b-c8d7-413a-8759-a76248b354f5.json": {
+      "kind": "ob-ebook-book",
+      "schemaVersion": 1,
+      "bookId": "347c111b-c8d7-413a-8759-a76248b354f5",
+      "revision": 0,
+      "metadata": {
+        "title": "混排与唯一锚点测试",
+        "authors": [
+          "Native QA Fixture"
+        ],
+        "format": "epub"
+      },
+      "source": {
+        "path": "library/混排与唯一锚点测试--347c111b.epub",
+        "sha256": "d757468f4a146a6e257c3f0acac87e69fc92eca3791e9fc99a3f2ce12bf22c94",
+        "byteSize": 3740
+      },
+      "note": {
+        "path": "notes/混排与唯一锚点测试--347c111b.md",
+        "format": "reading-notes-v3"
+      },
+      "annotations": [],
+      "createdAt": "2026-11-10T07:19:24.318Z",
+      "updatedAt": "2026-11-10T07:19:24.318Z"
+    },
+    "workspace/books/a0c41e73-3313-4f83-8b6f-7fd42ca1c92b.json": {
+      "kind": "ob-ebook-book",
+      "schemaVersion": 1,
+      "bookId": "a0c41e73-3313-4f83-8b6f-7fd42ca1c92b",
+      "revision": 0,
+      "metadata": {
+        "title": "English UI Smoke Test",
+        "authors": [
+          "Generated UI Test Fixtures"
+        ],
+        "format": "epub"
+      },
+      "source": {
+        "path": "library/english-ui-smoke-test--a0c41e73.epub",
+        "sha256": "55c8750ede61e0368ee93ec7f292c2c115dc750702e82fb8e84e3599c2e04df7",
+        "byteSize": 2499
+      },
+      "note": {
+        "path": "notes/english-ui-smoke-test--a0c41e73.md",
+        "format": "reading-notes-v3"
+      },
+      "annotations": [],
+      "createdAt": "2026-11-11T14:19:20.277Z",
+      "updatedAt": "2026-11-11T14:19:20.277Z"
+    },
+    "workspace/states/347c111b-c8d7-413a-8759-a76248b354f5.json": {
+      "kind": "ob-ebook-reading-state",
+      "schemaVersion": 1,
+      "bookId": "347c111b-c8d7-413a-8759-a76248b354f5",
+      "revision": 4,
+      "resume": {
+        "locator": {
+          "kind": "epub-text",
+          "href": "OEBPS/text.xhtml",
+          "range": {
+            "unit": "utf16",
+            "start": 7460,
+            "end": 7460
+          },
+          "quote": {
+            "normalization": "safe-content-utf16-v1",
+            "exact": "",
+            "prefix": "内容测试内容ROW-40测试内容测试内容测试内容测试内容测试内容测试内容测试内容测试内容测试内容测试内容TABLE-ENDEND",
+            "suffix": "MIXED-END\n"
+          }
+        },
+        "updatedAt": "2026-11-10T07:24:23.543Z"
+      },
+      "portableView": {
+        "readingMode": "scroll"
+      }
+    },
+    "workspace/states/a0c41e73-3313-4f83-8b6f-7fd42ca1c92b.json": {
+      "kind": "ob-ebook-reading-state",
+      "schemaVersion": 1,
+      "bookId": "a0c41e73-3313-4f83-8b6f-7fd42ca1c92b",
+      "revision": 1,
+      "resume": {
+        "progress": 1,
+        "locator": {
+          "kind": "epub-text",
+          "href": "OEBPS/chapter2.xhtml",
+          "range": {
+            "unit": "utf16",
+            "start": 0,
+            "end": 0
+          },
+          "quote": {
+            "normalization": "safe-content-utf16-v1",
+            "exact": "",
+            "prefix": "",
+            "suffix": "Layout\nA second chapter with bold, italic, and a link to chapter"
+          }
+        },
+        "updatedAt": "2026-11-11T14:21:16.254Z"
+      },
+      "portableView": {
+        "readingMode": "paged"
+      }
+    }
+  },
+  "D05-B-smooth-arrow-after.json": {
+    "workspace/books/347c111b-c8d7-413a-8759-a76248b354f5.json": {
+      "kind": "ob-ebook-book",
+      "schemaVersion": 1,
+      "bookId": "347c111b-c8d7-413a-8759-a76248b354f5",
+      "revision": 0,
+      "metadata": {
+        "title": "混排与唯一锚点测试",
+        "authors": [
+          "Native QA Fixture"
+        ],
+        "format": "epub"
+      },
+      "source": {
+        "path": "library/混排与唯一锚点测试--347c111b.epub",
+        "sha256": "d757468f4a146a6e257c3f0acac87e69fc92eca3791e9fc99a3f2ce12bf22c94",
+        "byteSize": 3740
+      },
+      "note": {
+        "path": "notes/混排与唯一锚点测试--347c111b.md",
+        "format": "reading-notes-v3"
+      },
+      "annotations": [],
+      "createdAt": "2026-11-10T07:19:24.318Z",
+      "updatedAt": "2026-11-10T07:19:24.318Z"
+    },
+    "workspace/books/a0c41e73-3313-4f83-8b6f-7fd42ca1c92b.json": {
+      "kind": "ob-ebook-book",
+      "schemaVersion": 1,
+      "bookId": "a0c41e73-3313-4f83-8b6f-7fd42ca1c92b",
+      "revision": 0,
+      "metadata": {
+        "title": "English UI Smoke Test",
+        "authors": [
+          "Generated UI Test Fixtures"
+        ],
+        "format": "epub"
+      },
+      "source": {
+        "path": "library/english-ui-smoke-test--a0c41e73.epub",
+        "sha256": "55c8750ede61e0368ee93ec7f292c2c115dc750702e82fb8e84e3599c2e04df7",
+        "byteSize": 2499
+      },
+      "note": {
+        "path": "notes/english-ui-smoke-test--a0c41e73.md",
+        "format": "reading-notes-v3"
+      },
+      "annotations": [],
+      "createdAt": "2026-11-11T14:19:20.277Z",
+      "updatedAt": "2026-11-11T14:19:20.277Z"
+    },
+    "workspace/states/347c111b-c8d7-413a-8759-a76248b354f5.json": {
+      "kind": "ob-ebook-reading-state",
+      "schemaVersion": 1,
+      "bookId": "347c111b-c8d7-413a-8759-a76248b354f5",
+      "revision": 7,
+      "resume": {
+        "progress": 0.07132148211608481,
+        "locator": {
+          "kind": "epub-text",
+          "href": "OEBPS/text.xhtml",
+          "range": {
+            "unit": "utf16",
+            "start": 463,
+            "end": 463
+          },
+          "quote": {
+            "normalization": "safe-content-utf16-v1",
+            "exact": "",
+            "prefix": "对这个原文锚点。 LONG-011 春天的书页记录第11个清晰句子，读者可独立核对这个原文锚点。 LONG-012 春天的书页记",
+            "suffix": "录第12个清晰句子，读者可独立核对这个原文锚点。 LONG-013 春天的书页记录第13个清晰句子，读者可独立核对这个原文锚点。"
+          }
+        },
+        "updatedAt": "2026-11-11T14:52:17.918Z"
+      },
+      "portableView": {
+        "readingMode": "scroll"
+      }
+    },
+    "workspace/states/a0c41e73-3313-4f83-8b6f-7fd42ca1c92b.json": {
+      "kind": "ob-ebook-reading-state",
+      "schemaVersion": 1,
+      "bookId": "a0c41e73-3313-4f83-8b6f-7fd42ca1c92b",
+      "revision": 1,
+      "resume": {
+        "progress": 1,
+        "locator": {
+          "kind": "epub-text",
+          "href": "OEBPS/chapter2.xhtml",
+          "range": {
+            "unit": "utf16",
+            "start": 0,
+            "end": 0
+          },
+          "quote": {
+            "normalization": "safe-content-utf16-v1",
+            "exact": "",
+            "prefix": "",
+            "suffix": "Layout\nA second chapter with bold, italic, and a link to chapter"
+          }
+        },
+        "updatedAt": "2026-11-11T14:21:16.254Z"
+      },
+      "portableView": {
+        "readingMode": "paged"
+      }
+    }
+  },
+  "D20-B-highlight-only-settled.json": {
+    "workspace/books/347c111b-c8d7-413a-8759-a76248b354f5.json": {
+      "kind": "ob-ebook-book",
+      "schemaVersion": 1,
+      "bookId": "347c111b-c8d7-413a-8759-a76248b354f5",
+      "revision": 0,
+      "metadata": {
+        "title": "混排与唯一锚点测试",
+        "authors": [
+          "Native QA Fixture"
+        ],
+        "format": "epub"
+      },
+      "source": {
+        "path": "library/混排与唯一锚点测试--347c111b.epub",
+        "sha256": "d757468f4a146a6e257c3f0acac87e69fc92eca3791e9fc99a3f2ce12bf22c94",
+        "byteSize": 3740
+      },
+      "note": {
+        "path": "notes/混排与唯一锚点测试--347c111b.md",
+        "format": "reading-notes-v3"
+      },
+      "annotations": [],
+      "createdAt": "2026-11-10T07:19:24.318Z",
+      "updatedAt": "2026-11-10T07:19:24.318Z"
+    },
+    "workspace/books/a0c41e73-3313-4f83-8b6f-7fd42ca1c92b.json": {
+      "kind": "ob-ebook-book",
+      "schemaVersion": 1,
+      "bookId": "a0c41e73-3313-4f83-8b6f-7fd42ca1c92b",
+      "revision": 0,
+      "metadata": {
+        "title": "English UI Smoke Test",
+        "authors": [
+          "Generated UI Test Fixtures"
+        ],
+        "format": "epub"
+      },
+      "source": {
+        "path": "library/english-ui-smoke-test--a0c41e73.epub",
+        "sha256": "55c8750ede61e0368ee93ec7f292c2c115dc750702e82fb8e84e3599c2e04df7",
+        "byteSize": 2499
+      },
+      "note": {
+        "path": "notes/english-ui-smoke-test--a0c41e73.md",
+        "format": "reading-notes-v3"
+      },
+      "annotations": [],
+      "createdAt": "2026-11-11T14:19:20.277Z",
+      "updatedAt": "2026-11-11T14:19:20.277Z"
+    },
+    "workspace/states/347c111b-c8d7-413a-8759-a76248b354f5.json": {
+      "kind": "ob-ebook-reading-state",
+      "schemaVersion": 1,
+      "bookId": "347c111b-c8d7-413a-8759-a76248b354f5",
+      "revision": 7,
+      "resume": {
+        "progress": 0.07132148211608481,
+        "locator": {
+          "kind": "epub-text",
+          "href": "OEBPS/text.xhtml",
+          "range": {
+            "unit": "utf16",
+            "start": 463,
+            "end": 463
+          },
+          "quote": {
+            "normalization": "safe-content-utf16-v1",
+            "exact": "",
+            "prefix": "对这个原文锚点。 LONG-011 春天的书页记录第11个清晰句子，读者可独立核对这个原文锚点。 LONG-012 春天的书页记",
+            "suffix": "录第12个清晰句子，读者可独立核对这个原文锚点。 LONG-013 春天的书页记录第13个清晰句子，读者可独立核对这个原文锚点。"
+          }
+        },
+        "updatedAt": "2026-11-11T14:52:17.918Z"
+      },
+      "portableView": {
+        "readingMode": "scroll"
+      }
+    },
+    "workspace/states/a0c41e73-3313-4f83-8b6f-7fd42ca1c92b.json": {
+      "kind": "ob-ebook-reading-state",
+      "schemaVersion": 1,
+      "bookId": "a0c41e73-3313-4f83-8b6f-7fd42ca1c92b",
+      "revision": 1,
+      "resume": {
+        "progress": 1,
+        "locator": {
+          "kind": "epub-text",
+          "href": "OEBPS/chapter2.xhtml",
+          "range": {
+            "unit": "utf16",
+            "start": 0,
+            "end": 0
+          },
+          "quote": {
+            "normalization": "safe-content-utf16-v1",
+            "exact": "",
+            "prefix": "",
+            "suffix": "Layout\nA second chapter with bold, italic, and a link to chapter"
+          }
+        },
+        "updatedAt": "2026-11-11T14:21:16.254Z"
+      },
+      "portableView": {
+        "readingMode": "paged"
+      }
+    }
+  }
+}

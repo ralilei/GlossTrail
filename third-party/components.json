@@ -1,0 +1,336 @@
+{
+  "schema": 1,
+  "hostExternals": [
+    "obsidian"
+  ],
+  "bundles": [
+    {
+      "path": "node_modules/jszip/dist/jszip.min.js",
+      "sha256": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
+      "transformedSha256": "187613276b1c18fb3ce1ce5dc78f7331308fd8bad1289ac243a83c836f6bda40",
+      "component": "jszip",
+      "transformation": "Existing build replaces both old ready-state script probes with false and changes the two remaining script element constructions to template element constructions."
+    },
+    {
+      "path": "node_modules/markdown-it/dist/browser/markdown-it.esm.min.mjs",
+      "sha256": "85feb50fd6ce1b7c49acb02b0337eb622ecc4fc2ed4ae0dcbb8c084556d463b6",
+      "component": "markdown-it",
+      "transformation": "esbuild browser ESM input. No plugin-specific source rewrite."
+    }
+  ],
+  "packages": {
+    "jszip": {
+      "location": "direct",
+      "version": "3.10.1",
+      "resolved": "https://registry.npmjs.org/jszip/-/jszip-3.10.1.tgz",
+      "integrity": "sha512-xXDvecyTpGLrqFrvkrUSoxxfJI5AH7U8zxxtVclpsUtMCq4JQ290LY8AW5c7Ggnr/Y/oK+bQMbqK2qmtk3pN4g==",
+      "license": "(MIT OR GPL-3.0-or-later)",
+      "notice": {
+        "path": "node_modules/jszip/LICENSE.markdown",
+        "sha256": "566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4"
+      }
+    },
+    "markdown-it": {
+      "location": "direct",
+      "version": "15.0.2",
+      "resolved": "https://registry.npmjs.org/markdown-it/-/markdown-it-15.0.2.tgz",
+      "integrity": "sha512-q4IGxMv56jCqT4OCRCADBoDP3LO4MhmTXjFbphHPXs4g3j9Xg5RDnxqN8IF/3vIWEU+VCnUq+7JUg/cfy2E6Qw==",
+      "license": "MIT",
+      "notice": {
+        "path": "node_modules/markdown-it/LICENSE",
+        "sha256": "792c48c5a849a15fdf9e37e8bcf9e6d1dd13b32b46c642a748a0a46a9919d473"
+      }
+    },
+    "entities": {
+      "location": "markdown",
+      "version": "8.0.0",
+      "resolved": "https://registry.npmjs.org/entities/-/entities-8.0.0.tgz",
+      "integrity": "sha512-zwfzJecQ/Uej6tusMqwAqU/6KL2XaB2VZ2Jg54Je6ahNBGNH6Ek6g3jjNCF0fG9EWQKGZNddNjU5F1ZQn/sBnA==",
+      "license": "BSD-2-Clause",
+      "notice": {
+        "path": "node_modules/entities/LICENSE",
+        "sha256": "cb992345949ccd6e8394b2cd6c465f7b897c864f845937dbf64e8997f389e164"
+      }
+    },
+    "linkify-it": {
+      "location": "markdown",
+      "version": "6.1.0",
+      "resolved": "https://registry.npmjs.org/linkify-it/-/linkify-it-6.1.0.tgz",
+      "integrity": "sha512-wJ/TwpSDTLepCrQoYWYIExIKg5Zchex2Nn5yk2mFnB+6PtdkHtyLx742md9csRjjOnGkKIS/RrbY7l8D6gT9Vw==",
+      "license": "MIT",
+      "notice": {
+        "path": "node_modules/linkify-it/LICENSE",
+        "sha256": "95e3f7f0e81e9b4940cdfaa1956aaff5e4dfd2fb1565041e7c78eb9a606f23e3"
+      }
+    },
+    "mdurl": {
+      "location": "markdown",
+      "version": "2.1.0",
+      "resolved": "https://registry.npmjs.org/mdurl/-/mdurl-2.1.0.tgz",
+      "integrity": "sha512-1+HBaOx0zi/dQWht8rNv9MYf9qqpqL/kxI0hXImU6Y547zM6Sni8BQibt7ifgMcYtQg41ao3Ivd6cnSM86inpg==",
+      "license": "MIT",
+      "notice": {
+        "path": "node_modules/mdurl/LICENSE",
+        "sha256": "6b6a356c4337e2446841f30f3cdf7e7023af8c5260b5e347c0f987b9f6aa2644"
+      }
+    },
+    "punycode.js": {
+      "location": "markdown",
+      "version": "2.3.1",
+      "resolved": "https://registry.npmjs.org/punycode.js/-/punycode.js-2.3.1.tgz",
+      "integrity": "sha512-uxFIHU0YlHYhDQtV4R9J6a52SLx28BCjT+4ieh7IGbgwVJWO+km431c4yRlREUAsAmt/uMjQUyQHNEPf0M39CA==",
+      "license": "MIT",
+      "notice": {
+        "path": "node_modules/punycode.js/LICENSE-MIT.txt",
+        "sha256": "483acb265f182907d1caf6cff9c16c96f31325ed23792832cc5d8b12d5f88c8a"
+      }
+    },
+    "uc.micro": {
+      "location": "markdown",
+      "version": "3.0.0",
+      "resolved": "https://registry.npmjs.org/uc.micro/-/uc.micro-3.0.0.tgz",
+      "integrity": "sha512-U3PppEkleoTnIfi8BozMx3yju3qc/L6SwqWo2Sw+54PX+PX0q9I+r1Um5HCmqD7n9VDX5/v3vQH/AjA6deDdtw==",
+      "license": "MIT",
+      "notice": {
+        "path": "node_modules/uc.micro/LICENSE.txt",
+        "sha256": "483acb265f182907d1caf6cff9c16c96f31325ed23792832cc5d8b12d5f88c8a"
+      }
+    },
+    "immediate": {
+      "location": "zip",
+      "version": "3.0.6",
+      "resolved": "https://registry.npmjs.org/immediate/-/immediate-3.0.6.tgz",
+      "integrity": "sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==",
+      "license": "MIT",
+      "notice": {
+        "path": "node_modules/immediate/LICENSE.txt",
+        "sha256": "809e66de579fb7d92503848bbe6d1f348f4f6521a71e5d294fe7cc0c87a3b4ff"
+      }
+    },
+    "lie": {
+      "location": "zip",
+      "version": "3.3.0",
+      "resolved": "https://registry.npmjs.org/lie/-/lie-3.3.0.tgz",
+      "integrity": "sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ==",
+      "license": "MIT",
+      "notice": {
+        "path": "node_modules/lie/license.md",
+        "sha256": "5c81b0caa98593408b03125efa25efe622341ed87ae55561968828cd887d64a4"
+      }
+    },
+    "setimmediate": {
+      "location": "zip",
+      "version": "1.0.5",
+      "resolved": "https://registry.npmjs.org/setimmediate/-/setimmediate-1.0.5.tgz",
+      "integrity": "sha512-MATJdZp8sLqDl/68LfQmbP8zKPLQNV6BIZoIgrscFDQ+RsvK/BxeDQOgyxKKoh0y/8h3BqVFnCqQ/gd+reiIXA==",
+      "license": "MIT",
+      "notice": {
+        "path": "node_modules/setimmediate/LICENSE.txt",
+        "sha256": "c4b4ad3a5746f1f5249a6dd90396ec519264e1bb02e01e48a6522c48a3a97cb4"
+      }
+    }
+  },
+  "markdown": {
+    "sourceMap": {
+      "path": "node_modules/markdown-it/dist/browser/markdown-it.esm.min.mjs.map",
+      "sha256": "495aa010515523da428720070f1cc74c5515595cd8baa551484072a1d4200417"
+    }
+  },
+  "zip": {
+    "reference": {
+      "path": "node_modules/jszip/dist/jszip.js",
+      "sha256": "e2e1be5c22d3f15b0b89e676d3eede94644529996d9898a6b1587c9908a78506"
+    },
+    "source": "https://github.com/Stuk/jszip/blob/v3.10.1/Gruntfile.js",
+    "helpers": [
+      {
+        "module": 36,
+        "package": "immediate",
+        "file": "node_modules/immediate/lib/browser.js",
+        "transform": "Browserify adds a global wrapper."
+      },
+      {
+        "module": 37,
+        "package": "lie",
+        "file": "node_modules/lie/lib/browser.js",
+        "transform": "Source matches apart from surrounding whitespace."
+      },
+      {
+        "module": 54,
+        "package": "setimmediate",
+        "file": "node_modules/setimmediate/setImmediate.js",
+        "transform": "Browserify adds a global wrapper."
+      }
+    ],
+    "pako": {
+      "version": "1.0.5",
+      "commit": "588a4376d24f24b3bae4167b4a5c8cd43761a5cd",
+      "repository": "https://github.com/nodeca/pako",
+      "license": "MIT AND Zlib",
+      "notice": {
+        "path": "third-party/pako-1.0.5.LICENSE",
+        "sha256": "a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539"
+      },
+      "zlibNotice": {
+        "path": "third-party/jszip-embedded-zlib.LICENSE",
+        "sha256": "170d7d544d380b38d5f76ab5eda29475b44ef537f4564163d6d9bece85c51c13"
+      },
+      "firstModule": 38,
+      "modules": {
+        "index.js": "e7ec4e35d94d01a2e4ee5dca62b8fb08ac7411596edb54b398651f4eb563561d",
+        "lib/deflate.js": "ff73ac7ba3148e4ae51eb8677b7d25c92e9f4659b6ee71bbfd45b05f7ac1ee4f",
+        "lib/inflate.js": "d7162a518d9f7fe5078c94945abccf06c62193d767850352c63fa5e145e7926a",
+        "lib/utils/common.js": "52bc6841fd5cc924c7541952b8597e2d1f61486afaf30dc846655dedb203aed0",
+        "lib/utils/strings.js": "38541f42baa4be9aec20420c78199b18558d3a0198cddfe4d77495b453dda4d0",
+        "lib/zlib/adler32.js": "271c7261741d2cb398a08e8e78c6a97060b92176e23aee0cf61aef0329f74824",
+        "lib/zlib/constants.js": "e0c4148ed267a27f03aba9f9a34cba4bade2090c0f12905907539e38c842abbc",
+        "lib/zlib/crc32.js": "213f85e8b2e52e2cf6f7634897197400f7ddaed587274f160045f0b548ec21da",
+        "lib/zlib/deflate.js": "935091ca4d270c0771d5cd91728fb6ec34e13eafe2bdfe31fa1befbfd6f124c1",
+        "lib/zlib/gzheader.js": "8fa0b4995cea477be96b8783a7d6c7cf5fec96765c2108c3bd52e77104bfdbd3",
+        "lib/zlib/inffast.js": "3c7d4962aaf646acf5556d4c011eed4ec1adc27e8a97933ad21668ec8c192cb6",
+        "lib/zlib/inflate.js": "45d69ee3d5bd3c0a7b01dd59c97808da011935f9a7d54d2579b3834a3f7fa8df",
+        "lib/zlib/inftrees.js": "75f75d8ae4a7bed86f90a4a38f70c5d95e807515e9326801f9a073a7f2bf8bc7",
+        "lib/zlib/messages.js": "eec5f5d6b8120ada9cd48a3ca0a253c64777906e835477b090e053434d38cf6c",
+        "lib/zlib/trees.js": "5bad21708076603f9c2e8edf517deca65a6db14d34fc690cb6f81ebeffd6155f",
+        "lib/zlib/zstream.js": "5fa10c7a59ca99113cf92d1260e56cbd6282e15afa85dc8a0eb8e8d6d2321298"
+      }
+    },
+    "browserPack": {
+      "version": "6.0.1",
+      "license": "MIT",
+      "packageUrl": "https://registry.npmjs.org/browser-pack/-/browser-pack-6.0.1.tgz",
+      "comparisonTarSha256": "c7592f93a39acba78c65953580e40b4a693b2dccc6702801c8606571d682bb70",
+      "preludeSha256": "ec94e594cc942627d3a40ffd17f8bc375d479882b29fd1a3ae7b4e46781a17bd",
+      "notice": {
+        "path": "third-party/browser-pack-6.0.1.LICENSE",
+        "sha256": "435a6722c786b0a56fbe7387028f1d9d3f3a2d0fb615bb8fee118727c3f59b7b"
+      }
+    }
+  },
+  "lucide": {
+    "commit": "4b22f8baf30548409000fb1ce59d00d634ccd4b6",
+    "license": "ISC",
+    "icon": "list-sort-descending.svg",
+    "source": "https://github.com/lucide-icons/lucide/blob/4b22f8baf30548409000fb1ce59d00d634ccd4b6/icons/list-sort-descending.svg",
+    "notice": {
+      "path": "third-party/lucide.LICENSE",
+      "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+    },
+    "svg": {
+      "path": "third-party/lucide-list-sort-descending.svg",
+      "sha256": "bf2f407db8c12620df7d30584545cd9c132be9f5ccbb3eb15b7db3c46bb51dcb"
+    },
+    "consumer": "src/home-library-lucide-fallback.ts",
+    "transform": "Reuse the three exact SVG paths in a group scaled from Lucide 24 units to Obsidian 100 units.",
+    "reader": {
+      "consumer": "src/reader-actions/index.ts",
+      "icons": [
+        {
+          "icon": "list-checks.svg",
+          "source": "https://github.com/lucide-icons/lucide/blob/4b22f8baf30548409000fb1ce59d00d634ccd4b6/icons/list-checks.svg",
+          "license": "ISC",
+          "svg": {
+            "path": "third-party/lucide-list-checks.svg",
+            "sha256": "08d26ab05aaf724222c4c0cd5a19d5eae753b2a5fff0eb2d81759dde11bac6b6"
+          },
+          "transform": "Reorder paths 4,5,1,2,3. Move outer horizontal strokes inward one unit to y=6 and y=18."
+        },
+        {
+          "icon": "share.svg",
+          "source": "https://github.com/lucide-icons/lucide/blob/4b22f8baf30548409000fb1ce59d00d634ccd4b6/icons/share.svg",
+          "license": "ISC and Feather MIT",
+          "svg": {
+            "path": "third-party/lucide-share.svg",
+            "sha256": "be8870646f636f4db03fd2d1d5db4912a1ab03ce2cfcc5daacc15fa8e105dbc2"
+          },
+          "transform": "Reorder paths 3,2,1 without changing the strokes."
+        }
+      ]
+    }
+  },
+  "excluded": [
+    {
+      "components": [
+        "argparse"
+      ],
+      "basis": "CLI entry only; absent from the actual browser source map and production graph."
+    },
+    {
+      "components": [
+        "readable-stream",
+        "core-util-is",
+        "inherits",
+        "isarray",
+        "process-nextick-args",
+        "safe-buffer",
+        "string_decoder",
+        "util-deprecate"
+      ],
+      "basis": "JSZip browser module 16 is the JSZip stream shim; Browserify config sets builtins:false and maps stream to undefined. No stream package implementation is embedded."
+    },
+    {
+      "components": [
+        "pako@1.0.11"
+      ],
+      "basis": "Standalone package in the application lock is not bundled. JSZip’s 16 embedded modules match pako 1.0.5 source evidence."
+    },
+    {
+      "components": [
+        "epubjs",
+        "@xmldom/xmldom",
+        "path-webpack",
+        "marks-pane",
+        "localforage",
+        "lodash"
+      ],
+      "basis": "Absent from the production browser module graph and the two bundled browser libraries."
+    },
+    {
+      "components": [
+        "electron",
+        "CodeMirror",
+        "Lezer"
+      ],
+      "basis": "Not statically bundled. On desktop, the plugin can request the host Electron dialog at runtime to select an external ZIP destination."
+    }
+  ],
+  "sample": {
+    "contentVersion": 4,
+    "source": "《河湾小记》 is original Chinese short fiction prepared for GlossTrail with AI assistance.",
+    "location": "The embedded EPUB carries the story, cover, illustration and provenance page. A thumbnail is embedded alongside the EPUB.",
+    "materials": [
+      {
+        "path": "assets/initialization-sample/river-bend-notes.txt",
+        "sha256": "d32a81343645380a5dd02cb1a4645a762bf0180866fde00180cb8a3fe5008c8e"
+      },
+      {
+        "path": "assets/initialization-sample/provenance-v4.json",
+        "sha256": "a0a39a4bf1ce6d4a7038fa391167ac6c9082b178122e3a70ba0a2a9721d0375b"
+      },
+      {
+        "path": "assets/initialization-sample/catalog-v4.json",
+        "sha256": "2a6630a7f9b78fa3da28d37a5b15c41b43c0f64e817f2bf5cc5e39c11ca10072"
+      },
+      {
+        "path": "assets/initialization-sample/cover-v4.png",
+        "sha256": "23220ea7baca04e55a401780433894ff4c779b38f2fb61c577c7ff0ad734d20a"
+      },
+      {
+        "path": "assets/initialization-sample/thumbnail-v4.png",
+        "sha256": "c88392d8bf6f4799b69b7147fdf6fe2a6e9f96088b91cc2db21ebaa6251e9e12"
+      },
+      {
+        "path": "assets/initialization-sample/illustration-v4.png",
+        "sha256": "1813ddaeee46df7f56a9324b074f11e8a161541b32d54132e880072f855ac161"
+      },
+      {
+        "path": "assets/initialization-sample/river-bend-notes-v4.epub",
+        "sha256": "b1f79700bde448da6cf1893d57cc4fb7c0a1340e9251dd2c905415694bede959"
+      },
+      {
+        "path": "src/initialization-sample-resource.ts",
+        "sha256": "2ca8e00ca6dc22d24932dc1e7eda4e00b9caae8bd9c4932e0462f4340d286b8f"
+      }
+    ]
+  }
+}

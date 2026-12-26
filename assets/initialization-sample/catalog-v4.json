@@ -1,0 +1,135 @@
+{
+  "sampleId": "river-bend-notes",
+  "contentVersion": 4,
+  "title": "河湾小记",
+  "author": "GlossTrail",
+  "language": "zh-Hans",
+  "fileName": "river-bend-notes-v4.epub",
+  "byteSize": 13299,
+  "sha256": "b1f79700bde448da6cf1893d57cc4fb7c0a1340e9251dd2c905415694bede959",
+  "text": {
+    "path": "river-bend-notes.txt",
+    "bytes": 1750,
+    "sha256": "d32a81343645380a5dd02cb1a4645a762bf0180866fde00180cb8a3fe5008c8e",
+    "provenance": "Original Chinese short fiction prepared for GlossTrail with AI assistance."
+  },
+  "previousEditions": [
+    {
+      "contentVersion": 1,
+      "byteSize": 36898,
+      "sha256": "38646eb371a0b291b0a5bd871d51f94305f3892d6cca79e4ad1896e343a974a7"
+    },
+    {
+      "contentVersion": 2,
+      "byteSize": 37177,
+      "sha256": "a31f14b6de5ed537c55d8569bf2a3b133fe9e4335d579d1bfd946396ba63fa59"
+    },
+    {
+      "contentVersion": 3,
+      "byteSize": 17487,
+      "sha256": "1e97b27e2a4218634e820bbb841a7da3e23461577cd83acdf854123db47bac40"
+    }
+  ],
+  "artwork": {
+    "generator": "scripts/draw-initialization-sample-cover.mjs",
+    "provenance": "The cover, thumbnail and river-bend illustration are drawn offline using the project's geometric drawing program and project-authored shapes. The cover and thumbnail share the jacket composition. The illustration shows the landscape without lettering.",
+    "embeddedExternalResources": [],
+    "generatorSha256": "5ace74bead7242ae88a125d685bff3705b6ae42f21b4df99c5a0f83662aeb0cb",
+    "files": [
+      {
+        "path": "cover-v4.png",
+        "bytes": 111298,
+        "sha256": "23220ea7baca04e55a401780433894ff4c779b38f2fb61c577c7ff0ad734d20a",
+        "width": 384,
+        "height": 576,
+        "mime": "image/png"
+      },
+      {
+        "path": "thumbnail-v4.png",
+        "bytes": 7181,
+        "sha256": "c88392d8bf6f4799b69b7147fdf6fe2a6e9f96088b91cc2db21ebaa6251e9e12",
+        "width": 96,
+        "height": 144,
+        "mime": "image/png"
+      },
+      {
+        "path": "illustration-v4.png",
+        "bytes": 83506,
+        "sha256": "1813ddaeee46df7f56a9324b074f11e8a161541b32d54132e880072f855ac161",
+        "width": 384,
+        "height": 432,
+        "mime": "image/png"
+      }
+    ]
+  },
+  "resources": [
+    {
+      "path": "mimetype",
+      "bytes": 20,
+      "sha256": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b"
+    },
+    {
+      "path": "META-INF/container.xml",
+      "bytes": 221,
+      "sha256": "038b81894d58534cf892bacfce7999b2856236fe1e86c6e2064bb6eb33124d39"
+    },
+    {
+      "path": "OEBPS/style.css",
+      "bytes": 163,
+      "sha256": "1b1c19daaba2ffa94f842f47a5b024aab99c9bdbea317e473d3463a1f070fee9"
+    },
+    {
+      "path": "OEBPS/cover.png",
+      "bytes": 111298,
+      "sha256": "23220ea7baca04e55a401780433894ff4c779b38f2fb61c577c7ff0ad734d20a"
+    },
+    {
+      "path": "OEBPS/illustration.png",
+      "bytes": 83506,
+      "sha256": "1813ddaeee46df7f56a9324b074f11e8a161541b32d54132e880072f855ac161"
+    },
+    {
+      "path": "OEBPS/Text/body.xhtml",
+      "bytes": 2324,
+      "sha256": "fd32ceca1eb568abb74c363b7f50817404a84b9d07f2b7d276818f19cbfade98"
+    },
+    {
+      "path": "OEBPS/Text/cover.xhtml",
+      "bytes": 373,
+      "sha256": "c28dbfd8320b1ca754baa6250ce9179b7503928e561f4ac5abd21fc576f79a5d"
+    },
+    {
+      "path": "OEBPS/Text/sources.xhtml",
+      "bytes": 556,
+      "sha256": "b4557345596e632d643609d5cabf9929e7b371799c74427bd0ea5f8daae7e9c4"
+    },
+    {
+      "path": "OEBPS/nav.xhtml",
+      "bytes": 513,
+      "sha256": "af4070c1a6e713d82dcf9a5b8f821e204c0af2c97570ab8826e08671c87c0c34"
+    },
+    {
+      "path": "OEBPS/toc.ncx",
+      "bytes": 808,
+      "sha256": "a1d4cf020921c9ac9a4238c0ebad9b65a647542a353ae0003c55d278144e0319"
+    },
+    {
+      "path": "OEBPS/package.opf",
+      "bytes": 1338,
+      "sha256": "cf78a8ce2b3d29904eb1bbe1111afcd1655a5f28c4d61d0b0a66aaf5d621e215"
+    }
+  ],
+  "build": {
+    "command": "node scripts/build-initialization-sample.mjs --check",
+    "inputs": [
+      "assets/initialization-sample/river-bend-notes.txt",
+      "assets/initialization-sample/provenance-v4.json",
+      "scripts/build-initialization-sample.mjs",
+      "scripts/draw-initialization-sample-cover.mjs",
+      "package-lock.json"
+    ],
+    "zipDate": "1980-01-01T00:00:00.000Z",
+    "compression": "JSZip DEFLATE level 9; mimetype first and stored; no generated directory entries",
+    "fontFiles": []
+  }
+}

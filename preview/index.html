@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GlossTrail visual preview</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    :root {
+      --background-primary: #f7f5ef;
+      --background-secondary: #eeece5;
+      --background-modifier-border: #d8d3c8;
+      --background-modifier-hover: rgba(30, 30, 40, .08);
+      --text-normal: #242331;
+      --text-muted: #79746d;
+      --text-faint: #9a958c;
+      --interactive-accent: #5548d9;
+      --text-on-accent: #fff;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: #e7e4dc; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      color: var(--text-normal);
+      background: #e7e4dc;
+      font-family: Inter, system-ui, sans-serif;
+    }
+    .preview-shell { max-width: 1500px; margin: 0 auto; padding: 24px; }
+    .preview-header { margin: 0 0 22px; }
+    .preview-header h1 { margin: 0; font-size: 22px; }
+    .preview-header p { margin: 6px 0 0; color: var(--text-muted); font-size: 13px; }
+    .preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 22px; }
+    .preview-card { min-width: 0; }
+    .preview-card h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #706b64; }
+    .preview-card > .obe-view,
+    .preview-card > .obe-lib { height: min(650px, 72vh); min-height: 440px; }
+    .preview-reader {
+      --obe-bg: #fbf9f3;
+      --obe-text: #25232e;
+      --obe-ui: #f0ede5;
+      --obe-border: #ddd9ce;
+      --obe-accent: #5548d9;
+      --obe-muted: #8a8678;
+      border-radius: 16px;
+    }
+    .preview-reader .obe-area { min-height: 0; }
+    .preview-reader .obe-clip { flex: 1; min-width: 0; overflow: hidden; }
+    .preview-reader .obe-flow {
+      width: auto;
+      height: 100%;
+      overflow: auto;
+      padding: 40px 46px;
+      background: var(--obe-bg);
+      color: var(--obe-text);
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 18px;
+      line-height: 1.72;
+    }
+    .preview-reader .obe-flow h1 { margin-top: 0; }
+    .preview-reader .obe-flow p { max-width: 72ch; margin-left: auto; margin-right: auto; }
+    .preview-reader .obe-hl-popup {
+      position: absolute;
+      top: 150px;
+      left: 50%;
+      opacity: 1;
+      transform: translateX(-50%);
+      pointer-events: auto;
+    }
+    .preview-reader .obe-panel { display: flex; }
+    .preview-reader .obe-panel .obe-pan-title { position: static; }
+    .preview-reader .obe-panel-content { padding: 16px; color: var(--obe-text); }
+    .preview-reader .obe-panel-content p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
+    .preview-reader .obe-panel-content .obe-hl-item { margin: 0 -16px; }
+    .preview-reader .obe-settings-fixture { padding: 8px 14px 20px; overflow: auto; }
+    .preview-reader .obe-settings-fixture .obe-theme-row,
+    .preview-reader .obe-settings-fixture .obe-ff-row,
+    .preview-reader .obe-settings-fixture .obe-lh-row { margin-bottom: 14px; }
+    .preview-reader .obe-settings-fixture h3 { margin: 12px 0 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--obe-muted); }
+    .preview-reader .obe-settings-fixture .obe-theme-btn,
+    .preview-reader .obe-settings-fixture .obe-ff-btn,
+    .preview-reader .obe-settings-fixture .obe-lh-btn { cursor: default; }
+    .preview-library {
+      --obe-lib-bg: #fbf9f3;
+      --obe-lib-card: #f0ede5;
+      --obe-lib-border: #ddd9ce;
+      --obe-lib-text: #25232e;
+      --obe-lib-muted: #8a8678;
+      --obe-lib-accent: #5548d9;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .preview-library .obe-lib-grid { min-height: 0; }
+    .preview-library .obe-lib-cover { background: linear-gradient(145deg, #d8c9bc, #8a6b5d); }
+    .preview-library .obe-lib-card:nth-child(2) .obe-lib-cover { background: linear-gradient(145deg, #b8c8d9, #455b72); }
+    .preview-library .obe-lib-card:nth-child(3) .obe-lib-cover { background: linear-gradient(145deg, #d7d2a8, #8d7c39); }
+    .preview-library .obe-lib-card:nth-child(4) .obe-lib-cover { background: linear-gradient(145deg, #c5b5d3, #604978); }
+    .preview-label { display: inline-block; margin-bottom: 10px; padding: 3px 8px; border-radius: 999px; background: #ded9cf; color: #6b665e; font-size: 11px; }
+    .preview-note { padding: 12px 14px; border: 1px dashed var(--background-modifier-border); border-radius: 9px; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+    @media (max-width: 600px) {
+      .preview-shell { padding: 14px; }
+      .preview-grid { grid-template-columns: 1fr; gap: 18px; }
+      .preview-card > .obe-view,
+      .preview-card > .obe-lib { min-height: 560px; height: 72vh; }
+      .preview-reader .obe-flow { padding: 30px 26px; font-size: 17px; }
+      .preview-reader .obe-panel { width: 100%; top: auto; height: 70%; border-left: none; border-top: 1px solid var(--obe-border); }
+    }
+  </style>
+</head>
+<body>
+  <main class="preview-shell">
+    <header class="preview-header">
+      <h1>GlossTrail visual preview</h1>
+      <p>Static visual fixture — Obsidian runtime is not loaded. Use the Dev Vault for real plugin, Vault, selection and URI verification.</p>
+    </header>
+
+    <div class="preview-grid">
+      <section class="preview-card">
+        <h2>Reader · default</h2>
+        <div class="obe-view preview-reader">
+          <div class="obe-pbar"><div class="obe-pbar-fill" style="width: 42%"></div></div>
+          <div class="obe-top">
+            <div class="obe-ibtn" aria-label="Back">‹</div>
+            <div class="obe-top-title">The Quiet Architecture of Reading</div>
+            <div class="obe-top-right"><div class="obe-ibtn" aria-label="Search">⌕</div><div class="obe-ibtn" aria-label="Settings">☷</div></div>
+          </div>
+          <div class="obe-area">
+            <div class="obe-clip">
+              <article class="obe-flow">
+                <h1>Chapter Two</h1>
+                <p>Reading is a quiet interaction between attention, memory, and the shape of the page. The visual preview uses the production reader classes so spacing and responsive behavior can be inspected before the plugin is loaded in Obsidian.</p>
+                <p>Every visual state in this page is static. The real reading engine, EPUB extraction, selection model, Vault persistence, and source backlinks are verified in the isolated Obsidian development vault.</p>
+                <p>When the text becomes difficult, a reader can pause, highlight a passage, and return to the surrounding context without leaving the book.</p>
+              </article>
+            </div>
+          </div>
+          <div class="obe-bot"><div class="obe-navbtn">‹</div><div class="obe-bot-center"><div class="obe-loc">p. 42 · 42 / 100</div><div class="obe-pct">42%</div></div><div class="obe-navbtn">›</div></div>
+        </div>
+      </section>
+
+      <section class="preview-card">
+        <h2>Reader · selection and panel states</h2>
+        <div class="obe-view preview-reader">
+          <div class="obe-top"><div class="obe-ibtn">‹</div><div class="obe-top-title">Selected passage</div><div class="obe-top-right"><div class="obe-ibtn">⋯</div></div></div>
+          <div class="obe-area">
+            <div class="obe-clip">
+              <article class="obe-flow">
+                <h1>Selection state</h1>
+                <p>One highlighted sentence <span class="obe-hl" style="background: rgba(255, 218, 87, .65)">stays connected to the original reading context</span> and can later become a Markdown note.</p>
+                <p class="preview-note">The popup, overlay, and panel below are static states for browser comparison.</p>
+              </article>
+            </div>
+            <div class="obe-hl-popup obe-hl-popup-on"><span class="obe-hl-sw" style="background:#ffd957"></span><span class="obe-hl-sw" style="background:#9ad6a8"></span><span class="obe-hl-sw" style="background:#9ac4ef"></span><span class="obe-hl-sw" style="background:#ef9aae"></span><span class="obe-hl-copy">↗</span><span class="obe-hl-note">✎</span><span class="obe-hl-menu">⋯</span></div>
+            <div class="obe-overlay obe-overlay-on"></div>
+            <aside class="obe-panel obe-panel-open"><div class="obe-pan-title">Book notes</div><div class="obe-panel-content"><p>Highlights and thoughts from this book.</p><div class="obe-hl-item"><span class="obe-hl-dot" style="background:#ffd957"></span><span class="obe-hl-body"><span class="obe-hl-text">A passage ready to become a Markdown annotation.</span></span></div><div class="obe-hl-item"><span class="obe-hl-dot" style="background:#9ac4ef"></span><span class="obe-hl-body"><span class="obe-hl-text">Clicking a note should return to the source.</span></span></div></div></aside>
+          </div>
+          <div class="obe-bot"><div class="obe-navbtn">‹</div><div class="obe-bot-center"><div class="obe-loc">p. 42 · panel open</div><div class="obe-pct">42%</div></div><div class="obe-navbtn">›</div></div>
+        </div>
+      </section>
+
+      <section class="preview-card">
+        <h2>Reader · settings</h2>
+        <div class="obe-view preview-reader">
+          <div class="obe-top"><div class="obe-ibtn">‹</div><div class="obe-top-title">Theme and settings</div><div class="obe-top-right"><div class="obe-ibtn">×</div></div></div>
+          <div class="obe-area">
+            <div class="obe-clip"><article class="obe-flow"><h1>Settings state</h1><p>Theme, type scale, font and line height are represented as the controls available to the real reader.</p></article></div>
+            <aside class="obe-panel obe-panel-open"><div class="obe-pan-title">Theme and settings</div><div class="obe-settings-fixture"><h3>Theme</h3><div class="obe-theme-row"><div class="obe-theme-btn obe-theme-auto active">Auto</div><div class="obe-theme-btn obe-theme-dark">Dark</div><div class="obe-theme-btn obe-theme-sepia">Sepia</div></div><h3>Font</h3><div class="obe-ff-row"><div class="obe-ff-btn active">Georgia</div><div class="obe-ff-btn">Lora</div><div class="obe-ff-btn">Inter</div></div><h3>Line height</h3><div class="obe-lh-row"><div class="obe-lh-btn">1.4</div><div class="obe-lh-btn active">1.6</div><div class="obe-lh-btn">1.8</div><div class="obe-lh-btn">2.1</div></div></div></aside>
+          </div>
+          <div class="obe-bot"><div class="obe-navbtn">‹</div><div class="obe-bot-center"><div class="obe-loc">settings panel</div><div class="obe-pct">42%</div></div><div class="obe-navbtn">›</div></div>
+        </div>
+      </section>
+
+      <section class="preview-card">
+        <h2>Library · responsive cards</h2>
+        <div class="obe-lib preview-library">
+          <div class="obe-lib-hdr"><div class="obe-lib-brand"><div class="obe-lib-logo">📚</div><div><div class="obe-lib-title">GlossTrail</div><div class="obe-lib-sub">visual fixture</div></div></div><div class="obe-lib-search"><span class="obe-lib-search-ic">⌕</span><input class="obe-lib-search-input" placeholder="Search books" /></div><div class="obe-lib-count">4 books</div><div class="obe-lib-add">＋<span class="obe-lib-add-label">Add book</span></div></div>
+          <div class="obe-lib-grid">
+            <div class="obe-lib-card"><div class="obe-lib-cover"><div class="obe-lib-strip"><div class="obe-lib-strip-fill" style="width:42%"></div></div></div><div class="obe-lib-info"><div class="obe-lib-book-title">The Quiet Architecture of Reading</div><div class="obe-lib-book-meta">42% · Reading</div></div></div>
+            <div class="obe-lib-card"><div class="obe-lib-cover"><div class="obe-lib-strip"><div class="obe-lib-strip-fill" style="width:78%"></div></div></div><div class="obe-lib-info"><div class="obe-lib-book-title">Notes on Attention</div><div class="obe-lib-book-meta">78% · Reading</div></div></div>
+            <div class="obe-lib-card"><div class="obe-lib-cover"><div class="obe-lib-strip"><div class="obe-lib-strip-fill" style="width:100%"></div></div></div><div class="obe-lib-info"><div class="obe-lib-book-title">The Long Way Home</div><div class="obe-lib-book-meta">Finished</div></div></div>
+            <div class="obe-lib-card"><div class="obe-lib-cover"><div class="obe-lib-strip"><div class="obe-lib-strip-fill" style="width:0%"></div></div></div><div class="obe-lib-info"><div class="obe-lib-book-title">A Short Introduction</div><div class="obe-lib-book-meta">Not started</div></div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

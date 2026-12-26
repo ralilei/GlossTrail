@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output
+/main.js
+/dist/
+/graph.json
+*.tsbuildinfo
+
+# Test results and coverage
+/coverage/
+/test-results/
+/playwright-report/
+
+# Local configuration
+/.obsidian/
+/.local/
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Editor and operating system files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.bak

@@ -1,0 +1,32 @@
+{
+  "contentVersion": 4,
+  "text": {
+    "path": "river-bend-notes.txt",
+    "bytes": 1750,
+    "sha256": "d32a81343645380a5dd02cb1a4645a762bf0180866fde00180cb8a3fe5008c8e",
+    "provenance": "Original Chinese short fiction prepared for GlossTrail with AI assistance."
+  },
+  "artwork": {
+    "generator": "scripts/draw-initialization-sample-cover.mjs",
+    "provenance": "The cover, thumbnail and river-bend illustration are drawn offline using the project's geometric drawing program and project-authored shapes. The cover and thumbnail share the jacket composition. The illustration shows the landscape without lettering.",
+    "embeddedExternalResources": []
+  },
+  "previousEditions": [
+    {
+      "contentVersion": 1,
+      "byteSize": 36898,
+      "sha256": "38646eb371a0b291b0a5bd871d51f94305f3892d6cca79e4ad1896e343a974a7"
+    },
+    {
+      "contentVersion": 2,
+      "byteSize": 37177,
+      "sha256": "a31f14b6de5ed537c55d8569bf2a3b133fe9e4335d579d1bfd946396ba63fa59"
+    },
+    {
+      "contentVersion": 3,
+      "byteSize": 17487,
+      "sha256": "1e97b27e2a4218634e820bbb841a7da3e23461577cd83acdf854123db47bac40"
+    }
+  ],
+  "historicalSourceCommit": "3c22fd9"
+}

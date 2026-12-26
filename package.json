@@ -1,0 +1,40 @@
+{
+  "name": "glosstrail",
+  "version": "0.1.0",
+  "description": "Link EPUB highlights to editable Markdown notes, switch between reading libraries, and verify backups before restoring them.",
+  "main": "main.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "preview": "node preview/server.mjs",
+    "build": "node esbuild.config.mjs production && node scripts/package-dist.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:ui-renderer": "node --test tests/renderer/g4-renderer-smoke.test.mjs",
+    "lint": "node scripts/lint-production.mjs",
+    "check": "npm run typecheck && npm test && npm run lint && npm run build"
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "epub",
+    "reader",
+    "highlights"
+  ],
+  "author": "Ralilei",
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "0.6.0",
+    "jsdom": "^29.1.1",
+    "obsidian": "latest",
+    "playwright-core": "1.57.0",
+    "typescript": "5.4.5",
+    "vitest": "5.0.0"
+  },
+  "dependencies": {
+    "jszip": "^3.10.1",
+    "markdown-it": "15.0.2"
+  }
+}
