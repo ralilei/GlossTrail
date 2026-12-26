@@ -35,6 +35,11 @@ async function main() {
   // Validate and install the same captured bytes, before clearing a previous dist.
   const trio = await Promise.all(sourceFiles.map(file => readFile(path.join(rootDir, file))));
   const [bundle, metadata, styles] = trio;
+  // Check the actual attachment size before replacing an existing installation.
+  const syncLimit = 5_000_000;
+  if (bundle.byteLength >= syncLimit) {
+    throw new Error(`main.js must be smaller than ${syncLimit} bytes for Sync Standard (got ${bundle.byteLength})`);
+  }
   const manifest = JSON.parse(metadata.toString("utf8"));
   if (manifest.id !== "glosstrail" || manifest.isDesktopOnly !== false) {
     throw new Error("Expected the glosstrail manifest with mobile support");

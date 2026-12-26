@@ -55,7 +55,8 @@ const buildOptions = {
   external: ["obsidian"],
   plugins: [prepareBuildInputs],
   treeShaking: true,
-  minify: false,
+  // Keep identifiers and syntax intact for review and diagnostics.
+  minifyWhitespace: isProduction,
   sourcemap: isProduction ? false : "inline",
   logLevel: "info",
   define: {

@@ -69,7 +69,7 @@ test("production notices, exact inputs and installable bytes remain bound across
   // Verify its entire contribution, including the byte count, if emitted.
   const contribution = graph.outputs["main.js"].inputs["src/i18n/content/ru.ts"]?.bytesInOutput ?? 0;
   if (contribution) {
-    const empty = originalJs.match(/var init_ru\d* = __esm\(\{\n  "src\/i18n\/content\/ru\.ts"\(\) \{\n    "use strict";\n  \}\n\}\);\n/);
+    const empty = originalJs.match(/var init_ru\d*=__esm\(\{"src\/i18n\/content\/ru\.ts"\(\)\{"use strict"\}\}\);/);
     assert.ok(empty, "unexpected runtime code in the historical catalog");
     assert.equal(contribution, Buffer.byteLength(empty[0]));
   }
@@ -98,6 +98,30 @@ test("production notices, exact inputs and installable bytes remain bound across
     assert.match(header, /Redistributions in binary form/);
     assert.ok(!/createElement\(["']script["']\)/.test(originalJs));
     assert.equal(verifyBuildTag(originalJs, manifest, styles), tag);
+  });
+
+  await t.test("Sync Standard limit counts all bytes and preserves the last good dist on rejection", async () => {
+    const limit = 5_000_000;
+    assert.ok(js.byteLength < limit);
+    const body = originalJs.slice(0, originalJs.lastIndexOf("\n/* glosstrail build inputs v1\n")).replace(tag, blankBuildTag);
+    // Padding precedes the receipt. Recompute both identities so only the byte limit can reject the bundle.
+    for (const size of [limit - 1, limit, limit + 1]) {
+      const padded = body + " ".repeat(size - js.byteLength);
+      const candidate = stampBuild(attachBuildInputReceipt(padded, manifest, styles, receipt.files,
+        receipt.inputsSha256), manifest, styles);
+      assert.equal(Buffer.byteLength(candidate), size);
+      await writeFile(target("main.js"), candidate);
+      if (size < limit) {
+        succeeded(pack(first));
+        assert.equal(sha256(await readFile(target("dist/main.js"))), sha256(candidate));
+        await writeFile(target("main.js"), js);
+        succeeded(pack(first));
+      } else {
+        failed(pack(first), /main\.js must be smaller than 5000000 bytes/);
+      }
+      assert.deepEqual(await distSnapshot(first), lastGood);
+    }
+    await writeFile(target("main.js"), js);
   });
 
   await t.test("public re-stamping cannot bless stale input evidence after installed bytes change", async () => {

@@ -13,7 +13,7 @@
     },
     {
       "path": "node_modules/markdown-it/dist/browser/markdown-it.esm.min.mjs",
-      "sha256": "85feb50fd6ce1b7c49acb02b0337eb622ecc4fc2ed4ae0dcbb8c084556d463b6",
+      "sha256": "65dd04de4f8f2568b0350b69509aef222266f7864e82615d1e2f677a9df5f4e8",
       "component": "markdown-it",
       "transformation": "esbuild browser ESM input. No plugin-specific source rewrite."
     }
@@ -32,9 +32,9 @@
     },
     "markdown-it": {
       "location": "direct",
-      "version": "15.0.2",
-      "resolved": "https://registry.npmjs.org/markdown-it/-/markdown-it-15.0.2.tgz",
-      "integrity": "sha512-q4IGxMv56jCqT4OCRCADBoDP3LO4MhmTXjFbphHPXs4g3j9Xg5RDnxqN8IF/3vIWEU+VCnUq+7JUg/cfy2E6Qw==",
+      "version": "15.1.1",
+      "resolved": "https://registry.npmjs.org/markdown-it/-/markdown-it-15.1.1.tgz",
+      "integrity": "sha512-WFl3qzM6UE+l16RsKrMG36JkOZKNiKWqnhDvw5ImDyMyqsxYET5IZa8sl1q2I3kal99j+9MKi8xmvIaQ4DG2xg==",
       "license": "MIT",
       "notice": {
         "path": "node_modules/markdown-it/LICENSE",
@@ -43,9 +43,9 @@
     },
     "entities": {
       "location": "markdown",
-      "version": "8.0.0",
-      "resolved": "https://registry.npmjs.org/entities/-/entities-8.0.0.tgz",
-      "integrity": "sha512-zwfzJecQ/Uej6tusMqwAqU/6KL2XaB2VZ2Jg54Je6ahNBGNH6Ek6g3jjNCF0fG9EWQKGZNddNjU5F1ZQn/sBnA==",
+      "version": "8.1.0",
+      "resolved": "https://registry.npmjs.org/entities/-/entities-8.1.0.tgz",
+      "integrity": "sha512-kxL7msIffSuh9aaFAMD7rxAIuTRMAHMeBtgHW2yUdWw732ZNh4MehkF2gdjvtdmikkaIP9bFDDJOPlsvm7avrA==",
       "license": "BSD-2-Clause",
       "notice": {
         "path": "node_modules/entities/LICENSE",
@@ -54,9 +54,9 @@
     },
     "linkify-it": {
       "location": "markdown",
-      "version": "6.1.0",
-      "resolved": "https://registry.npmjs.org/linkify-it/-/linkify-it-6.1.0.tgz",
-      "integrity": "sha512-wJ/TwpSDTLepCrQoYWYIExIKg5Zchex2Nn5yk2mFnB+6PtdkHtyLx742md9csRjjOnGkKIS/RrbY7l8D6gT9Vw==",
+      "version": "6.1.2",
+      "resolved": "https://registry.npmjs.org/linkify-it/-/linkify-it-6.1.2.tgz",
+      "integrity": "sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ==",
       "license": "MIT",
       "notice": {
         "path": "node_modules/linkify-it/LICENSE",
@@ -133,7 +133,7 @@
   "markdown": {
     "sourceMap": {
       "path": "node_modules/markdown-it/dist/browser/markdown-it.esm.min.mjs.map",
-      "sha256": "495aa010515523da428720070f1cc74c5515595cd8baa551484072a1d4200417"
+      "sha256": "a213fc0f3bda7af5c9d8ddb3ac6a8be79d408c6a37b3e478560bf547361ac532"
     }
   },
   "zip": {
