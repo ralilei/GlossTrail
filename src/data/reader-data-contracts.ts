@@ -1834,6 +1834,10 @@ export interface WorkspaceStore {
   readEmbeddedNoteSnapshot?(bookId: BookId, context: OperationContext, phase: "sample" | "verify"): Promise<Result<{
     binding: BookNoteBinding; book: BookDocumentV3; markdown: Uint8Array;
   } | null>>;
+  /** The complete Book sampled during both schema-2 ownership checks. No write authority. */
+  readPairedNoteOwner?(bookId: BookId, context: OperationContext): Promise<Result<{
+    binding: BookNoteBinding; book: BookDocumentV3;
+  } | null>>;
   /** Candidate from a paired claim or the moved note header; Book and event evidence still gate publication. */
   readBookNoteRenameOwner?(path: string, context: OperationContext, destinationPath?: string): Promise<Result<BookId | null>>;
   /** G4 alone can advance a Book note reference and both exact ownership slots. */
@@ -1916,6 +1920,8 @@ export interface BookNotes {
   loadForMutation?(bookId: BookId, context: OperationContext): Promise<Result<MarkdownAggregate>>;
   /** One fresh, read-only observation of the same owning Book and Markdown. Null means legacy/inapplicable, not missing. */
   loadMutationObservation?(bookId: BookId, context: OperationContext): Promise<Result<BookNoteMutationObservation | null>>;
+  /** A previously missing paired note can only be observed jointly after the patch has been dispatched. */
+  loadPairedReadback?(bookId: BookId, context: OperationContext): Promise<Result<BookNoteMutationObservation | null>>;
   /** Pure byte planning for one ordinary existing-file highlight change; never dispatches a write. */
   planOrdinaryHighlightPatch?(command: MarkdownPatchCommand, pending: BookDocumentV3, binding: BookNoteBinding,
     beforeNote: Uint8Array, context: OperationContext): Promise<Result<import("./highlight-transaction").PlannedOrdinaryHighlightPatch>>;

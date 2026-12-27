@@ -427,6 +427,38 @@ describe("V3 mutation read cost", () => {
     } finally { digest.mockRestore(); end(); }
   });
 
+  it("uses both verified paired Book samples for watched coverage and detects an edit between them", async () => {
+    const f = await noteFixture();
+    const off = f.notes.subscribe(bookId, vi.fn());
+    await settle();
+    try {
+      const observed = async () => {
+        f.vault.calls.length = 0;
+        const result = await f.notes.load(bookId, context());
+        if (!result.ok) throw Error(result.error.message);
+        const reads = f.vault.calls.filter(call => call.method === "read").map(call => call.path);
+        return { aggregate: result.value, reads };
+      };
+      const cold = await observed(), warm = await observed();
+      expect(warm.aggregate).toEqual(cold.aggregate);
+      expect(warm.aggregate.coverage).toBeDefined();
+      expect(warm.reads.length).toBeLessThan(cold.reads.length);
+      expect(warm.reads.filter(path => path === notePath)).toHaveLength(2);
+      expect(warm.reads.filter(path => path === forwardClaimPath)).toHaveLength(4);
+      let changed = false;
+      f.vault.hook = (call, phase) => {
+        if (!changed && phase === "after" && call.method === "read" && call.path === notePath) {
+          changed = true;
+          f.vault.files.set(notePath, bytes(decoder.decode(f.original).replace("Original note", "External note")));
+        }
+      };
+      expect(await f.notes.load(bookId, context())).toMatchObject({ ok: false, error: { code: "conflict" } });
+      expect((await observed()).aggregate.units[0].noteMarkdown).toContain("External note");
+      f.vault.files.delete(notePath);
+      expect(await f.notes.load(bookId, context())).toMatchObject({ ok: false, error: { code: "missing" } });
+    } finally { off(); }
+  });
+
   it("shares a paired parse only for identical active bytes while rereading ownership and returning isolated units", async () => {
     const { vault, notes, original } = await noteFixture();
     const operation = context();

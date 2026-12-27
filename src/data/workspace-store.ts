@@ -2715,6 +2715,14 @@ export class V3WorkspaceStore implements WorkspaceStore {
     return okResult(ctx.operationId, { binding, book, markdown });
   }
 
+  async readPairedNoteOwner(
+    bookId: BookId,
+    ctx: OperationContext,
+  ): Promise<Result<{ binding: BookNoteBinding; book: BookDocumentV3 } | null>> {
+    if (this.ownershipVersion !== 2) return okResult(ctx.operationId, null);
+    return this.readBookNoteBindingEvidence(bookId, ctx);
+  }
+
   private async readBookNoteBindingEvidence(
     bookId: BookId,
     context: OperationContext,

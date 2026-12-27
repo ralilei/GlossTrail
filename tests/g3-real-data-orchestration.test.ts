@@ -1144,6 +1144,93 @@ describe("ordinary highlight lost-reply recovery through a fresh G3 service", ()
 });
 
 describe("real Store + BookNotes + G3 joint mutation stages", () => {
+  it.each([true, false])("reduces paired creation reads while preserving the exact result and files (first note=%s)", async first => {
+    const run = async (joint: boolean) => {
+      const f = await schema1PairedFallbackCreationFixture(first);
+      const service = joint ? f.service : createV3ReaderDataService({ workspaceStore: f.store,
+        bookNotes: { ...f.notes, loadPairedReadback: undefined }, publicationService: f.pub.publication, now: () => later });
+      const result = await create({ ...f, service });
+      expect(result).toMatchObject({ ok: true, value: { kind: "annotation-created", revision: 2 } });
+      const reads = f.vault.calls.filter(c => c.method === "read").length;
+      expect(stages(f.vault)).toEqual([]);
+      if (!first) await expectProtected(f);
+      return { result, reads, book: readDocument(f.vault), markdown: f.vault.files.get(notePath)! };
+    };
+    const separate = await run(false), joint = await run(true);
+    expect(joint.result).toEqual(separate.result);
+    expect(joint.book).toEqual(separate.book);
+    equalBytes(joint.markdown, separate.markdown);
+    expect(joint.reads).toBeLessThan(separate.reads);
+  });
+
+  it.each(["unrelated-book-edit", "markdown-edit"] as const)(
+    "honors a late %s before paired highlight finalization", async fault => {
+      const f = await schema1PairedFallbackCreationFixture(true);
+      const patch = f.notes.patch.bind(f.notes);
+      let reads = 0;
+      vi.spyOn(f.notes, "patch").mockImplementation(async (...args) => {
+        const result = await patch(...args);
+        f.vault.hook = (call, phase) => {
+          if (phase !== "after" || call.method !== "read" || call.path !== notePath) return;
+          reads++;
+          if (reads === 2 && fault === "unrelated-book-edit") {
+            const doc = readDocument(f.vault);
+            putDocument(f.vault, { ...doc, metadata: { ...doc.metadata, title: "External title" } });
+          }
+          if (reads === 3 && fault === "markdown-edit") {
+            const text = decoder.decode(f.vault.files.get(notePath));
+            f.vault.files.set(notePath, bytes(text.replace("quotation", "QUOTATION")));
+          }
+        };
+        return result;
+      });
+      const result = await create(f);
+      expect(reads).toBeGreaterThanOrEqual(3);
+      if (fault === "unrelated-book-edit") {
+        expect(result).toMatchObject({ ok: true, value: { revision: 2 } });
+        expect(readDocument(f.vault).metadata.title).toBe("External title");
+      } else {
+        expect(result).toMatchObject({ ok: false, error: { code: "partial" } });
+        expect(readDocument(f.vault).annotations[0].projectionState).toBe("pending");
+        expect(decoder.decode(f.vault.files.get(notePath))).toContain("QUOTATION");
+      }
+    },
+  );
+
+  it.each(["note-owner", "note-book", "markdown", "book", "lost-capability"] as const)(
+    "keeps recovery data when paired creation readback changes (%s)", async fault => {
+      const f = await schema1PairedFallbackCreationFixture(true);
+      const read = f.store.readPairedNoteOwner.bind(f.store);
+      let observations = 0;
+      vi.spyOn(f.store, "readPairedNoteOwner").mockImplementation(async (id, operation) => {
+        if (++observations === 3 && fault === "lost-capability") return okResult(operation.operationId, null);
+        const result = await read(id, operation);
+        if (observations === 1) {
+          if (fault === "markdown") {
+            const text = decoder.decode(f.vault.files.get(notePath));
+            const edited = text.replace("quotation", "QUOTATION");
+            expect(edited).not.toBe(text);
+            f.vault.files.set(notePath, bytes(edited));
+          } else if (fault === "book") {
+            const doc = readDocument(f.vault);
+            putDocument(f.vault, { ...doc, annotations: doc.annotations.map(a => ({ ...a, color: "pink" })) });
+          } else if (fault !== "lost-capability") {
+            const path = [...f.vault.files.keys()].find(p => p.endsWith("." + fault))!;
+            expect(f.vault.files.delete(path)).toBe(true);
+          }
+        }
+        return result;
+      });
+      expect(await create(f)).toMatchObject({ ok: false, error: { code: "partial" } });
+      expect(observations).toBeGreaterThanOrEqual(2);
+      expect(readDocument(f.vault).revision).toBe(fault === "lost-capability" ? 2 : 1);
+      expect(f.vault.files.has(notePath)).toBe(true);
+      if (fault === "markdown") expect(decoder.decode(f.vault.files.get(notePath))).toContain("QUOTATION");
+      if (fault === "book") expect(readDocument(f.vault).annotations[0].color).toBe("pink");
+      expect(stages(f.vault).length).toBeGreaterThan(0);
+    },
+  );
+
   it.each(["create", "delete"] as const)("reduces live Vault reads for embedded %s without changing bytes outside the target", async (mode) => {
     const run = async (joint: boolean) => {
       const f = mode === "create" ? await creationFixture(false, "embedded") : await fixture(undefined, undefined, "embedded");

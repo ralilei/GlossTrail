@@ -254,19 +254,47 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     slot.last = bytes.byteLength <= limit ? { binding: { ...owner }, bytes, aggregate } : undefined;
   }
 
-  async function observeEmbedded(
+  // Paired ownership is independent of the note header. Reuse the verified
+  // Book instead of rereading it for coverage, and keep the normal file gates.
+  const pairedSnapshot: NonNullable<WorkspaceStore["readEmbeddedNoteSnapshot"]> = async (bookId, ctx, phase) => {
+    if (!store.readPairedNoteOwner) return okResult(ctx.operationId, null);
+    const result = await boundary(ctx, "paired BookNotes owner", () => store.readPairedNoteOwner!(bookId, ctx));
+    if (!result.ok) return result;
+    if (result.value === null) return okResult(ctx.operationId, null);
+    const { binding: owner, book } = result.value;
+    if (validateBookNoteBinding(owner) || owner.bookId !== bookId || book.bookId !== bookId
+      || owner.notePath !== `${locationPaths.V3_ROOT}/${book.note.path}`) {
+      return errorResult(ctx.operationId, securityRejected("Paired BookNotes identity mismatch"));
+    }
+    const active = await raw(owner.notePath, ctx);
+    if (!active.ok) return active;
+    if (active.value === null) {
+      if (phase === "verify") return errorResult(ctx.operationId, conflict("active note changed during semantic load"));
+      const current = await unchanged(owner, ctx);
+      if (!current.ok) return current;
+      if (ctx.signal.aborted) return errorResult(ctx.operationId, cancelled());
+      return errorResult(ctx.operationId, createDomainError("missing", { message: "owned BookNotes file is missing" }));
+    }
+    return okResult(ctx.operationId, { book, binding: owner, markdown: active.value });
+  };
+
+  async function observeSnapshot(
     bookId: BookId,
     ctx: OperationContext,
     withCoverage: boolean,
+    paired = false,
   ): Promise<Result<BookNoteMutationObservation | null>> {
-    if (!store.readEmbeddedNoteSnapshot) return okResult(ctx.operationId, null);
+    const readSnapshot = paired ? pairedSnapshot : store.readEmbeddedNoteSnapshot?.bind(store);
+    if (!readSnapshot) return okResult(ctx.operationId, null);
 
     const slot = parseSlot(bookId, withCoverage);
     // Reuse the Reader's parse, never its ownership observation. The first
     // read in a new mutation must still detect edits between sample and verify.
-    const sample = withCoverage || !slot?.last;
+    // Paired ownership is independent of the Markdown. Require both complete
+    // ownership lookups around the parse even when the bytes are familiar.
+    const sample = paired || withCoverage || !slot?.last;
     const previous = previousParse(bookId, slot);
-    const firstResult = await store.readEmbeddedNoteSnapshot(bookId, ctx, sample ? "sample" : "verify");
+    const firstResult = await readSnapshot(bookId, ctx, sample ? "sample" : "verify");
     if (!firstResult.ok) return errorResult(ctx.operationId, firstResult.error);
     if (!firstResult.value) return okResult(ctx.operationId, null);
 
@@ -298,24 +326,30 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
       } catch { /* Optional evidence cannot grant authority. */ }
     }
     if (!cacheHit || sample) {
-      const verified = await store.readEmbeddedNoteSnapshot(bookId, ctx, "verify");
+      const verified = await readSnapshot(bookId, ctx, "verify");
       if (!verified.ok) return errorResult(ctx.operationId, verified.error);
       if (!verified.value || !equalBinding(owner, verified.value.binding) || !equalBytes(markdown, verified.value.markdown)) {
-        return errorResult(ctx.operationId, conflict("Embedded note changed during semantic load"));
+        return errorResult(ctx.operationId, conflict(paired ? "active note changed during semantic load" : "Embedded note changed during semantic load"));
       }
       final = verified.value;
       if (coverage && JSON.stringify(book) !== JSON.stringify(final.book)) coverage = undefined;
     }
 
-    const latestBytes = await readBytes(owner.notePath, ctx);
-    if (!latestBytes.ok) return errorResult(ctx.operationId, latestBytes.error);
-    if (!equalBytes(markdown, latestBytes.value)) {
-      return errorResult(ctx.operationId, conflict("active note changed during semantic load"));
+    // Paired verification already ends in a fresh Markdown read after
+    // checking both ownership records. Embedded identity ends in marker I/O.
+    let latest = final.markdown;
+    if (!paired) {
+      const latestBytes = await readBytes(owner.notePath, ctx);
+      if (!latestBytes.ok) return errorResult(ctx.operationId, latestBytes.error);
+      if (!equalBytes(markdown, latestBytes.value)) {
+        return errorResult(ctx.operationId, conflict("active note changed during semantic load"));
+      }
+      latest = latestBytes.value;
     }
     if (ctx.signal.aborted) return errorResult(ctx.operationId, cancelled());
 
     if (slot && aggregate !== slot.last?.aggregate) {
-      rememberParse(slot, owner, latestBytes.value, aggregate, withCoverage);
+      rememberParse(slot, owner, latest, aggregate, withCoverage);
     }
 
     return okResult(ctx.operationId, {
@@ -334,9 +368,17 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     ctx: OperationContext,
     withCoverage = true,
   ): Promise<Result<MarkdownAggregate>> {
-    const embedded = await observeEmbedded(bookId, ctx, withCoverage);
+    const embedded = await observeSnapshot(bookId, ctx, withCoverage);
     if (!embedded.ok) return errorResult(ctx.operationId, embedded.error);
     if (embedded.value) return okResult(ctx.operationId, embedded.value.aggregate);
+
+    // Repeated reads can take both Book samples from live ownership checks.
+    // Keep the cold path for first materialization and older stores.
+    if (parseSlot(bookId, withCoverage)?.last && store.readPairedNoteOwner) {
+      const paired = await observeSnapshot(bookId, ctx, withCoverage, true);
+      if (!paired.ok) return errorResult(ctx.operationId, paired.error);
+      if (paired.value) return okResult(ctx.operationId, paired.value.aggregate);
+    }
 
     const beforeBook = withCoverage ? await coverageBook(bookId, ctx) : undefined;
     const ownerResult = await binding(bookId, ctx);
@@ -1277,7 +1319,15 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
       const error = scope(bookId, context);
       if (error) return errorResult(context?.operationId, error);
       return boundary(context, "embedded mutation observation", () =>
-        observeEmbedded(bookId, { ...context }, false),
+        observeSnapshot(bookId, { ...context }, false),
+      );
+    },
+
+    async loadPairedReadback(bookId, context) {
+      const error = scope(bookId, context);
+      if (error) return errorResult(context?.operationId, error);
+      return boundary(context, "paired mutation readback", () =>
+        observeSnapshot(bookId, { ...context }, false, true),
       );
     },
 

@@ -838,7 +838,7 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
       const current = await creationBinding(captured, verifyContext);
       return current.ok && sameJsonValue(current.value as unknown as JsonValue, binding.value as unknown as JsonValue);
     };
-    const observe = annotation.projectionState === 'pending' && dependencies.bookNotes.loadMutationObservation
+    let observe = annotation.projectionState === 'pending' && dependencies.bookNotes.loadMutationObservation
       ? mutationObserver(intent.bookId, binding.value)
       : undefined;
     // Prepare the hash before entering the joint pre-write gate; its Result is consumed later.
@@ -1057,6 +1057,11 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
             aggregateResultReadbackDetail(observed),
           );
         }
+        // The independent readback above proves the patch and non-target units.
+        // Only now can a newly materialized paired note be observed jointly.
+        if (!atPatch && dependencies.bookNotes.loadPairedReadback) {
+          observe = mutationObserver(intent.bookId, binding.value, 'loadPairedReadback');
+        }
         placement = patched.value.placement;
         unit = observedUnit;
       }
@@ -1083,7 +1088,9 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
       }
 
       // Finalize from the latest complete snapshot, not the pre-patch Book.
-      const latest = finalPhase
+      // For paired ownership the final Markdown read follows the Book sample.
+      // Preserve unrelated edits made during that read before constructing the write.
+      const latest = finalPhase && atPatch
         ? okResult(context.operationId, finalPhase.book)
         : await readDocument(intent.bookId, verifyContext);
       if (!latest.ok) {
@@ -1131,7 +1138,7 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
       const committedProof = committed
         ? okResult(context.operationId, committed.markdown)
         : await loadAggregate(intent.bookId, verifyContext);
-      const finalBinding = committed || await stableBinding();
+      const finalBinding = (committed && atPatch) || await stableBinding();
       // The joint observation ends in Markdown I/O; require one trailing complete Book read.
       const finalDocument = await readDocument(intent.bookId, verifyContext);
       const consistent = finalized.value.annotations.find(item => item.annotationId === id)!;
@@ -2745,10 +2752,9 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
   function mutationObserver(
     bookId: BookId,
     expectedBinding?: BookNoteBinding,
+    method: 'loadMutationObservation' | 'loadPairedReadback' = 'loadMutationObservation',
   ): MutationObserver {
-    const loadObservation = dependencies.bookNotes?.loadMutationObservation?.bind(
-      dependencies.bookNotes,
-    );
+    const loadObservation = dependencies.bookNotes?.[method]?.bind(dependencies.bookNotes);
 
     let mode: 'undecided' | 'joint' | 'legacy' = 'undecided';
     let pinnedBinding = expectedBinding;
