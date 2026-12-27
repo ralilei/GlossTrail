@@ -1,11 +1,9 @@
-# GlossTrail · 循页
-
-<a id="zh-cn"></a><a id="ru"></a>
-[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
-
-<a id="en"></a>
+# GlossTrail
 
 GlossTrail is an EPUB reader for Obsidian. Read books alongside editable Markdown notes. Follow a highlight back to its passage, keep your own text outside the managed annotations, and switch libraries without moving your books. Preview and verify a backup before restoring it to an empty folder.
+
+<a id="en"></a><a id="zh-cn"></a><a id="ru"></a>
+[English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
 
 ## Install and set up
 

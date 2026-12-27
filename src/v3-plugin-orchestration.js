@@ -32,7 +32,7 @@ import { createLocalReadingStatsUi } from "./local-reading-stats-ui";
 import { createV3CompositionInput } from "./data/v3-composition-input";
 import { createV3Runtime } from "./data/v3-runtime";
 import { decodeBootstrapIntent, logicalEmptyBootstrapTarget } from "./data/bootstrap-publication";
-import { englishCount, getIntlLocale, getUiLocale, resolveUiLocale, setUiLocale, uiText } from "./i18n";
+import { englishCount, getIntlLocale, getUiLocale, resolveUiLocale, setUiLocale, uiSearchAliases, uiText } from "./i18n";
 import { getPluginDisplayName } from "./plugin-display-name";
 import { indexedWorkspaceEvidenceRoots } from "./initialization-workspace-discovery";
 import { inspectBootstrapResponsibilities } from "./data/bootstrap-responsibilities";
@@ -4912,9 +4912,9 @@ export const V3SettingsTab = class extends PluginSettingTab {
     // Index the localized controls without mounting the page or touching the Vault.
     return [{
       name: getPluginDisplayName(this.plugin, uiText("Book reader")),
-      aliases: ["Interface language", "Copied quote", "Custom quote format", "Reading layout",
+      aliases: uiSearchAliases(["Interface language", "Copied quote", "Custom quote format", "Reading layout",
         "Reading library", "Switch reading library", "Backup and restore", "Record reading time",
-        "Translation", "Translation target", "Open the guide"].map(key => uiText(key)),
+        "Translation", "Translation target", "Open the guide"]),
       render: setting => {
         const root = setting.settingEl;
         root.classList.remove("setting-item");

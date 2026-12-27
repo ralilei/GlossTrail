@@ -290,6 +290,12 @@ const PRODUCTION_UI_CATALOGS: LocaleCatalogs = Object.freeze({
   "zh-CN": ZH_CN_UI_CATALOG,
 });
 
+/** Settings search may keep the original index after the plugin changes language. */
+export function uiSearchAliases(keys: readonly string[]): string[] {
+  const terms = UI_LOCALES.flatMap(({ id }) => keys.map(key => messageFromCatalog(PRODUCTION_UI_CATALOGS, id, key)));
+  return [...new Set(terms)];
+}
+
 // Old Markdown readers use these templates through the content exports only.
 // Current UI consumers do not need to ship another catalog.
 const PRODUCTION_CONTENT_CATALOGS: LocaleCatalogs = /* @__PURE__ */ Object.freeze({

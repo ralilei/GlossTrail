@@ -9,7 +9,7 @@ test('active static surfaces use the manifest display name without reusing old h
   const filenames = ['README.md', 'README.zh-CN.md', 'README.ru.md'];
   const sections = await Promise.all(filenames.map(text));
   const readme = sections.join('\n');
-  assert.match(sections[0], /GlossTrail is an EPUB reader for Obsidian/);
+  assert.match(sections[0], /^# GlossTrail\n\nGlossTrail is an EPUB reader for Obsidian\./);
   for (const section of sections) {
     for (const file of filenames) assert.ok(section.includes(`](${file})`));
   }
@@ -47,7 +47,7 @@ test('active static surfaces use the manifest display name without reusing old h
   assert.equal(notice.split('\n')[0], `# ${name} distribution notices`);
   assert.ok(notice.includes("[project license](LICENSE)"));
   assert.ok(notice.includes("(third-party/components.json)"));
-  assert.deepEqual(readme.match(/^# .+$/gm), ["# GlossTrail · 循页", "# 循页（GlossTrail）· 简体中文", "# GlossTrail · Русский"]);
+  assert.deepEqual(readme.match(/^# .+$/gm), ["# GlossTrail", "# 循页（GlossTrail）· 简体中文", "# GlossTrail · Русский"]);
 });
 
 test('the npm package, lockfile and compatibility entry match the plugin release', async () => {

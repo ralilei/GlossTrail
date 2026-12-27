@@ -1152,7 +1152,7 @@ class HostPlugin extends HostComponent {
   }
   addCommand(command: any) { this.commands.set(command.id, command); return command; }
   addRibbonIcon(_icon: string, _label: string, callback: () => unknown) { const button = document.createElement("button"); button.onclick = callback; return button; }
-  addSettingTab(tab: unknown) { this.settingTabs.push(tab); }
+  addSettingTab(tab: { update(): void }) { tab.update(); this.settingTabs.push(tab); }
 }
 
 beforeAll(async () => {
@@ -1193,10 +1193,13 @@ async function initializeFixtureModule() {
     PluginSettingTab: class {
       containerEl = document.createElement("div");
       constructor(public app: any, public plugin: any) {}
-      getSettingDefinitions(): { render(setting: { settingEl: HTMLElement }): void }[] { return []; }
+      settingItems: { aliases?: string[]; render(setting: { settingEl: HTMLElement }): void }[] = [];
+      getSettingDefinitions(): typeof this.settingItems { return []; }
+      update() { this.settingItems = this.getSettingDefinitions(); }
       display() {
+        this.update();
         this.containerEl.replaceChildren();
-        for (const definition of this.getSettingDefinitions()) {
+        for (const definition of this.settingItems) {
           const settingEl = document.createElement("div");
           settingEl.className = "setting-item";
           this.containerEl.append(settingEl);
@@ -1905,8 +1908,14 @@ describe("registered reading guide and privacy", () => {
     const f = await start(mobile, { vault: new HostVault(), settings: { language: "en", languagePicked: true } }, undefined, undefined, false);
     const tab = v3SettingsTab(f.plugin);
     const snapshot = g4Bytes(f.vault), save = vi.spyOn(f.plugin, "saveData");
-    const [definition] = tab.getSettingDefinitions();
-    expect(definition.aliases).toEqual(expect.arrayContaining(["Backup and restore", "Interface language", "Translation"]));
+    // Search can use the index captured at registration before the tab ever opens.
+    const [definition] = tab.settingItems;
+    expect(definition.aliases).toEqual(expect.arrayContaining([
+      "Backup and restore", "Interface language", "Translation",
+      "备份与恢复", "界面语言", "翻译",
+      "Резервное копирование и восстановление", "Язык интерфейса", "Перевод",
+    ]));
+    expect(new Set(definition.aliases).size).toBe(definition.aliases.length);
     expect(tab.containerEl.childElementCount).toBe(0);
     document.body.append(tab.containerEl);
     const settingEl = document.createElement("div");
@@ -1925,6 +1934,18 @@ describe("registered reading guide and privacy", () => {
     expect(tab._page).toBeNull();
     expect(g4Bytes(f.vault)).toEqual(snapshot);
     expect(save).not.toHaveBeenCalled();
+
+    const { root } = displayV3Settings(f.plugin);
+    for (const locale of ["zh-CN", "ru", "en"]) {
+      const language = root.querySelector<HTMLSelectElement>(".obe-v3-plugin-settings select")!;
+      language.value = locale;
+      language.dispatchEvent(new Event("change", { bubbles: true }));
+      await vi.waitFor(() => expect(f.plugin._v3PluginPreferences.language).toBe(locale));
+      expect(tab.settingItems[0].aliases).toEqual(definition.aliases);
+      expect(tab.getSettingDefinitions()[0].aliases).toEqual(definition.aliases);
+      expect(root.querySelectorAll(".obe-v3-plugin-settings")).toHaveLength(1);
+    }
+    expect(g4Bytes(f.vault)).toEqual(snapshot);
   });
 
   it.each([
