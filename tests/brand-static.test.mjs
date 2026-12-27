@@ -13,7 +13,7 @@ test('active static surfaces use the manifest display name without reusing old h
   for (const section of sections) {
     for (const file of filenames) assert.ok(section.includes(`](${file})`));
   }
-  const { id, name, description, isDesktopOnly } = JSON.parse(manifest);
+  const { id, name, description, isDesktopOnly, minAppVersion } = JSON.parse(manifest);
   assert.equal(id, 'glosstrail');
   assert.equal(name, 'GlossTrail');
   assert.equal(isDesktopOnly, false);
@@ -28,6 +28,7 @@ test('active static surfaces use the manifest display name without reusing old h
   for (const [index, section] of sections.entries()) {
     const anchor = ['en', 'zh-cn', 'ru'][index];
     const guide = guides[index];
+    assert.ok(section.includes(minAppVersion), filenames[index] + " must document minAppVersion");
     assert.ok(section.includes(`(MIGRATION.md#${anchor})`));
     assert.ok(section.includes('[NOTICE](NOTICE.md)') && section.includes('[LICENSE](LICENSE)'));
     assert.ok(section.includes("MIT"));
@@ -59,4 +60,5 @@ test('the npm package, lockfile and compatibility entry match the plugin release
     assert.equal(metadata.version, manifest.version);
   }
   assert.equal(versions[manifest.version], manifest.minAppVersion);
+  assert.equal(versions['0.1.2'], '1.13.4');
 });

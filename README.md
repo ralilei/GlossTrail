@@ -13,7 +13,7 @@ If you used an earlier test build, [check the migration steps](MIGRATION.md#en) 
 2. Click the book icon or run **Open library** from the command palette. If you already have a GlossTrail library, select its existing folder and check the location before confirming. For a new library, use the suggested `GlossTrail/` folder or choose another folder in the Vault and follow the setup prompts. Start with an empty library or the sample EPUB if offered. The optional sample is 《河湾小记》, a short story in Simplified Chinese. Existing sample books and their reading records stay in your library.
 3. Use **+** in Library to import EPUB files, then open the imported book’s card. Use this entry if another plugin handles EPUB files in the Vault’s file explorer. **Open the guide** in the command palette or plugin settings opens the in-app instructions.
 
-The reader is designed for unprotected EPUB 2 and EPUB 3 books. The plugin provides a desktop tab and a mobile reader. Its manifest declares Obsidian 1.15.1 as the minimum version. File selection, backup delivery, and other host features depend on the device and Obsidian version.
+The reader is designed for unprotected EPUB 2 and EPUB 3 books. The plugin provides a desktop tab and a mobile reader. Its manifest declares Obsidian 1.13.4 as the minimum version. File selection, backup delivery, and other host features depend on the device and Obsidian version.
 
 ## Read and annotate
 

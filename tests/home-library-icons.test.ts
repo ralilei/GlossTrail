@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { HOME_LIBRARY_DISPLAY_ICON, HOME_LIBRARY_DISPLAY_ICON_FALLBACK, setHomeLibraryIcon } from "../src/home-library-icons";
 
-type Manifest = { minAppVersion?: string };
 type SvgRegistry = Map<string, string>;
 function sdk(registry: SvgRegistry) {
   const setIcon = vi.fn((element: HTMLElement, name: string) => {
@@ -31,10 +30,7 @@ describe("Home Library display icon compatibility (SDK simulation)", () => {
       .toEqual(["M15 12H3", "M3 5h18", "M9 19H3"]);
   });
 
-  it("simulates an unregistered icon on manifest minimum 1.15.1 and registers the exact Lucide SVG", () => {
-    const manifest = JSON.parse(readFileSync("manifest.json", "utf8")) as Manifest;
-    expect(manifest.minAppVersion).toBe("1.15.1");
-
+  it("registers the exact Lucide SVG when the host lacks the icon", () => {
     const registry = new Map<string, string>(), api = sdk(registry), element = document.createElement("span");
     setHomeLibraryIcon(element, HOME_LIBRARY_DISPLAY_ICON, api);
 
