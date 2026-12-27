@@ -25,7 +25,7 @@ import { createReaderSettingsUi } from "./reader-settings-ui";
 import { createWorkspacePaths } from "./data/v3-paths";
 import { epubImagePointVisible, resolvedEpubImageRect, visibleEpubImagePoint, waitForEpubImagePosition } from "./reader-image-position";
 import { findEpubImageViewerTarget, findEpubNotePreviewTarget } from "./epub-presentation";
-import { g2Context } from "./v3-library-orchestration.js";
+import { g2Context, offerG2LibraryNoteSummary } from "./v3-library-orchestration.js";
 import { getIntlLocale, onUiLocaleChange, uiText } from "./i18n";
 import { hitPagedPlate, observeVisibleEpubPlates } from "./reader-plate-paint";
 import { isProjectionCoverageV1, readerDataCommandForIntent, readingStateCopyProtectionDetail, sameProjectionCoverage, validateReaderBookProjection } from "./data/reader-data-contracts";
@@ -5683,6 +5683,13 @@ export async function refreshV3BookProjection(reader, hostToken = reader._v3Toke
       ? reader._v3HighlightNotificationVersion || 0 : notificationVersion;
     updateV3SelectionActions(reader);
     const projection = result.value;
+    const origin = reader._v3PositionOrigin;
+    if (coveredMutationState && reader._v3MutationStates?.get(session) === coveredMutationState
+      && coveredMutationState.depth === 1 && coveredMutationState.refreshQueued
+      && origin?.session === session && origin.hostToken === hostToken
+      && sameProjectionCoverage(projection.coverage, coveredMutationState.queuedCoverage)) {
+      offerG2LibraryNoteSummary(plugin, origin.workspaceId, origin.service, projection);
+    }
     const flow = reader.pager?.flow;
     const statusKey = reader._v3StatusKey;
     const statusArgs = reader._v3StatusArgs;

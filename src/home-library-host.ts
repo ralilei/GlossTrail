@@ -1,6 +1,7 @@
 import { workspacePaths } from "./data/v3-paths";
-import { createDomainError, errorResult, isResult, isStableId, okResult, operationContextError, type OperationContext } from "./data/contracts";
-import { validateReaderBookProjection, type BookSnapshot, type ReaderDataService } from "./data/reader-data-contracts";
+import { createDomainError, errorResult, isResult, isStableId, okResult, operationContextError, sameJsonValue, type OperationContext } from "./data/contracts";
+import { isProjectionCoverageV1, sameProjectionCoverage, validateReaderBookProjection,
+  type BookSnapshot, type ProjectionCoverageV1, type ReaderBookProjection, type ReaderDataService } from "./data/reader-data-contracts";
 import { isUtcTimestamp, validateBookDocumentV3, validateReadingStateV3, type BookDocumentV3 } from "./data/v3-models";
 
 import type { LibraryReadingMark } from "./data/library-reading-marks";
@@ -66,6 +67,7 @@ export interface HomeLibraryHost {
   refresh(change?: { changedBookIds: ReadonlySet<string>; isCurrent: () => boolean }): Promise<boolean>;
   refreshBook(bookId: string, isCurrent?: () => boolean): Promise<void>;
   ensureNotes(bookIds: readonly string[], force?: boolean): void;
+  acceptReaderNoteSummary(projection: ReaderBookProjection): void;
   getSnapshot(): HomeLibrarySnapshot;
   getBookDocument(bookId: string): BookDocumentV3 | undefined;
   getCoverSource(bookId: string): Pick<BookDocumentV3["source"], "byteSize" | "sha256"> | undefined;
@@ -91,6 +93,8 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
   const locationPaths = workspacePaths(options.service);
   const controller = new AbortController(), rows = new Map<string, HomeLibraryBook>(), documents = new Map<string, BookDocumentV3>();
   const noteVersions = new Map<string, number>(), subscriptions = new Map<string, () => void>();
+  const summaryCoverage = new Map<string, ProjectionCoverageV1 | null>();
+  const sharedSummaries = new Set<string>();
   const writeAuthorities = new WeakMap<HomeLibraryBook, object>(), uncertainRemovals = new Set<string>();
   const invalidatedBooks = new Set<string>();
   let disposed = false, listRevision = 0, sequence = 0, metadataActive = 0, notesActive = 0;
@@ -125,12 +129,23 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     documents.set(document.bookId, structuredClone(document));
     row.title = document.metadata.title; row.authors = [...document.metadata.authors]; row.addedAt = document.createdAt; row.intent = ready(intentOf(document));
     row.libraryMembership = ready(document.libraryMetadata?.removedFromLibraryAt === undefined ? "active" : "removed");
-    if (prior && prior.revision !== document.revision) { noteVersions.delete(document.bookId); row.notes = { status: "unknown" }; }
+    const checkShared = sharedSummaries.delete(document.bookId);
+    if (prior && (prior.revision !== document.revision || checkShared && !sameJsonValue(prior, document))) {
+      noteVersions.delete(document.bookId);
+      row.notes = { status: "unknown" };
+    }
   }
   function observe(id: string) {
     if (subscriptions.has(id) || !options.service.subscribeBook) return;
-    const result = options.service.subscribeBook(id, () => {
+    const result = options.service.subscribeBook(id, notification => {
       if (!current() || !rows.has(id)) return;
+      const { coverage } = notification.payload;
+      const exact = notification.bookId === id && notification.payload.kind === "refreshed"
+        && isProjectionCoverageV1(coverage) && coverage.bookId === id && coverage.workspaceId === options.workspaceKey
+        ? coverage : null;
+      const queued = summaryCoverage.get(id);
+      summaryCoverage.set(id, exact && (queued === undefined || sameProjectionCoverage(queued, exact)) ? { ...exact } : null);
+      sharedSummaries.delete(id);
       noteVersions.delete(id); rows.get(id)!.notes = { status: "unknown" };
       void enqueueMetadata(id);
       if (notesTokens.has(id)) ensureNotes([id], true);
@@ -222,6 +237,8 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     const result = await options.service.queryBook(id, context("notes", id));
     if (!owns()) return;
     const row = rows.get(id)!;
+    summaryCoverage.delete(id);
+    sharedSummaries.delete(id);
     if (!result.ok || validateReaderBookProjection(result.value) || result.value.book.bookId !== id) {
       row.notes = failed(result.ok ? "Notes projection is invalid" : errorMessage(result.error)); return;
     }
@@ -231,13 +248,19 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     // to requested note summaries, never to every metadata row during registry hydration.
     observe(id);
     applyDocument(checkedBook.value);
-    if (projection.markdownStatus !== "available") { row.notes = failed("Book note is unavailable"); return; }
-    const readable = projection.entries.filter(entry => entry.state !== "tombstoned");
-    if (readable.some(entry => entry.state !== "consistent" || !entry.entryHash)) {
-      row.notes = failed("Some reading assets require inspection"); return;
+    row.notes = noteSummary(projection);
+    if (row.notes.status === "ready") noteVersions.set(id, checkedBook.value.revision);
+  }
+  function noteSummary(projection: ReaderBookProjection) {
+    if (projection.markdownStatus !== "available") return failed("Book note is unavailable");
+    let highlights = 0, withNotes = 0;
+    for (const entry of projection.entries) {
+      if (entry.state === "tombstoned") continue;
+      if (entry.state !== "consistent" || !entry.entryHash) return failed("Some reading assets require inspection");
+      highlights++;
+      if (entry.noteMarkdown?.trim()) withNotes++;
     }
-    row.notes = ready({ highlights: readable.length, withNotes: readable.filter(entry => Boolean(entry.noteMarkdown?.trim())).length });
-    noteVersions.set(id, checkedBook.value.revision);
+    return ready({ highlights, withNotes });
   }
   function drainNotes() {
     while (current() && notesActive < 3 && notesQueue.length) {
@@ -256,6 +279,7 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
       const row = rows.get(id); if (!row) continue;
       const revision = documents.get(id)?.revision;
       if (!force && (notesTokens.has(id) || row.notes.status === "error" || revision !== undefined && noteVersions.get(id) === revision)) continue;
+      summaryCoverage.delete(id);
       const token = {}; notesTokens.set(id, token); row.notes = { status: "loading" }; notesQueue.push({ id, token });
     }
     drainNotes();
@@ -269,6 +293,7 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     if (!result.ok) throw new Error(errorMessage(result.error));
     const checked = validateBookDocumentV3(result.value.book);
     if (!checked.ok || checked.value.bookId !== document.bookId) throw new Error("Library mark result is invalid");
+    summaryCoverage.delete(document.bookId);
     applyDocument(checked.value); publish(true);
   }
   async function setRemoval(row: HomeLibraryBook, authority: object, observed: BookDocumentV3, removed: boolean): Promise<BookDocumentV3> {
@@ -279,8 +304,8 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
       // Unproved writes revoke both the row's membership and every closure from its
       // previous writable snapshot. Only a new canonical loadBook may renew them.
       uncertainRemovals.add(id); writeAuthorities.delete(row); documents.delete(id);
-      metadataTokens.delete(id); notesTokens.delete(id); noteVersions.delete(id);
-      row.libraryMembership = { status: "unknown" }; row.intent = { status: "unknown" }; row.notes = { status: "unknown" };
+      metadataTokens.delete(id); invalidateNotes(id);
+      row.libraryMembership = { status: "unknown" }; row.intent = { status: "unknown" };
       publish(true); void enqueueMetadata(id);
     };
     const operation = context("removal", id);
@@ -304,6 +329,8 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     if (!owns()) throw new Error("Library view is no longer current");
     // Older reads must not resurrect a row after applying the verified commit.
     const metadataPending = metadataTokens.delete(id), notesPending = notesTokens.delete(id);
+    summaryCoverage.delete(id);
+    sharedSummaries.delete(id);
     applyDocument(checked.value); publish(true);
     // Replace any fenced reading/source and notes hydration with fresh work.
     if (metadataPending) void enqueueMetadata(id);
@@ -311,6 +338,7 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
     return structuredClone(checked.value);
   }
   function invalidateNotes(id: string) {
+    summaryCoverage.delete(id); sharedSummaries.delete(id);
     noteVersions.delete(id); notesTokens.delete(id);
     const row = rows.get(id); if (row) row.notes = { status: "unknown" };
   }
@@ -320,8 +348,11 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
       const owns = () => current() && (!change || change.isCurrent());
       if (!owns()) return false;
       const request = ++listRevision;
-      if (change) for (const id of change.changedBookIds) invalidatedBooks.add(id);
-      else { snapshot = { ...snapshot, status: "loading", message: undefined }; publish(true); }
+      if (change) for (const id of change.changedBookIds) {
+        invalidatedBooks.add(id);
+        summaryCoverage.delete(id);
+      }
+      else { summaryCoverage.clear(); snapshot = { ...snapshot, status: "loading", message: undefined }; publish(true); }
       try {
         const result = await options.service.listBooks(context("list"));
         if (!owns() || request !== listRevision) return false;
@@ -340,7 +371,8 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
             reading: { status: "loading" }, intent: { status: "loading" }, source: { status: "unknown" }, notes: { status: "unknown" } });
         }
         for (const id of rows.keys()) if (!known.has(id)) {
-          rows.delete(id); documents.delete(id); noteVersions.delete(id); subscriptions.get(id)?.(); subscriptions.delete(id); metadataTokens.delete(id); notesTokens.delete(id); uncertainRemovals.delete(id);
+          invalidateNotes(id);
+          rows.delete(id); documents.delete(id); subscriptions.get(id)?.(); subscriptions.delete(id); metadataTokens.delete(id); uncertainRemovals.delete(id);
         }
         invalidatedBooks.clear();
         if (!change) for (const old of metadataQueue.splice(0)) old.done();
@@ -357,6 +389,30 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
       invalidateNotes(id); await enqueueMetadata(id, isCurrent);
     },
     ensureNotes,
+    acceptReaderNoteSummary(projection) {
+      if (!current() || emitTimer === undefined || !isProjectionCoverageV1(projection.coverage) || projection.coverage.workspaceId !== options.workspaceKey) return;
+      const { bookId: id } = projection.coverage;
+      const row = rows.get(id);
+      if (!row || notesTokens.has(id) || uncertainRemovals.has(id) || invalidatedBooks.has(id)
+        || !sameProjectionCoverage(summaryCoverage.get(id), projection.coverage)
+        || validateReaderBookProjection(projection)) return;
+      const checked = validateBookDocumentV3(projection.book);
+      if (!checked.ok || checked.value.bookId !== id
+        || projection.coverage.notePath !== locationPaths.v3VaultPath(checked.value.note.path)) return;
+      const latest = documents.get(id);
+      if (!latest || latest.source.path !== checked.value.source.path || latest.source.sha256 !== checked.value.source.sha256
+        || latest.note.path !== checked.value.note.path
+        || (checked.value.revision <= latest.revision && !sameJsonValue(checked.value, latest))) return;
+      const summary = noteSummary(projection);
+      if (summary.status !== "ready") return;
+      // The reader has just loaded the exact Book and Markdown announced by our
+      // own subscription. Use the already scheduled publication of that refresh.
+      summaryCoverage.delete(id);
+      if (latest.revision !== checked.value.revision) applyDocument(checked.value);
+      row.notes = summary;
+      noteVersions.set(id, checked.value.revision);
+      if (metadataTokens.has(id)) sharedSummaries.add(id);
+    },
     getSnapshot: () => structuredClone({ ...snapshot, books: Array.from(rows.values()) }),
     getBookDocument: id => { const document = documents.get(id); return document ? structuredClone(document) : undefined; },
     getCoverSource(id) {
@@ -432,7 +488,7 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
       if (emitTimer !== undefined) clearTimeout(emitTimer);
       for (const unsubscribe of subscriptions.values()) unsubscribe(); subscriptions.clear();
       for (const task of metadataQueue.splice(0)) task.done(); notesQueue.length = 0;
-      metadataTokens.clear(); pendingCoverBooks.clear(); notesTokens.clear(); rows.clear(); documents.clear(); noteVersions.clear(); uncertainRemovals.clear(); invalidatedBooks.clear();
+      metadataTokens.clear(); pendingCoverBooks.clear(); notesTokens.clear(); summaryCoverage.clear(); sharedSummaries.clear(); rows.clear(); documents.clear(); noteVersions.clear(); uncertainRemovals.clear(); invalidatedBooks.clear();
     },
   };
   options.signal.addEventListener("abort", abort, { once: true });

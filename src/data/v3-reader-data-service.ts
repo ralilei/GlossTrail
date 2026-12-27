@@ -846,11 +846,37 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
     const initial = await observe?.(context);
     if (initial && !initial.ok) return preparationFailure(initial.error);
     const beforePending = initial?.value;
-    let loaded = beforePending ? okResult(context.operationId, beforePending.markdown) : await loadAggregate(intent.bookId, context);
     const newCreation = !reused;
-    // Only a fresh first materialization may use an explicitly missing Note.
-    const canInitialize = newCreation && document.annotations.length === 0
-      && !document.tombstones?.length && !loaded.ok && loaded.error.code === 'missing';
+    // Only first materialization can initialize a missing note. The pinned
+    // physical path is enough for an existence probe, never for a content read
+    // or a write. Keep the independent binding and Book checks on each side
+    // of the pending write and let the adapter recheck before publication.
+    const firstNote = newCreation && !document.annotations.length && !document.tombstones?.length;
+    const notePath = binding.value.notePath;
+    const loadCreationNote = async (mayBeAbsent: boolean): Promise<Result<AggregateView>> => {
+      const vault = dependencies.vaultAdapter;
+      if (!mayBeAbsent || !vault) return loadAggregate(intent.bookId, context);
+      let exists: Result<boolean>;
+      try {
+        exists = await vault.exists(notePath, context);
+      } catch (cause) {
+        return errorResult(context.operationId, createDomainError('failed', { cause }));
+      }
+      if (!isResult(exists) || exists.operationId !== context.operationId ||
+          (exists.ok && typeof exists.value !== 'boolean')) {
+        return errorResult(context.operationId, securityRejected('Invalid creation note existence result'));
+      }
+      if (context.signal.aborted) return errorResult(context.operationId, createDomainError('cancelled'));
+      if (!exists.ok) return errorResult(context.operationId, exists.error.code === 'missing'
+        ? createDomainError('failed', { cause: exists.error }) : exists.error);
+      if (!exists.value) return errorResult(context.operationId, createDomainError('missing'));
+      const existing = await loadAggregate(intent.bookId, context);
+      if (!existing.ok && existing.error.code === 'missing')
+        return conflict('Previously observed Markdown disappeared before creation');
+      return existing;
+    };
+    let loaded = beforePending ? okResult(context.operationId, beforePending.markdown) : await loadCreationNote(firstNote);
+    const canInitialize = firstNote && !loaded.ok && loaded.error.code === 'missing';
     if (!loaded.ok && !(loaded.error.code === 'missing' && canInitialize)) return preparationFailure(loaded.error);
     if (loaded.ok && (loaded.value.duplicateIds.size || (newCreation && lookupUnit(loaded.value, id).count > 0))) {
       return conflict('creation Markdown identity changed');
@@ -964,7 +990,7 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
       const atPatch = phaseResult?.value;
       loaded = atPatch
         ? okResult(context.operationId, atPatch.markdown)
-        : await loadAggregate(intent.bookId, context);
+        : await loadCreationNote(canInitialize);
 
       if (!loaded.ok && !(loaded.error.code === 'missing' && canInitialize)) {
         return partial(context, 'pending creation Markdown could not be loaded', loaded.error);
@@ -993,7 +1019,7 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
       // Only the original first materialization may treat a missing note as empty.
       const allowMissingFile = canInitialize && !loaded.ok && loaded.error.code === 'missing';
       if (!atPatch) {
-        loaded = await loadAggregate(intent.bookId, context);
+        loaded = await loadCreationNote(allowMissingFile);
         if (!loaded.ok && !(allowMissingFile && loaded.error.code === 'missing')) {
           return partial(context, 'pending creation Markdown disappeared before patch dispatch', loaded.error);
         }

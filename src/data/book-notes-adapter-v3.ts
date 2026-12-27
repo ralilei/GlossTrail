@@ -131,6 +131,7 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
   async function binding(
     bookId: BookId,
     ctx: OperationContext,
+    sample?: (book: BookDocumentV3, markdown?: Uint8Array) => void,
   ): Promise<Result<BookNoteBinding>> {
     if (!store.readBookNoteBinding) {
       return errorResult(
@@ -138,7 +139,7 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
         createDomainError("unsupported", { message: "read-only BookNotes ownership capability unavailable" }),
       );
     }
-    const result = await boundary(ctx, "BookNotes binding lookup", () => store.readBookNoteBinding!(bookId, ctx));
+    const result = await boundary(ctx, "BookNotes binding lookup", () => store.readBookNoteBinding!(bookId, ctx, sample));
     if (!result.ok) return errorResult(ctx.operationId, result.error);
 
     const validationError = validateBookNoteBinding(result.value);
@@ -261,7 +262,14 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     const result = await boundary(ctx, "paired BookNotes owner", () => store.readPairedNoteOwner!(bookId, ctx));
     if (!result.ok) return result;
     if (result.value === null) return okResult(ctx.operationId, null);
-    const { binding: owner, book } = result.value;
+    return readPairedMarkdown(result.value, bookId, ctx, phase);
+  };
+
+  async function readPairedMarkdown(
+    evidence: { binding: BookNoteBinding; book: BookDocumentV3 },
+    bookId: BookId, ctx: OperationContext, phase: "sample" | "verify",
+  ): Promise<Result<{ binding: BookNoteBinding; book: BookDocumentV3; markdown: Uint8Array }>> {
+    const { binding: owner, book } = evidence;
     if (validateBookNoteBinding(owner) || owner.bookId !== bookId || book.bookId !== bookId
       || owner.notePath !== `${locationPaths.V3_ROOT}/${book.note.path}`) {
       return errorResult(ctx.operationId, securityRejected("Paired BookNotes identity mismatch"));
@@ -276,13 +284,14 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
       return errorResult(ctx.operationId, createDomainError("missing", { message: "owned BookNotes file is missing" }));
     }
     return okResult(ctx.operationId, { book, binding: owner, markdown: active.value });
-  };
+  }
 
   async function observeSnapshot(
     bookId: BookId,
     ctx: OperationContext,
     withCoverage: boolean,
     paired = false,
+    opening?: { book: BookDocumentV3; binding: BookNoteBinding; markdown?: Uint8Array },
   ): Promise<Result<BookNoteMutationObservation | null>> {
     const readSnapshot = paired ? pairedSnapshot : store.readEmbeddedNoteSnapshot?.bind(store);
     if (!readSnapshot) return okResult(ctx.operationId, null);
@@ -294,7 +303,11 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
     // ownership lookups around the parse even when the bytes are familiar.
     const sample = paired || withCoverage || !slot?.last;
     const previous = previousParse(bookId, slot);
-    const firstResult = await readSnapshot(bookId, ctx, sample ? "sample" : "verify");
+    const firstResult = opening
+      ? opening.markdown === undefined
+        ? await readPairedMarkdown(opening, bookId, ctx, "sample")
+        : okResult(ctx.operationId, { ...opening, markdown: opening.markdown })
+      : await readSnapshot(bookId, ctx, sample ? "sample" : "verify");
     if (!firstResult.ok) return errorResult(ctx.operationId, firstResult.error);
     if (!firstResult.value) return okResult(ctx.operationId, null);
 
@@ -1086,7 +1099,8 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
       ) {
         const changes = watch.pending.splice(0);
         const initial = !watch.initialized;
-        const bindingResult = await binding(bookId, ctx);
+        let opening: { book: BookDocumentV3; markdown?: Uint8Array } | undefined;
+        const bindingResult = await binding(bookId, ctx, (book, markdown) => { opening = { book, markdown }; });
 
         if (watches.get(bookId) !== watch || watch.subscribers.size === 0) return;
         if (mutating(bookId)) {
@@ -1135,7 +1149,14 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
           if (!shouldLoad) {
             watch.authorityAvailable = true;
           } else {
-            const loadResult = await loadCaptured(bookId, ctx);
+            // The lookup just sampled this exact binding. Keep the independent
+            // verification after parsing and hashing, including on cache hits.
+            const snapshot = opening
+              ? await observeSnapshot(bookId, ctx, true, opening.markdown === undefined, { ...opening, binding: nextBinding })
+              : undefined;
+            const loadResult = snapshot && !snapshot.ok ? snapshot
+              : snapshot?.value ? okResult(ctx.operationId, snapshot.value.aggregate)
+              : await loadCaptured(bookId, ctx);
             if (watches.get(bookId) !== watch || watch.subscribers.size === 0) return;
             if (mutating(bookId)) {
               watch.pending.unshift(...changes);

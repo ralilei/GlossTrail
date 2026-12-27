@@ -200,6 +200,52 @@ describe("home/library real-service host", () => {
     f.host.ensureNotes([id]); await settle(); expect(f.service.queryBook).toHaveBeenCalledTimes(1);
     f.host.ensureNotes([id], true); await settle(); expect(f.service.queryBook).toHaveBeenCalledTimes(2);
   });
+  it("reuses a freshly loaded reader summary for the same exact BookNotes notification", async () => {
+    const f = fixture(); await f.host.refresh(); await settle();
+    f.host.ensureNotes([id]); await settle();
+    const receive = vi.mocked(f.service.subscribeBook!).mock.calls[0]![1];
+    f.documents[0] = { ...book(), revision: 2 };
+    const offered = projection(f.documents[0]);
+    offered.entries = [{ annotationId: "highlight-1", state: "consistent", entryHash: `sha256:${"c".repeat(64)}`, noteMarkdown: "New note" }];
+    receive({ bookId: id, payload: { kind: "refreshed", coverage: offered.coverage! } });
+    f.host.acceptReaderNoteSummary(offered);
+    f.host.ensureNotes([id]); await settle();
+    expect(f.service.queryBook).toHaveBeenCalledOnce();
+    expect(f.host.getSnapshot().books[0].notes).toEqual({ status: "ready", value: { highlights: 1, withNotes: 1 } });
+    expect(f.host.getBookDocument(id)).toEqual(f.documents[0]);
+    receive({ bookId: id, payload: { kind: "refreshed" } });
+    f.host.acceptReaderNoteSummary(offered);
+    f.host.ensureNotes([id]); await settle();
+    expect(f.service.queryBook).toHaveBeenCalledTimes(2);
+    expect(f.host.getSnapshot().books[0].notes).toEqual({ status: "ready", value: { highlights: 0, withNotes: 0 } });
+  });
+  it.each(["unknown", "different-note", "different-workspace", "explicit-refresh", "later-book", "other-book", "changed-source", "in-flight"] as const)(
+    "queries canonical notes when the reader coverage cannot settle %s", async variant => {
+      const f = fixture(); await f.host.refresh(); await settle();
+      f.host.ensureNotes([id]); await settle();
+      const receive = vi.mocked(f.service.subscribeBook!).mock.calls[0]![1];
+      f.documents[0] = { ...book(), revision: 2 };
+      const offered = projection(f.documents[0]);
+      receive({ bookId: id, payload: { kind: "refreshed", coverage: offered.coverage! } });
+      if (variant === "unknown") receive({ bookId: id, payload: { kind: "diagnostic", code: "failed" } });
+      if (variant === "different-note") receive({ bookId: id, payload: {
+        kind: "refreshed", coverage: { ...offered.coverage!, noteHash: `sha256:${"f".repeat(64)}` },
+      } });
+      if (variant === "different-workspace") offered.coverage!.workspaceId = "other-workspace";
+      if (variant === "other-book") offered.book = book("other-book");
+      if (variant === "changed-source") offered.book = { ...offered.book, source: { path: book().source.path, byteSize: 100, sha256: "b".repeat(64) } };
+      if (variant === "explicit-refresh") await f.host.refreshBook(id);
+      if (variant === "later-book") {
+        f.documents[0] = { ...book(), revision: 2, metadata: { ...book().metadata, title: "External edit" } };
+        await settle();
+      }
+      if (variant === "in-flight") f.host.ensureNotes([id]);
+      f.host.acceptReaderNoteSummary(offered);
+      f.host.ensureNotes([id]); await settle();
+      expect(f.service.queryBook).toHaveBeenCalledTimes(2);
+      expect(f.host.getSnapshot().books[0].notes).toEqual({ status: "ready", value: { highlights: 0, withNotes: 0 } });
+    },
+  );
   it("publishes a verified empty Markdown projection as a known zero-note state", async () => {
     const f = fixture(); await f.host.refresh(); await settle();
     f.host.ensureNotes([id]); await settle();

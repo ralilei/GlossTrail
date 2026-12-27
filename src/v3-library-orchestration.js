@@ -93,6 +93,23 @@ export function refreshG2BookRemovalViews(owner, bookId, workspaceId, service) {
     }
   });
 }
+export function offerG2LibraryNoteSummary(plugin, workspaceId, service, projection) {
+  if (!service || projection.coverage?.workspaceId !== workspaceId
+    || plugin._v3RuntimeState?.application?.readerDataService !== service
+    || plugin._v3WorkspaceId !== workspaceId) return;
+  try {
+    const leaves = plugin.app?.workspace?.getLeavesOfType?.(LIBRARY_VIEW_TYPE) ?? [];
+    for (const leaf of leaves) {
+      const view = leaf?.view;
+      if (view?.plugin === plugin && view._g2Service === service && view._g2HomeWorkspace === workspaceId) {
+        view._g2HomeHost?.acceptReaderNoteSummary(projection);
+      }
+    }
+  } catch (error) {
+    console.error("GlossTrail: could not share the current note summary with Library", error);
+  }
+}
+
 export function captureG2LibraryRefresh(plugin, workspaceId, service, owner = null) {
   const app = plugin.app, vault = app?.vault, runtime = plugin._v3RuntimeState;
   const current = () => {

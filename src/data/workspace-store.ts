@@ -2694,9 +2694,16 @@ export class V3WorkspaceStore implements WorkspaceStore {
     return okResult(context.operationId, valid.value);
   }
 
-  async readBookNoteBinding(bookId: BookId, ctx: OperationContext): Promise<Result<BookNoteBinding>> {
+  async readBookNoteBinding(bookId: BookId, ctx: OperationContext,
+    sample?: (book: BookDocumentV3, markdown?: Uint8Array) => void): Promise<Result<BookNoteBinding>> {
     const checked = await this.readBookNoteBindingEvidence(bookId, ctx);
-    return checked.ok ? okResult(checked.operationId, checked.value.binding) : checked;
+    if (!checked.ok) return checked;
+    // The notification can consume this first sample in the same refresh.
+    // Do not expose incomplete legacy evidence or keep it for a later event.
+    if (this.ownershipVersion === 2 || this.ownershipVersion === 3) {
+      sample?.(checked.value.book, checked.value.markdown);
+    }
+    return okResult(checked.operationId, checked.value.binding);
   }
 
   async readEmbeddedNoteSnapshot(

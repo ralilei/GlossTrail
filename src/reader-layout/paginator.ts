@@ -32,6 +32,7 @@ const EPSILON = 0.5;
 const SCROLL_BLOCK_EPSILON = 0.05;
 const SCROLL_DEBOUNCE_MS = 140;
 const MOBILE_STRIP_HOST = ".obe-v3-reader-modal, body.is-mobile";
+const MOBILE_UNPAGINATED_WIDTH = "calc(100% + 4096px)";
 
 function clipSize({ clip, container }: MountedChapter) {
   return {
@@ -162,6 +163,7 @@ export class Paginator implements ReaderLayoutEngine {
     }
 
     let initialSize: ReturnType<typeof clipSize> | undefined;
+    let measureMountedMobile = false;
     if (!reuse) {
       await yieldFrame(doc);
       if (!current()) return null;
@@ -176,10 +178,10 @@ export class Paginator implements ReaderLayoutEngine {
       this.chapter = chapter;
       this.bindScroll(chapter.clip);
       if (pagedBook) {
-        // Mobile strips resize to the occupied width. Keep the measurement
-        // after applying book styles there, so the first highlight doesn't
-        // have to reflow a long chapter. Desktop pages use the empty viewport.
-        if (!container.closest(MOBILE_STRIP_HOST)) initialSize = clipSize(chapter);
+        // Keep the first mobile measurement with the text attached to
+        // preserve Chromium's layout reuse on the first highlight.
+        measureMountedMobile = Boolean(container.closest(MOBILE_STRIP_HOST));
+        if (!measureMountedMobile) initialSize = clipSize(chapter);
         chapter.clip.append(chapter.flow);
       }
     }
@@ -193,6 +195,19 @@ export class Paginator implements ReaderLayoutEngine {
       );
     }
 
+    if (measureMountedMobile) {
+      // The clip is already sized by the host. A wider provisional text
+      // column reduces wrapping during the synchronous size read. Restore
+      // the original style before pagination and recheck the fitted viewport.
+      const { style } = chapter.flow;
+      const width = style.width;
+      style.width = MOBILE_UNPAGINATED_WIDTH;
+      try {
+        initialSize = clipSize(chapter);
+      } finally {
+        style.width = width;
+      }
+    }
     this.invalidateCaches();
     const settled = await this.measureAndLayout(chapter, settings, current, pageFrame, initialSize);
     if (!settled || !current()) return null;

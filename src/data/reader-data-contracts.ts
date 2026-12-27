@@ -1826,8 +1826,10 @@ export interface WorkspaceStore {
   readonly workspaceRoot?: string;
   /** Only after independent readback of the cleared setup locator and its confirmed binding. */
   finishWorkspaceInitialization?(locator: { root: string; operationId: string; workspaceId: string }, context: OperationContext): Promise<Result<JsonObject>>;
-  /** Optional for older/G2 implementations; never initializes or repairs storage. */
-  readBookNoteBinding?(bookId: BookId, context: OperationContext): Promise<Result<BookNoteBinding>>;
+  /** Optional for older/G2 implementations. Never initializes or repairs storage.
+   * The read-only sample is scoped to one refresh and never authorizes a write. */
+  readBookNoteBinding?(bookId: BookId, context: OperationContext,
+    sample?: (book: BookDocumentV3, markdown?: Uint8Array) => void): Promise<Result<BookNoteBinding>>;
   /** Foreground Book/Note publication only. True means a schema-1 marker was promoted. */
   promoteLegacyOwnershipForWrite?(context: OperationContext, expectedMarkerSha256?: string): Promise<Result<boolean>>;
   /** Owned bytes for one read-only semantic observation. Null selects the legacy read protocol, never a write grant. */

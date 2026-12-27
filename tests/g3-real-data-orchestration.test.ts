@@ -1144,6 +1144,52 @@ describe("ordinary highlight lost-reply recovery through a fresh G3 service", ()
 });
 
 describe("real Store + BookNotes + G3 joint mutation stages", () => {
+  const firstNoteFixture = async (absent = true) => {
+    const f = await schema1PairedFallbackCreationFixture(absent);
+    const service = createV3ReaderDataService({ workspaceStore: f.store, bookNotes: f.notes,
+      vaultAdapter: f.vault, publicationService: f.pub.publication, now: () => later });
+    return { ...f, service };
+  };
+
+  it.each([true, false])("preserves both files with the first note probe (absent=%s)", async absent => {
+    const run = async (probe: boolean) => {
+      const f = probe ? await firstNoteFixture(absent) : await schema1PairedFallbackCreationFixture(absent);
+      const result = await create(f);
+      expect(result).toMatchObject({ ok: true, value: { kind: "annotation-created", revision: 2 } });
+      expect(stages(f.vault)).toEqual([]);
+      return { result, book: readDocument(f.vault), markdown: f.vault.files.get(notePath)!,
+        reads: f.vault.calls.filter(c => c.method === "read").length };
+    };
+    const full = await run(false), probed = await run(true);
+    expect(probed.result).toEqual(full.result);
+    expect(probed.book).toEqual(full.book);
+    equalBytes(probed.markdown, full.markdown);
+    if (absent) expect(probed.reads).toBeLessThan(full.reads);
+    else expect(probed.reads).toBe(full.reads);
+  });
+
+  it.each(["missing-error", "disappeared", "arrived"] as const)(
+    "refuses to initialize a first note on an ambiguous existence check (%s)", async fault => {
+      const f = await firstNoteFixture();
+      const external = bytes("Unowned external note");
+      if (fault === "disappeared") f.vault.files.set(notePath, external);
+      let injected = false;
+      f.vault.hook = (call, phase) => {
+        if (injected || call.method !== "exists" || call.path !== notePath || phase !== "after") return;
+        injected = true;
+        if (fault === "missing-error") return createDomainError("missing");
+        if (fault === "arrived") f.vault.files.set(notePath, external);
+        else f.vault.files.delete(notePath);
+      };
+      expect(await create(f)).toMatchObject({ ok: false });
+      expect(injected).toBe(true);
+      if (fault === "arrived") equalBytes(f.vault.files.get(notePath)!, external);
+      else {
+        expect(f.vault.files.has(notePath)).toBe(false);
+        expect(readDocument(f.vault).revision).toBe(0);
+      }
+    });
+
   it.each([true, false])("reduces paired creation reads while preserving the exact result and files (first note=%s)", async first => {
     const run = async (joint: boolean) => {
       const f = await schema1PairedFallbackCreationFixture(first);

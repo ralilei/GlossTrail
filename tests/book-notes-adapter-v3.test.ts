@@ -427,6 +427,33 @@ describe("V3 mutation read cost", () => {
     } finally { digest.mockRestore(); end(); }
   });
 
+  it.each([false, true])("uses only two ownership samples per refresh and checks live Markdown (edit=%s)", async edit => {
+    const { notes, vault, original, store } = await noteFixture();
+    const listener = vi.fn();
+    const lookup = vi.spyOn(store, "readBookNoteBinding");
+    const off = notes.subscribe(bookId, listener);
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalledTimes(1));
+    await lookup.mock.results[0].value;
+    await settle();
+    try {
+      vault.calls.length = 0;
+      let changed = false;
+      vault.hook = (call, phase) => {
+        if (edit && !changed && phase === "after" && call.method === "read" && call.path === notePath) {
+          changed = true;
+          vault.files.set(notePath, bytes(decoder.decode(original).replace("Original note", "External note")));
+        }
+      };
+      vault.emit({ kind: "modify", path: notePath });
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(1));
+      expect(listener.mock.calls[0][0].payload).toMatchObject(edit
+        ? { kind: "diagnostic", code: "conflict" } : { kind: "refreshed", coverage: expect.any(Object) });
+      const reads = vault.calls.filter(call => call.method === "read").map(call => call.path);
+      expect(reads.filter(path => path === notePath)).toHaveLength(2);
+      expect(reads.filter(path => path === forwardClaimPath)).toHaveLength(4);
+    } finally { off(); }
+  });
+
   it("uses both verified paired Book samples for watched coverage and detects an edit between them", async () => {
     const f = await noteFixture();
     const off = f.notes.subscribe(bookId, vi.fn());

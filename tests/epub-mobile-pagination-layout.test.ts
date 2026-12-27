@@ -122,6 +122,38 @@ test("an empty structured publication keeps a usable first page and resets pagin
   } finally { pager.dispose(); host.remove(); }
 });
 
+test("measures mounted mobile prose with fewer line breaks and uses the rechecked viewport", async () => {
+  const pager = new Paginator();
+  const host = document.createElement("main");
+  host.className = "obe-reader-v2 obe-v3-reader-modal";
+  document.body.append(host);
+  const widths: string[] = [];
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function(this: HTMLElement) {
+    if (!this.classList.contains("obe-clip")) return 0;
+    const flow = this.querySelector<HTMLElement>(".obe-flow");
+    widths.push(flow?.style.width ?? "");
+    // The host changes width once after attaching the fitted column styles.
+    return widths.length === 1 ? 390 : 360;
+  });
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(640);
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation(fn => { queueMicrotask(() => fn(0)); return 1; });
+  const sections = [{ sourceHref: "sample.xhtml", text: "Sample paragraph", nodes: [
+    { kind: "element", tag: "p", children: [{ kind: "text", text: "Sample paragraph" }] },
+  ] }] as const;
+  try {
+    expect(await pager.build(host, sections, { readMode: "pages" }, 0)).toEqual([0, 1]);
+    expect(widths[0]).toBe("calc(100% + 4096px)");
+    expect(widths.slice(1).every(width => width !== widths[0])).toBe(true);
+    expect([pager.sw, pager.builtWidth, pager.flow?.style.width, pager.flow?.style.columnWidth])
+      .toEqual([360, 360, "308px", "308px"]);
+    expect(pager.flow?.querySelector("p")?.textContent).toBe("Sample paragraph");
+  } finally {
+    pager.dispose();
+    host.remove();
+    vi.restoreAllMocks();
+  }
+});
+
 test("a fitted page height only applies to its measured paged viewport", async () => {
   const pager = new Paginator(), host = document.createElement("main"), sections: [] = [];
   host.className = "obe-v3-reader-modal";
