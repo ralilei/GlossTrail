@@ -1,3 +1,5 @@
+import { createEl } from "./document-elements";
+import { isComposingKey } from "./keyboard-composition";
 import { appendSummary } from "./reader-actions/summary";
 import { setModalTitle } from "./modal-title";
 import { committedHighlightStatus, mobileSelectionCurrent, reflowDestination } from "./reader-continuation";
@@ -167,7 +169,8 @@ export function readerHost(value) {
 export function docOf(el) {
   const host = readerHost(el);
   if (host && host.nodeType === 9) return host;
-  return (host && host.ownerDocument) || (typeof document !== "undefined" ? document : null);
+  return host?.ownerDocument ?? (typeof activeDocument !== "undefined" ? activeDocument
+    : typeof window !== "undefined" ? window.document : null);
 }
 export function winOf(el) {
   const doc = docOf(el);
@@ -814,7 +817,7 @@ export const V3ReaderNoteSheet = class extends V3NoteEditor {
   constructor(reader, initial, onDone, readerTheme, closeOptions, entry) {
     super(initial, onDone, readerTheme, closeOptions);
     this.reader = reader; this.app = reader.app; this._entry = entry;
-    this.contentEl = reader.contentEl.ownerDocument.createElement("div");
+    this.contentEl = createEl(reader.contentEl.ownerDocument, "div");
     this.contentEl.className = "obe-reader-note-sheet";
     this.modalEl = this.contentEl;
     this.contentEl.hidden = true;
@@ -909,7 +912,7 @@ export const V3ReaderNoteSheet = class extends V3NoteEditor {
     const scope = new Scope(this.reader.scope || this.app.scope);
     const binding = scope.register(["Mod"], "Enter", (event) => {
       if (!this._isCurrent() || !this.contentEl.contains(doc.activeElement)) return;
-      if (event.isComposing || event.keyCode === 229 || this._composing) { event.stopPropagation(); return true; }
+      if (isComposingKey(event, this._composing)) { event.stopPropagation(); return true; }
       event.preventDefault(); event.stopPropagation();
       const field = this.contentEl.querySelector("textarea");
       if (!event.repeat && !this._closePrompt && field === doc.activeElement && event.target === field && !field.disabled && !field.readOnly) this.complete();
@@ -3674,7 +3677,7 @@ export function syncV3ReaderPanel(reader) {
   const target = contents || ({ toc: reader.tocPan, highlights: reader.hlPan, find: reader.findPan, settings: reader.settPan })[reader.panelOpen];
   if (!target) return;
   if (!contents && !target.querySelector(".obe-reader-panel-close")) {
-    const button = target.ownerDocument.createElement("button");
+    const button = createEl(target.ownerDocument, "button");
     button.type = "button";
     button.className = "obe-reader-panel-close";
     button.setAttribute("aria-label", uiText("Close panel"));
@@ -5810,7 +5813,7 @@ export function v3PopupButton(parent, mobile, label, action, options = {}) {
       "Change color": "palette", "Edit note": "note", "Add note": "note",
       "Remove note": "eraser", "Remove highlight": "trash-2", "Remove highlight and note": "trash-2" })[label];
     if (name) {
-      const icon = button.ownerDocument.createElement("span");
+      const icon = createEl(button.ownerDocument, "span");
       icon.className = "obe-ico"; icon.setAttribute("aria-hidden", "true");
       v3ReaderIcon(icon, name); button.prepend(icon);
     }
@@ -6699,7 +6702,7 @@ export async function renderV3HighlightMarks(reader, hostToken, session, generat
         const { node, startOffset, endOffset } = fragment;
         if (endOffset < node.length) node.splitText(endOffset);
         const text = startOffset > 0 ? node.splitText(startOffset) : node;
-        const mark = flow.ownerDocument.createElement("span");
+        const mark = createEl(flow.ownerDocument, "span");
         const details = V3_HIGHLIGHT_COLORS[target.entry.color] || V3_HIGHLIGHT_COLORS.yellow;
         mark.className = "obe-hl";
         mark.setAttribute("data-hl-id", target.entry.annotationId);
@@ -8131,7 +8134,7 @@ export async function renderV3BufferedHighlightMarks(reader) {
       if (node.parentElement?.closest("[data-obe-v3-highlight]")) continue;
       if (endOffset < node.length) node.splitText(endOffset);
       const text = startOffset ? node.splitText(startOffset) : node;
-      const mark = flow.ownerDocument.createElement("span");
+      const mark = createEl(flow.ownerDocument, "span");
       mark.className = "obe-hl obe-v3-highlight-pending";
       mark.setAttribute("data-obe-v3-pending-highlight", String(record.sequence));
       mark.setAttribute("data-hl-id", record.intent.annotationId);

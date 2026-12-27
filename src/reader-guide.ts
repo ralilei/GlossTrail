@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { setModalTitle } from "./modal-title";
 import { Modal, type App } from "obsidian";
 import { getUiLocale, onUiLocaleChange, uiText } from "./i18n";
@@ -39,24 +40,24 @@ export class ReaderGuideModal extends Modal {
     const doc = contentEl.ownerDocument;
     modalEl.classList.add("obe-reader-guide-modal");
 
-    const root = doc.createElement("div");
+    const root = createEl(doc, "div");
     root.className = "obe-reader-guide";
-    const navigation = doc.createElement("nav");
+    const navigation = createEl(doc, "nav");
     navigation.className = "obe-reader-guide-nav";
-    const close = doc.createElement("button");
+    const close = createEl(doc, "button");
     close.type = "button";
     close.className = "obe-reader-guide-close";
     close.addEventListener("click", () => this.close());
     root.append(navigation);
 
     const sections = readerGuideCopy.en.sections.map(() => {
-      const entry = doc.createElement("button");
+      const entry = createEl(doc, "button");
       entry.type = "button";
       navigation.append(entry);
-      const section = doc.createElement("section");
-      const title = doc.createElement("h2");
+      const section = createEl(doc, "section");
+      const title = createEl(doc, "h2");
       title.tabIndex = -1;
-      const first = doc.createElement("p"), second = doc.createElement("p");
+      const first = createEl(doc, "p"), second = createEl(doc, "p");
       section.append(title, first, second);
       entry.addEventListener("click", () => {
         if (!this.owner.isCurrent()) { this.close(); return; }

@@ -448,7 +448,10 @@ async function rasterDataUrl(bytes: Uint8Array, mime: string): Promise<string> {
     }
     parts.push(asciiDecoder.decode(used === ascii.length ? ascii : ascii.subarray(0, used)));
     // Yield after each MiB of encoded output, even if only the padded tail remains.
-    if ((parts.length - 1) % 64 === 0 && i < bytes.length) await new Promise(resolve => setTimeout(resolve, 0));
+    if ((parts.length - 1) % 64 === 0 && i < bytes.length) {
+      const scheduler = typeof window === "undefined" ? { setTimeout } : window;
+      await new Promise(resolve => scheduler.setTimeout(resolve, 0));
+    }
   }
   if (i < bytes.length) {
     const a = bytes[i], b = bytes[i + 1] ?? 0;

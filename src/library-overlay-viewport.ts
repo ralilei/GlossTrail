@@ -1,9 +1,5 @@
 import { LIBRARY_HOST_BOTTOM_INSET } from "./library-mobile-insets";
 
-export function isLibraryComposingKey(event: KeyboardEvent, composing: boolean): boolean {
-  return composing || event.isComposing || event.keyCode === 229;
-}
-
 export function mountLibraryOverlayViewport(
   root: HTMLElement,
   host: HTMLElement,

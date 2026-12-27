@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { createReaderSheetUi } from "./reader-ui";
 import { isolateReaderSettingsBackground } from "./reader-settings-overlay";
 import {
@@ -40,7 +41,7 @@ export function createReaderSettingsUi(options: ReaderSettingsUiOptions): Reader
   const root = options.root, doc = root.ownerDocument, win = doc.defaultView;
   const text = options.uiText, id = `obe-settings-${++nextSettingsId}`;
   function make<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
-    const node = doc.createElement(tag);
+    const node = createEl(doc, tag);
     node.className = style;
     if (parent) parent.append(node);
     return node;

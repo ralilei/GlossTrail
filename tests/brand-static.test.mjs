@@ -5,7 +5,14 @@ import { readFile } from 'node:fs/promises';
 const text = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('active static surfaces use the manifest display name without reusing old hero artwork', async () => {
-  const [manifest, readme, preview, notice] = await Promise.all(['manifest.json', 'README.md', 'preview/index.html', 'NOTICE.md'].map(text));
+  const [manifest, preview, notice] = await Promise.all(['manifest.json', 'preview/index.html', 'NOTICE.md'].map(text));
+  const filenames = ['README.md', 'README.zh-CN.md', 'README.ru.md'];
+  const sections = await Promise.all(filenames.map(text));
+  const readme = sections.join('\n');
+  assert.match(sections[0], /GlossTrail is an EPUB reader for Obsidian/);
+  for (const section of sections) {
+    for (const file of filenames) assert.ok(section.includes(`](${file})`));
+  }
   const { id, name, description, isDesktopOnly } = JSON.parse(manifest);
   assert.equal(id, 'glosstrail');
   assert.equal(name, 'GlossTrail');
@@ -16,7 +23,7 @@ test('active static surfaces use the manifest display name without reusing old h
   const migration = await text('MIGRATION.md');
   const guides = migration.split(/^<a id="[^"]+"><\/a>$/m).slice(1);
   assert.equal(guides.length, 3);
-  const sections = readme.split(/^<a id="[^"]+"><\/a>$/m).slice(1);
+
   assert.equal(sections.length, 3);
   for (const [index, section] of sections.entries()) {
     const anchor = ['en', 'zh-cn', 'ru'][index];

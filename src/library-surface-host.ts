@@ -1,6 +1,7 @@
 import { setModalTitle } from "./modal-title";
 import type { Menu, Modal, Scope } from "obsidian";
-import { isLibraryComposingKey, mountLibraryOverlayViewport } from "./library-overlay-viewport";
+import { mountLibraryOverlayViewport } from "./library-overlay-viewport";
+import { isComposingKey } from "./keyboard-composition";
 import { createReaderSheetUi, type ReaderSheetUi } from "./reader-ui";
 
 export interface LibrarySurfaceHandle {
@@ -124,7 +125,7 @@ export function createLibrarySurfaceHost(options: HostOptions): LibrarySurfaceHo
       };
       const handleEscape = (event: KeyboardEvent) => {
         if (event.defaultPrevented || !canUse()) return;
-        if (request.onEscape?.(event) || isLibraryComposingKey(event, false)) {
+        if (request.onEscape?.(event) || isComposingKey(event, false)) {
           event.stopPropagation();
           return;
         }
@@ -265,7 +266,7 @@ export function createLibrarySurfaceHost(options: HostOptions): LibrarySurfaceHo
 
       const retire = () => handle.close(false);
       const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== "Escape" || isLibraryComposingKey(event, false)) return;
+        if (event.key !== "Escape" || isComposingKey(event, false)) return;
         if (!hidden && canSelect()) {
           event.preventDefault();
           event.stopPropagation();

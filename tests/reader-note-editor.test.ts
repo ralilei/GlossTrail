@@ -5,6 +5,8 @@ import { combinedRuntimeSource as source } from "./helpers/runtime-sources";
 import * as readerUi from "../src/reader-ui";
 import { setSdkIcon } from "./helpers/obsidian-icons";
 import { activeTocItemIndex } from "../src/epub-toc";
+import { isComposingKey } from "../src/keyboard-composition";
+import { createEl } from "../src/document-elements";
 
 const file = ts.createSourceFile("main.js", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 function statement(name: string): string {
@@ -89,7 +91,7 @@ function shortcutHost(mac = false) {
 }
 function implementations() {
   const dependencies: Record<string, any> = {
-    Modal: SdkModal, Scope: ShortcutScope, uiText: (key: string) => key, setIcon: setSdkIcon,
+    Modal: SdkModal, Scope: ShortcutScope, isComposingKey, createEl, uiText: (key: string) => key, setIcon: setSdkIcon,
     createReaderSheetUi: Reflect.get(readerUi, "createReaderSheetUi"),
     subscribeUiLocale: () => () => {}, applyReaderOverlayTheme: vi.fn(),
     autoFocus: (element: HTMLElement) => element.focus(), blurOnTapOutside: vi.fn(),
@@ -574,7 +576,7 @@ describe("note-specific shared editor and Reader-owned sheet", () => {
     const dependencies = { uiText: (key: string) => key, window,
       isV3ReaderMode: Function("V3_VIEW_TYPE", `${statement("isV3ReaderMode")}; return isV3ReaderMode;`)("reader-v3"),
       v3HostIsCurrent: Function(`${statement("v3HostIsCurrent")}; return v3HostIsCurrent;`)(),
-      createReaderSheetUi: readerUi.createReaderSheetUi, v3ReaderIcon: implementations().v3ReaderIcon, activeTocItemIndex,
+      createReaderSheetUi: readerUi.createReaderSheetUi, v3ReaderIcon: implementations().v3ReaderIcon, activeTocItemIndex, isComposingKey, createEl,
       blockTexts: () => [], searchBlocks: search, clearFoundIn: vi.fn(), markFoundIn: vi.fn(),
       invokeV3UiAction: (action: () => unknown) => action(), v3ActionButton: vi.fn() };
     const build = Function(...Object.keys(dependencies), `${["makeEl", "tocSpreadForBlock", "v3FindResultContext", "buildFindPanelFor"].map(statement).join("\n")}; return buildFindPanelFor;`)(...Object.values(dependencies));
@@ -591,7 +593,7 @@ describe("note-specific shared editor and Reader-owned sheet", () => {
   });
   it("popup non-color actions delegate canonical Lucide names without losing labels or selection mousedown protection", () => {
     const icons = vi.fn(setSdkIcon), invoke = (action: () => unknown) => action();
-    const make = Function("setIcon", "uiText", "invokeV3UiAction", `${["v3ReaderIcon", "v3ActionButton", "v3PopupButton"].map(statement).join("\n")}; return v3PopupButton;`)(icons, (key: string) => key, invoke);
+    const make = Function("setIcon", "uiText", "invokeV3UiAction", "createEl", `${["v3ReaderIcon", "v3ActionButton", "v3PopupButton"].map(statement).join("\n")}; return v3PopupButton;`)(icons, (key: string) => key, invoke, createEl);
     const parent = document.createElement("div"); document.body.append(parent);
     for (const [label, icon] of [["Back", "undo-2"], ["Highlight", "highlighter"], ["Choose color", "palette"], ["Note", "notebook-pen"],
       ["Change color", "palette"], ["Edit note", "notebook-pen"], ["Add note", "notebook-pen"], ["Remove note", "eraser"],

@@ -1,7 +1,8 @@
+import { createEl } from "./document-elements";
 import type { NotImportedScanIssueKind, NotImportedScanResult, NotImportedScanRow } from "./not-imported-scan";
 import { homeLibraryImportDirectoryIssueFrom, homeLibraryImportDirectoryIssueText } from "./home-library-import-issue";
 import { revalidateHomeLibrarySource, resolveHomeLibrarySource, snapshotHomeLibrarySource } from "./home-library-source-selection";
-import { isLibraryComposingKey } from "./library-overlay-viewport";
+import { isComposingKey } from "./keyboard-composition";
 import type { LibrarySurfaceHandle, LibrarySurfaceHost } from "./library-surface-host";
 
 export type HomeLibraryImportOutcome = boolean;
@@ -84,15 +85,15 @@ export function createHomeLibraryVaultDrawer(options: HomeLibraryVaultDrawerOpti
   const completedKeys = new Set<string>();
   const instanceId = ++nextVaultDrawerId;
 
-  const host = doc.createElement("div");
+  const host = createEl(doc, "div");
   host.className = "obe-home-library-vault-drawer-host";
   host.hidden = true;
-  const dialog = doc.createElement("section");
+  const dialog = createEl(doc, "section");
   dialog.className = "obe-home-library-vault-drawer";
   host.append(dialog);
 
   function make<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement, value?: string): HTMLElementTagNameMap[K] {
-    const node = doc.createElement(tag); if (cls) node.className = cls;
+    const node = createEl(doc, tag); if (cls) node.className = cls;
     if (value !== undefined) node.textContent = value;
     parent.append(node); return node;
   }
@@ -590,7 +591,7 @@ export function createHomeLibraryVaultDrawer(options: HomeLibraryVaultDrawerOpti
       onOpen() { void scanNow(); closeButton.focus({ preventScroll: true }); },
       onClose(restore) { if (ownerEpoch === visit) finishClose(restore); },
       onEscape(event) {
-        if (isLibraryComposingKey(event, composing)) return true;
+        if (isComposingKey(event, composing)) return true;
         if (mobile && doc.activeElement === search) { event.preventDefault(); hideKeyboard(); return true; }
         if (busy) { event.preventDefault(); return true; }
         return false;
@@ -667,7 +668,7 @@ export function createHomeLibraryVaultDrawer(options: HomeLibraryVaultDrawerOpti
   function hideKeyboard() { search.blur(); }
   function keydown(event: KeyboardEvent) {
     if (!current() || event.target !== search || event.key !== "Enter") return;
-    if (isLibraryComposingKey(event, composing)) { event.stopPropagation(); return; }
+    if (isComposingKey(event, composing)) { event.stopPropagation(); return; }
     if (mobile) { event.preventDefault(); event.stopPropagation(); hideKeyboard(); }
   }
   function updateQuery() {

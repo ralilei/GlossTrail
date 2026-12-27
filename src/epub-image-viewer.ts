@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { isolateReaderSettingsBackground } from './reader-settings-overlay';
 
 export interface EpubImageViewerOptions {
@@ -26,7 +27,7 @@ export function createEpubImageViewer(options: EpubImageViewerOptions): EpubImag
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K] => {
-    const element = doc.createElement(tag);
+    const element = createEl(doc, tag);
     element.className = className;
     return element;
   };

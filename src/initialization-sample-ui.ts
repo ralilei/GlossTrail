@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { getIntlLocale, onUiLocaleChange, uiText } from "./i18n";
 import type { Result } from "./data/contracts";
 import { BUNDLED_SAMPLE, BUNDLED_SAMPLE_THUMBNAIL, type SampleAddition, type SampleResume } from "./initialization-sample";
@@ -19,13 +20,13 @@ export interface SampleUiHost {
 const text = (key: string, ...args: unknown[]) => uiText(key, ...args);
 
 export function appendSampleDescription(parent: HTMLElement) {
-  const doc = parent.ownerDocument, image = doc.createElement("img");
+  const doc = parent.ownerDocument, image = createEl(doc, "img");
   image.className = "obe-initialization-sample-cover";
   image.src = BUNDLED_SAMPLE_THUMBNAIL; image.alt = text("{0} cover", BUNDLED_SAMPLE.title); image.width = 48; image.height = 72; parent.append(image);
-  const info = doc.createElement("div"); info.className = "obe-initialization-sample-info"; parent.append(info);
-  const title = doc.createElement("p"); title.textContent = text("{0} · {1} · Simplified Chinese EPUB", BUNDLED_SAMPLE.title, BUNDLED_SAMPLE.author); info.append(title);
-  const details = doc.createElement("details"), summary = doc.createElement("summary"); summary.textContent = text("Sample source and resource details"); details.append(summary);
-  const body = doc.createElement("p");
+  const info = createEl(doc, "div"); info.className = "obe-initialization-sample-info"; parent.append(info);
+  const title = createEl(doc, "p"); title.textContent = text("{0} · {1} · Simplified Chinese EPUB", BUNDLED_SAMPLE.title, BUNDLED_SAMPLE.author); info.append(title);
+  const details = createEl(doc, "details"), summary = createEl(doc, "summary"); summary.textContent = text("Sample source and resource details"); details.append(summary);
+  const body = createEl(doc, "p");
   body.textContent = text("An original short story about a river bend and an autumn visit, written for GlossTrail with AI assistance. The cover, thumbnail, and illustration are drawn offline from geometric shapes. Edition {0} · {1} bytes.", BUNDLED_SAMPLE.contentVersion, BUNDLED_SAMPLE.byteSize.toLocaleString(getIntlLocale()));
   details.append(body);
   info.append(details);
@@ -35,10 +36,10 @@ export function appendSampleDescription(parent: HTMLElement) {
  * is created only for manual use; the initialization form supplies its one live
  * reporter. Closing the UI cancels navigation, not a dispatched ordinary import. */
 export function mountSampleUi(parent: HTMLElement, host: SampleUiHost, options: { automatic?: boolean; report?: (key: string, ...args: unknown[]) => void } = {}) {
-  const doc = parent.ownerDocument, root = doc.createElement("section"); root.className = "obe-initialization-sample-process"; parent.append(root);
+  const doc = parent.ownerDocument, root = createEl(doc, "section"); root.className = "obe-initialization-sample-process"; parent.append(root);
   let disposed = false, busy = false, opening = false, entering = false, revision = 0, bookId: string | null = null, auto = options.automatic === true;
   const current = (version = revision) => !disposed && root.isConnected && host.isCurrent() && revision === version;
-  const ownStatus = options.report ? null : doc.createElement("p");
+  const ownStatus = options.report ? null : createEl(doc, "p");
   if (ownStatus) { ownStatus.setAttribute("role", "status"); ownStatus.setAttribute("aria-live", "polite"); ownStatus.setAttribute("aria-atomic", "true"); root.append(ownStatus); }
   let statusKey = "", statusArgs: unknown[] = [];
   const report = (key: string, ...args: unknown[]) => {
@@ -46,10 +47,10 @@ export function mountSampleUi(parent: HTMLElement, host: SampleUiHost, options: 
     statusKey = key; statusArgs = args;
     if (ownStatus) ownStatus.textContent = text(key, ...args); else options.report!(key, ...args);
   };
-  const controls = doc.createElement("div"); controls.className = "obe-initialization-sample-actions"; root.append(controls);
+  const controls = createEl(doc, "div"); controls.className = "obe-initialization-sample-actions"; root.append(controls);
   const buttonRecords = new Map<HTMLButtonElement, { key: string; args: unknown[] }>();
   const button = (key: string, action: () => void, ...args: unknown[]) => {
-    const node = doc.createElement("button"); node.type = "button"; node.addEventListener("click", () => { if (current() && !entering && root.contains(node) && !node.disabled) action(); });
+    const node = createEl(doc, "button"); node.type = "button"; node.addEventListener("click", () => { if (current() && !entering && root.contains(node) && !node.disabled) action(); });
     buttonRecords.set(node, { key, args }); node.textContent = text(key, ...args); controls.append(node); return node;
   };
   let addKey = "Add a sample book", openKey = "Open sample book", openButton: HTMLButtonElement | null = null;

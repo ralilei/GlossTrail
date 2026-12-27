@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import {
   getLanguage as getObsidianLanguage,
   requestUrl as obsidianRequestUrl,
@@ -153,7 +154,7 @@ export class ClipboardController implements ClipboardPort {
   async copyText(text: string, options: ClipboardOptions = {}): Promise<boolean> {
     // A popout owns its permissions, focused control and selection. A closed or
     // replaced owner must never redirect an in-flight copy to another window.
-    const owner = options.document;
+    const owner = options.document ?? (typeof activeDocument === "undefined" ? undefined : activeDocument);
     const view = owner?.defaultView;
     const active = (): boolean => {
       try {
@@ -193,7 +194,7 @@ export class ClipboardController implements ClipboardPort {
         // Continue through the local copy fallback when the asynchronous API rejects.
       }
     }
-    const ownerDocument = owner ?? (typeof document === "undefined" ? undefined : document);
+    const ownerDocument = owner ?? (typeof window === "undefined" ? undefined : window.document);
     if (!current() || !ownerDocument?.body) return false;
     const previousFocus = isHtmlElement(ownerDocument.activeElement) ? ownerDocument.activeElement : null;
     const previousRanges: Range[] = [];
@@ -207,7 +208,7 @@ export class ClipboardController implements ClipboardPort {
       return false;
     }
 
-    const temporary = ownerDocument.createElement("textarea");
+    const temporary = createEl(ownerDocument, "textarea");
     temporary.className = "obe-clipboard-fallback";
     temporary.value = text;
     // HTML normalizes CRLF and CR to LF. Selection offsets use the field value.
@@ -235,6 +236,8 @@ export class ClipboardController implements ClipboardPort {
       temporary.select();
       temporary.setSelectionRange(0, fallbackText.length);
       // Synchronous focus/select handlers can move the selection to another field.
+      // Some embedded WebViews expose the async clipboard API but deny access.
+      // The selected-text copy command keeps the explicit Copy action available there.
       if (ownsText()) copied = ownerDocument.execCommand?.("copy") === true;
     } catch {
       copied = false;

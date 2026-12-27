@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import { Modal, type App } from "obsidian";
 import type {
   NoteEditorCloseChoice,
@@ -154,23 +155,23 @@ export class NoteEditorHost extends Modal implements NoteEditorHostContract {
     this.closingPrompt = false;
     this.contentEl.replaceChildren();
     this.contentEl.classList.add("obe-note-editor");
-    const title = this.contentEl.ownerDocument.createElement("h2");
+    const title = createEl(this.contentEl.ownerDocument, "h2");
     title.className = "obe-note-editor-title";
     title.textContent = this.text("note.title", "Highlight note");
-    const helper = this.contentEl.ownerDocument.createElement("p");
+    const helper = createEl(this.contentEl.ownerDocument, "p");
     helper.className = "obe-note-editor-hint";
     helper.textContent = this.text("note.shortcutHint", "Use Ctrl/Cmd + Enter to save.");
-    const body = this.contentEl.ownerDocument.createElement("div");
+    const body = createEl(this.contentEl.ownerDocument, "div");
     body.className = "obe-note-editor-body";
-    const textarea = this.contentEl.ownerDocument.createElement("textarea");
+    const textarea = createEl(this.contentEl.ownerDocument, "textarea");
     textarea.className = "obe-note-editor-textarea";
     textarea.value = value;
     textarea.setAttribute("aria-label", this.text("note.label", "Comment"));
     textarea.rows = 6;
-    const status = this.contentEl.ownerDocument.createElement("div");
+    const status = createEl(this.contentEl.ownerDocument, "div");
     status.className = "obe-note-editor-status";
     status.setAttribute("aria-live", "polite");
-    const actions = this.contentEl.ownerDocument.createElement("div");
+    const actions = createEl(this.contentEl.ownerDocument, "div");
     actions.className = "obe-note-editor-actions";
     const save = this.button("note.save", "Save", "check", () => { void this.complete(); });
     const cancel = this.button("note.cancel", "Cancel", "x", () => this.close());
@@ -203,13 +204,13 @@ export class NoteEditorHost extends Modal implements NoteEditorHostContract {
   private showExitPrompt(): void {
     this.closingPrompt = true;
     this.contentEl.replaceChildren();
-    const title = this.contentEl.ownerDocument.createElement("h2");
+    const title = createEl(this.contentEl.ownerDocument, "h2");
     title.className = "obe-note-editor-title";
     title.textContent = this.text("note.exitTitle", "Unsaved changes");
-    const message = this.contentEl.ownerDocument.createElement("p");
+    const message = createEl(this.contentEl.ownerDocument, "p");
     message.className = "obe-note-editor-hint";
     message.textContent = this.text("note.exitPrompt", "Save your changes before closing?");
-    const actions = this.contentEl.ownerDocument.createElement("div");
+    const actions = createEl(this.contentEl.ownerDocument, "div");
     actions.className = "obe-note-editor-actions obe-note-editor-exit-actions";
     actions.append(
       this.choiceButton("note.saveAndClose", "Save and close", "save-and-close"),
@@ -223,7 +224,7 @@ export class NoteEditorHost extends Modal implements NoteEditorHostContract {
   }
 
   private choiceButton(key: string, fallback: string, choice: NoteEditorCloseChoice): HTMLButtonElement {
-    const button = this.contentEl.ownerDocument.createElement("button");
+    const button = createEl(this.contentEl.ownerDocument, "button");
     button.type = "button";
     button.className = "obe-note-editor-choice";
     button.textContent = this.text(key, fallback);
@@ -313,7 +314,7 @@ export class NoteEditorHost extends Modal implements NoteEditorHostContract {
   }
 
   private button(key: string, fallback: string, icon: string, action: () => void): HTMLButtonElement {
-    const button = this.contentEl.ownerDocument.createElement("button");
+    const button = createEl(this.contentEl.ownerDocument, "button");
     button.type = "button";
     button.className = "obe-note-editor-button";
     button.setAttribute("aria-label", this.text(key, fallback));

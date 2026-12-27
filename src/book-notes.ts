@@ -92,7 +92,7 @@ interface CachedNote extends NoteSnapshot {
 }
 
 export async function noteRevision(markdown: string): Promise<string> {
-  const subtle = globalThis.crypto?.subtle;
+  const subtle = typeof crypto === "undefined" ? undefined : crypto.subtle;
   if (subtle) {
     const digest = await subtle.digest("SHA-256", new TextEncoder().encode(markdown));
     return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");

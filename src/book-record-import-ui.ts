@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { archiveFileSource } from "./backup-restore-ui";
 import { isResult, type DomainError, type OperationContext, type Result } from "./data/contracts";
 import type { BookSourceTarget } from "./data/library-source-recovery";
@@ -117,20 +118,20 @@ export function mountBookRecordImport(container: HTMLElement, target: BookSource
     if (!dispatched) throw new Error("The Backup task did not execute the reading-record operation");
     return checked(result, dispatched);
   };
-  const body = doc.createElement("div"), footer = doc.createElement("div");
+  const body = createEl(doc, "div"), footer = createEl(doc, "div");
   body.className = backupReview ? "obe-g2-dialog-body obe-v3-backup-record-review-body" : "obe-g2-dialog-body";
   footer.className = backupReview ? "obe-v3-backup-record-footer" : "obe-g2-dialog-footer";
-  const help = doc.createElement("p"), status = doc.createElement("p"), summary = doc.createElement("p");
+  const help = createEl(doc, "p"), status = createEl(doc, "p"), summary = createEl(doc, "p");
   help.className = "obe-g2-dialog-intro";
   help.textContent = uiText("Import reading records for {0} into this book without replacing its EPUB or changing the library shelf. Existing records are kept unless you explicitly confirm replacement.", owner.title);
   status.className = backupReview ? "obe-g2-dialog-status obe-v3-backup-record-status" : "obe-g2-dialog-status";
   status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite"); status.setAttribute("aria-atomic", "true");
-  const vault = doc.createElement("select"), upload = doc.createElement("input"), selected = doc.createElement("select");
-  const vaultLabel = doc.createElement("div"), fileLabel = doc.createElement("div"), candidateLabel = doc.createElement("label");
+  const vault = createEl(doc, "select"), upload = createEl(doc, "input"), selected = createEl(doc, "select");
+  const vaultLabel = createEl(doc, "div"), fileLabel = createEl(doc, "div"), candidateLabel = createEl(doc, "label");
   vaultLabel.className = fileLabel.className = candidateLabel.className = "obe-g2-dialog-label";
   vault.setAttribute("aria-label", uiText("Choose a Vault backup"));
   vaultLabel.append(vault);
-  const pickZip = doc.createElement("button"), fileName = doc.createElement("span");
+  const pickZip = createEl(doc, "button"), fileName = createEl(doc, "span");
   pickZip.type = "button"; pickZip.textContent = uiText("Choose external backup ZIP");
   upload.hidden = true; fileName.className = "obe-g2-record-import-file-name";
   fileName.id = `obe-record-import-file-${crypto.randomUUID()}`;
@@ -147,16 +148,16 @@ export function mountBookRecordImport(container: HTMLElement, target: BookSource
   upload.type = "file"; upload.accept = ".zip";
   summary.className = "obe-g2-dialog-summary"; summary.id = `obe-g2-record-import-summary-${crypto.randomUUID()}`;
   selected.setAttribute("aria-describedby", summary.id);
-  const comparison = doc.createElement("div");
+  const comparison = createEl(doc, "div");
   comparison.className = backupReview ? "obe-g2-record-import-comparison obe-v3-backup-record-comparison" : "obe-g2-record-import-comparison";
   comparison.id = `${summary.id}-comparison`; comparison.hidden = true;
   const option = (select: HTMLSelectElement, value: string, title: string, disabled = false) => {
-    const item = doc.createElement("option"); item.textContent = title; item.value = value; item.disabled = disabled; select.append(item);
+    const item = createEl(doc, "option"); item.textContent = title; item.value = value; item.disabled = disabled; select.append(item);
   };
   const candidateIsSelectable = (candidate: BookRecordImportCandidate) => Boolean(candidate.alreadyCurrent || candidate.token ||
     (owner.replace && candidate.replacement?.token));
   option(vault, "", uiText("Checking Vault backups…"));
-  const commit = doc.createElement("button"), replace = doc.createElement("button"), fill = doc.createElement("button"), continueAction = doc.createElement("button");
+  const commit = createEl(doc, "button"), replace = createEl(doc, "button"), fill = createEl(doc, "button"), continueAction = createEl(doc, "button");
   commit.type = replace.type = fill.type = continueAction.type = "button"; commit.dataset.action = "commit-record-import";
   replace.dataset.action = "replace-records"; fill.dataset.action = "fill-missing-records"; continueAction.dataset.action = "continue-record-import";
   commit.className = "obe-g2-dialog-primary";
@@ -166,13 +167,13 @@ export function mountBookRecordImport(container: HTMLElement, target: BookSource
   replace.textContent = uiText("Use backup to replace this book's reading records"); replace.hidden = true;
   fill.textContent = uiText("Restore only missing reading records"); fill.hidden = true;
   continueAction.textContent = uiText("Continue reading-record import"); continueAction.hidden = true;
-  const sources = doc.createElement("div"); sources.className = "obe-g2-dialog-source-grid";
+  const sources = createEl(doc, "div"); sources.className = "obe-g2-dialog-source-grid";
   if (fixed) {
-    const label = doc.createElement("p"); label.className = "obe-g2-record-import-file-name"; label.textContent = fixed.label;
+    const label = createEl(doc, "p"); label.className = "obe-g2-record-import-file-name"; label.textContent = fixed.label;
     sources.append(label);
   } else sources.append(vaultLabel, fileLabel, fileName);
-  const actions = doc.createElement("div"); actions.className = "obe-g2-dialog-actions";
-  const cancelImport = doc.createElement("button");
+  const actions = createEl(doc, "div"); actions.className = "obe-g2-dialog-actions";
+  const cancelImport = createEl(doc, "button");
   cancelImport.type = "button";
   cancelImport.className = backupReview ? "obe-g2-dialog-secondary obe-v3-backup-record-cancel" : "obe-g2-dialog-secondary";
   cancelImport.textContent = uiText("Cancel"); cancelImport.dataset.action = "cancel-record-import";
@@ -180,8 +181,8 @@ export function mountBookRecordImport(container: HTMLElement, target: BookSource
     if (!current() || busy || (!backupReview && confirmingReplacement) || cancelImport.hidden) return;
     owner.close();
   };
-  const confirmation = doc.createElement("section"), confirmationTitle = doc.createElement("h3"), confirmationText = doc.createElement("p");
-  const cancelReplacement = doc.createElement("button"), confirmReplacement = doc.createElement("button");
+  const confirmation = createEl(doc, "section"), confirmationTitle = createEl(doc, "h3"), confirmationText = createEl(doc, "p");
+  const cancelReplacement = createEl(doc, "button"), confirmReplacement = createEl(doc, "button");
   confirmation.className = "obe-g2-record-import-confirmation"; confirmation.hidden = true;
   confirmation.setAttribute("role", "alertdialog");
   confirmationTitle.id = `${summary.id}-replace-title`; confirmationText.id = `${summary.id}-replace-description`;
@@ -192,17 +193,17 @@ export function mountBookRecordImport(container: HTMLElement, target: BookSource
   confirmationText.className = "obe-g2-record-import-confirmation-text";
   const reviewWarning = confirmationText.cloneNode(true) as HTMLParagraphElement;
   reviewWarning.classList.add("obe-v3-backup-record-warning"); reviewWarning.hidden = true;
-  const confirmationActions = doc.createElement("div"); confirmationActions.className = "obe-g2-dialog-actions";
+  const confirmationActions = createEl(doc, "div"); confirmationActions.className = "obe-g2-dialog-actions";
   cancelReplacement.type = confirmReplacement.type = "button";
   cancelReplacement.className = "obe-g2-dialog-secondary"; confirmReplacement.className = "obe-g2-dialog-danger";
   cancelReplacement.textContent = uiText("Cancel"); confirmReplacement.textContent = uiText("Confirm replacement");
   cancelReplacement.dataset.action = "cancel-replace-records";
   confirmReplacement.dataset.action = "confirm-replace-records";
   confirmationActions.append(cancelReplacement, confirmReplacement);
-  const warningBody = doc.createElement("div"), warning = doc.createElement("div"), confirmFooter = doc.createElement("div");
+  const warningBody = createEl(doc, "div"), warning = createEl(doc, "div"), confirmFooter = createEl(doc, "div");
   warningBody.className = "obe-g2-dialog-body"; warning.className = "obe-g2-record-import-warning";
   confirmFooter.className = "obe-g2-dialog-footer obe-g2-confirm-footer";
-  const confirmContext = doc.createElement("p"); confirmContext.className = "obe-g2-record-import-card-detail";
+  const confirmContext = createEl(doc, "p"); confirmContext.className = "obe-g2-record-import-card-detail";
   confirmContext.id = `${summary.id}-replace-selection`;
   confirmation.setAttribute("aria-details", confirmContext.id);
   warning.append(confirmationTitle, confirmationText, confirmContext); warningBody.append(warning); confirmFooter.append(confirmationActions);
@@ -220,26 +221,26 @@ export function mountBookRecordImport(container: HTMLElement, target: BookSource
   let candidates: readonly BookRecordImportCandidate[] = []; let busy = false, loadingVault = !fixed, confirmingReplacement = false, finished = false;
   const selectedCandidate = () => candidates[Number(selected.value) - 1];
   const recordCard = (headingText: string, value: BookRecordSummary, noteExcerpt?: string) => {
-    const card = doc.createElement("section"), heading = doc.createElement("h3"), counts = doc.createElement("p");
-    const note = doc.createElement("p"), position = doc.createElement("p");
+    const card = createEl(doc, "section"), heading = createEl(doc, "h3"), counts = createEl(doc, "p");
+    const note = createEl(doc, "p"), position = createEl(doc, "p");
     card.className = "obe-g2-record-import-card"; heading.className = "obe-g2-record-import-card-title";
     counts.className = note.className = position.className = "obe-g2-record-import-card-detail";
     heading.textContent = headingText;
     counts.textContent = uiText("Highlights: {0}. Bookmarks: {1}.", value.annotations, value.bookmarks);
     note.textContent = noteStatusText(value.note); position.textContent = positionText(value);
-    const changed = doc.createElement("p"), evidence = value.lastRecordedChange;
+    const changed = createEl(doc, "p"), evidence = value.lastRecordedChange;
     changed.className = "obe-g2-record-import-card-detail";
     if (evidence) {
       const source = evidence.source === "reading-position" ? uiText("Reading position") : evidence.source === "bookmark" ? uiText("Bookmarks")
         : evidence.source === "annotation-deletion" ? uiText("Highlight deletion") : uiText("Highlight");
-      const time = doc.createElement("time"); time.dateTime = time.title = evidence.at;
+      const time = createEl(doc, "time"); time.dateTime = time.title = evidence.at;
       const date = new Date(evidence.at).toLocaleString(getIntlLocale(), { year: "numeric", month: "short", day: "numeric",
         hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short" });
       time.textContent = uiText("Latest recorded change: {0} ({1})", date, source); changed.append(time);
     } else changed.textContent = uiText("Latest recorded change: unknown");
     card.append(heading, counts, note, position, changed);
     if (backupReview && typeof noteExcerpt === "string" && noteExcerpt.length) {
-      const excerpt = doc.createElement("p"); excerpt.className = "obe-v3-backup-record-note-excerpt";
+      const excerpt = createEl(doc, "p"); excerpt.className = "obe-v3-backup-record-note-excerpt";
       excerpt.textContent = noteExcerpt; card.append(excerpt);
     }
     return card;
@@ -250,13 +251,13 @@ export function mountBookRecordImport(container: HTMLElement, target: BookSource
     if (!snapshot) return;
     const noteExcerpts = backupReview && snapshot.differences?.includes("note-body") ? snapshot.noteExcerpts : undefined;
     const details = snapshot.differences?.map(differenceText).join(" ");
-    const difference = details ? doc.createElement("p") : null;
+    const difference = details ? createEl(doc, "p") : null;
     if (difference && details) { difference.className = "obe-g2-record-import-differences"; difference.textContent = details; }
     if (backupReview && difference) comparison.append(difference);
     comparison.append(recordCard(uiText("Current book"), snapshot.current, noteExcerpts?.current),
       recordCard(uiText("Selected backup"), snapshot.backup, noteExcerpts?.backup));
     if (!backupReview && difference) comparison.append(difference);
-    const timeHint = doc.createElement("p"); timeHint.className = "obe-g2-record-import-time-hint obe-g2-record-import-card-detail";
+    const timeHint = createEl(doc, "p"); timeHint.className = "obe-g2-record-import-time-hint obe-g2-record-import-card-detail";
     timeHint.textContent = uiText("Note edits have no saved timestamp. Matching times do not mean the records match.");
     comparison.append(timeHint);
   };
@@ -481,7 +482,7 @@ export function mountBookRecordImport(container: HTMLElement, target: BookSource
     confirmContext.textContent = uiText("Book: {0} · History: {1} · Backup: {2}", owner.title,
       selected.selectedOptions[0]?.textContent ?? "", fixed?.label ?? upload.files?.[0]?.name ?? vault.selectedOptions[0]?.textContent ?? "");
     const differences = selectedCandidate()?.replacement?.differences?.map(differenceText).join(" ");
-    if (differences) confirmContext.append(doc.createElement("br"), differences);
+    if (differences) confirmContext.append(createEl(doc, "br"), differences);
     confirmingReplacement = true; controls();
     cancelReplacement.focus({ preventScroll: true });
   };

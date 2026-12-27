@@ -1,3 +1,5 @@
+import { createEl } from "../document-elements";
+import { isComposingKey } from "../keyboard-composition";
 import { buildReadingSurface } from "./reading-surface";
 import { appendSummary } from "../reader-actions/summary";
 import { bindFallbackSwipe, fallbackKey } from "../reader-interaction";
@@ -131,7 +133,7 @@ function makeEl<K extends keyof HTMLElementTagNameMap>(
   className?: string,
   parent?: HTMLElement,
 ): HTMLElementTagNameMap[K] {
-  const element = doc.createElement(tag);
+  const element = createEl(doc, tag);
   if (className) element.className = className;
   if (parent) parent.append(element);
   return element;
@@ -283,7 +285,7 @@ export class V3NoteEditor {
     } else {
       this._sheetHeader.replaceChildren();
       const title = makeEl(doc, "div", "obe-reader-note-header-title obe-reader-sheet-title", this._sheetHeader);
-      const labelSpan = doc.createElement("span");
+      const labelSpan = createEl(doc, "span");
       labelSpan.textContent = this.initial ? uiText("Edit note") : uiText("Annotate this quote");
       title.append(labelSpan);
       if (this._entry?.createdAt) {
@@ -371,7 +373,7 @@ export class V3NoteEditor {
     });
     textarea.addEventListener("compositionend", () => { this._composing = false; });
     textarea.addEventListener("keydown", (event) => {
-      if (event.isComposing || event.keyCode === 229 || this._composing) return;
+      if (isComposingKey(event, this._composing)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -804,7 +806,7 @@ function dismissReaderPanel(host: V3ReaderHostMutable): void {
     retire() {
       const timer = host._findTimer;
       host._findOpening = host._findTimer = null;
-      if (timer != null) clearTimeout(timer);
+      if (timer != null) window.clearTimeout(timer);
       host._v3ContentsUi?.hide();
       host._v3ContentsOpening = null;
       const bookmarks = host._v3BookmarkRead;
@@ -1140,7 +1142,7 @@ function bindTouchNavigation(host: V3ReaderHostMutable, area: HTMLElement, onNav
     },
     dismiss: () => host._hideHlPopup(),
     claim() {
-      if (host._selTimer) clearTimeout(host._selTimer);
+      if (host._selTimer) window.clearTimeout(host._selTimer);
       clearReaderSelection(host);
     },
     move: onNav,
@@ -1497,7 +1499,7 @@ export class V3DesktopReaderBase extends ItemView {
       if (!contextCurrent()) return;
 
       const delay = (this.app as App & { isMobile?: boolean })?.isMobile ? 500 : 260;
-      if (this._resizeTimer) clearTimeout(this._resizeTimer);
+      if (this._resizeTimer) window.clearTimeout(this._resizeTimer);
       this._resizeTimer = null;
       this._settleResizeRelayoutRequest(this._resizeRelayoutRequest);
       const request: Record<string, unknown> = { ...owner, statusKey: this._v3StatusKey, statusArgs: this._v3StatusArgs };
@@ -1509,7 +1511,7 @@ export class V3DesktopReaderBase extends ItemView {
       const canPublishError = (): boolean => ownsBusy() && contextCurrent() && !this._v3Closing
         && this._v3StatusKey === request.statusKey && this._v3StatusArgs === request.statusArgs;
 
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         if (this._resizeTimer === timer) this._resizeTimer = null;
         request.loadingRunning = true;
         void Promise.resolve().then(() => {
@@ -1660,8 +1662,8 @@ export class V3DesktopReaderBase extends ItemView {
 
   _scheduleSelCheck(): void {
     if (this._v3Closing || !this.contentEl?.isConnected) return;
-    if (this._selTimer) clearTimeout(this._selTimer);
-    this._selTimer = setTimeout(() => this._onSelectionCheck(), 60);
+    if (this._selTimer) window.clearTimeout(this._selTimer);
+    this._selTimer = window.setTimeout(() => this._onSelectionCheck(), 60);
   }
 
   _onSelectionCheck(): void { handleSelectionCheck(this); }
@@ -1716,8 +1718,8 @@ export class V3DesktopReaderBase extends ItemView {
     this.releaseFrameDocument?.();
     this.releaseFrameDocument = undefined;
     this.readingPulse?.clear();
-    if (this._selTimer) { clearTimeout(this._selTimer); this._selTimer = null; }
-    if (this._selectionFinalTimer) { clearTimeout(this._selectionFinalTimer); this._selectionFinalTimer = null; }
+    if (this._selTimer) { window.clearTimeout(this._selTimer); this._selTimer = null; }
+    if (this._selectionFinalTimer) { window.clearTimeout(this._selectionFinalTimer); this._selectionFinalTimer = null; }
     if (isV3ReaderMode(this)) await closeV3ReaderHost(this);
     this._localeUnsubscribe?.();
     this._localeUnsubscribe = null;
@@ -1726,11 +1728,11 @@ export class V3DesktopReaderBase extends ItemView {
     clearFoundIn(this as never);
     this._inFlight.clear();
     this._resizeObs?.disconnect();
-    if (this._resizeTimer) clearTimeout(this._resizeTimer);
+    if (this._resizeTimer) window.clearTimeout(this._resizeTimer);
     this._resizeTimer = null;
     this._settleResizeRelayoutRequest(this._resizeRelayoutRequest);
-    if (this._selTimer) { clearTimeout(this._selTimer); this._selTimer = null; }
-    if (this._selectionFinalTimer) { clearTimeout(this._selectionFinalTimer); this._selectionFinalTimer = null; }
+    if (this._selTimer) { window.clearTimeout(this._selTimer); this._selTimer = null; }
+    if (this._selectionFinalTimer) { window.clearTimeout(this._selectionFinalTimer); this._selectionFinalTimer = null; }
     clearHighlightPointerGuard(this);
     this._loadToken++;
   }
@@ -1989,8 +1991,8 @@ export class V3MobileReaderModal extends Modal {
 
   _scheduleSelCheck(): void {
     if (this._v3Closing || !this.contentEl?.isConnected) return;
-    if (this._selTimer) clearTimeout(this._selTimer);
-    this._selTimer = setTimeout(() => this._onSelectionCheck(), 60);
+    if (this._selTimer) window.clearTimeout(this._selTimer);
+    this._selTimer = window.setTimeout(() => this._onSelectionCheck(), 60);
   }
 
   _onSelectionCheck(): void { handleSelectionCheck(this); }
@@ -2054,8 +2056,8 @@ export class V3MobileReaderModal extends Modal {
           errors.push(error);
         }
       };
-      if (this._selTimer) { clearTimeout(this._selTimer); this._selTimer = null; }
-      if (this._selectionFinalTimer) { clearTimeout(this._selectionFinalTimer); this._selectionFinalTimer = null; }
+      if (this._selTimer) { window.clearTimeout(this._selTimer); this._selTimer = null; }
+      if (this._selectionFinalTimer) { window.clearTimeout(this._selectionFinalTimer); this._selectionFinalTimer = null; }
       guard(() => this.readingPulse?.clear());
       if (v3Mode) {
         try { await closeV3ReaderHost(this); } catch (error) { errors.push(error); }
@@ -2070,14 +2072,14 @@ export class V3MobileReaderModal extends Modal {
       guard(() => {
         for (const [doc, type, handler] of this.docListeners.splice(0)) doc.removeEventListener(type, handler);
       });
-      if (this._selTimer) { clearTimeout(this._selTimer); this._selTimer = null; }
-      if (this._selectionFinalTimer) { clearTimeout(this._selectionFinalTimer); this._selectionFinalTimer = null; }
+      if (this._selTimer) { window.clearTimeout(this._selTimer); this._selTimer = null; }
+      if (this._selectionFinalTimer) { window.clearTimeout(this._selectionFinalTimer); this._selectionFinalTimer = null; }
       guard(() => clearHighlightPointerGuard(this));
       guard(() => this._resizeObs?.disconnect());
       this._resizeObs = null;
-      if (this._rsT) clearTimeout(this._rsT);
+      if (this._rsT) window.clearTimeout(this._rsT);
       this._rsT = null;
-      if (this._resizeTimer) clearTimeout(this._resizeTimer);
+      if (this._resizeTimer) window.clearTimeout(this._resizeTimer);
       this._resizeTimer = null;
       guard(() => this._settleResizeRelayoutRequest?.(this._resizeRelayoutRequest));
       guard(() => this.contentEl.replaceChildren());

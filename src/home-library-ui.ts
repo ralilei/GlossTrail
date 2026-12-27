@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import {
   HOME_LIBRARY_DEFAULT_PREFERENCES, groupHomeLibraryBooks, homeLibraryDuration,
   homeLibraryGridColumns, homeLibraryIdentityLabels, homeLibraryMembership, homeLibraryTrustedProgress, selectHomeLibraryBooks, uniqueHomeLibraryBooks,
@@ -9,7 +10,7 @@ import { homeLibraryImportDirectoryIssueFrom, homeLibraryImportDirectoryIssueTex
 import { revalidateHomeLibrarySource, resolveHomeLibrarySource, snapshotHomeLibrarySource,
   type HomeLibrarySourceSnapshot } from "./home-library-source-selection";
 import { createHomeLibraryVaultDrawer, type HomeLibraryImportOutcome, type HomeLibraryVaultDrawer } from "./home-library-vault-drawer";
-import { isLibraryComposingKey } from "./library-overlay-viewport";
+import { isComposingKey } from "./keyboard-composition";
 import type { LibraryMenuEntry, LibrarySurfaceHandle, LibrarySurfaceHost } from "./library-surface-host";
 
 export interface HomeLibraryAnchor { bookId: string; offset: number; neighbors: string[]; shelf?: string }
@@ -272,7 +273,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
   const now = () => win?.performance.now() ?? Date.now();
 
   function make<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, value?: string): HTMLElementTagNameMap[K] {
-    const node = doc.createElement(tag); if (cls) node.className = cls;
+    const node = createEl(doc, tag); if (cls) node.className = cls;
     if (value !== undefined) node.textContent = value;
     parent?.append(node); return node;
   }
@@ -490,7 +491,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
       onOpen: () => searchInput.focus({ preventScroll: true }),
       onClose: restore => finishSearch(owner, restore),
       onEscape: event => {
-        if (isLibraryComposingKey(event, composing)) return true;
+        if (isComposingKey(event, composing)) return true;
         if (!options.mobile || doc.activeElement !== searchInput) return false;
         event.preventDefault(); hideSearchKeyboard(); return true;
       },
@@ -2093,7 +2094,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
     if (!current() || event.defaultPrevented) return;
     if (searchState && searchHost.contains(event.target as Node)) {
       const inputExitKey = event.target === searchInput && event.key === "Enter";
-      if (isLibraryComposingKey(event, composing)) {
+      if (isComposingKey(event, composing)) {
         if (inputExitKey) event.stopPropagation(); // The IME still gets the default action.
         return;
       }
@@ -2322,7 +2323,7 @@ export function createHomeLibraryUi(options: HomeLibraryUiOptions): HomeLibraryU
       const lease = options.surfaceHost.openPanel({ kind: "initialization", label: title, content,
         isCurrent: () => !released && current() && firstRead === owner && owner.isConnected,
         onEscape(event) {
-          if (event.isComposing || event.keyCode === 229) return true;
+          if (isComposingKey(event)) return true;
           event.preventDefault(); back(); return true;
         },
         onClose(restore) {

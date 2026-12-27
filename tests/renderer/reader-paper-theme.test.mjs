@@ -42,6 +42,8 @@ for (const platform of ["desktop", "ios", "android"]) {
           body.dark { --background-primary:#202020; --background-secondary:#333; --text-normal:#eee; --text-muted:#bbb; }
           .workspace-leaf-content { height:100vh; }
           .workspace-leaf-content .view-content, .is-mobile .modal-content { background:var(--background-primary) !important; }
+          body.is-mobile .obe-reader-chrome button:not(.clickable-icon) { background:var(--background-secondary) !important; }
+          .clickable-icon { color:var(--text-muted); background:transparent; }
           body input[type=text]:focus { background:white !important; color:#eee !important; -webkit-text-fill-color:#eee; }
           body button[aria-selected=true], body button[aria-pressed=true], body button.obe-reader-sheet-primary,
           body button.obe-epub-note-go { background:var(--background-primary) !important; }
@@ -98,7 +100,16 @@ for (const platform of ["desktop", "ios", "android"]) {
             const query = [field.color, field.webkitTextFillColor, field.caretColor, field.backgroundColor,
               hint.webkitTextFillColor, hint.opacity];
             row.remove();
+            // The return pill's artwork and its hit box are separate surfaces.
+            const back = document.createElement("button");
+            back.className = "obe-note-back clickable-icon"; back.dataset.obeV3Return = "";
+            find(".obe-reader-return-slot").append(back);
+            const returnHitBox = getComputedStyle(back).backgroundColor;
+            const returnArtwork = getComputedStyle(back, "::before").backgroundColor;
+            back.remove();
             const result = {
+              returnHitBox, returnArtwork,
+              chrome: [read(".obe-reader-close-button"), read(".obe-reader-menu-button")],
               host: getComputedStyle(document.querySelector("#other")).backgroundColor,
               paper: read(".obe-area")[1], root: surface.backgroundColor, ink: surface.color,
               strip: strip.content === "none" ? null : [strip.backgroundColor, strip.height],
@@ -134,6 +145,11 @@ for (const platform of ["desktop", "ios", "android"]) {
           const why = JSON.stringify({ platform, width, dark, theme, actual });
           const { paper, root, ink, host, strip, bars, controls } = actual;
           assert.equal(root, paper, why);
+          assert.equal(actual.returnHitBox, "rgba(0, 0, 0, 0)", why);
+          assert.notEqual(actual.returnArtwork, actual.returnHitBox, why);
+          for (const [color, background] of actual.chrome) {
+            assert.deepEqual([color, background], [ink, actual.returnArtwork], why);
+          }
           assert.equal(host, dark ? "rgb(32, 32, 32)" : "rgb(255, 255, 255)", why);
           if (theme === "auto") assert.equal(root, host, why);
           assert.deepEqual(actual.query.slice(0, 4), [ink, ink, ink, paper], why);

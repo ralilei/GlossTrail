@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { localReadingDayKey, type LocalReadingStatsView } from "./data/local-reading-stats";
 import { mountMobileSettingSwitch } from "./mobile-setting-switch";
 import { onUiLocaleChange } from "./i18n";
@@ -18,21 +19,21 @@ export interface LocalReadingStatsSettingsOptions {
 export function mountLocalReadingStatsSettings(options: LocalReadingStatsSettingsOptions): () => void {
   const { root, host } = options, doc = root.ownerDocument;
   const text = (key: string, ...args: unknown[]) => options.uiText(key, ...args);
-  const section = doc.createElement("section"); section.className = "obe-local-stats-settings"; root.append(section);
-  const heading = doc.createElement("h3"); heading.textContent = text("Local reading statistics"); section.append(heading);
+  const section = createEl(doc, "section"); section.className = "obe-local-stats-settings"; root.append(section);
+  const heading = createEl(doc, "h3"); heading.textContent = text("Local reading statistics"); section.append(heading);
   const hintKey = "Record your reading time in this library. Turn on multi-device sync to view totals for this library across devices. Turning recording off keeps history.";
   const confirmationKey = "Clear reading time and goal history on this device for the current library? Goals and recording settings stay; books and reading data are unchanged.";
   const sharedConfirmationKey = "Clear this device's reading time and goal history for the current library? Its time will be deducted from multi-device totals.";
   const unknownSyncConfirmationKey = "Clear reading time and goal history on this device for the current library? If multi-device sync is active, its time will be removed from the total.";
-  const hint = doc.createElement("p"); hint.textContent = text(hintKey); section.append(hint);
-  const label = doc.createElement("label"), enabled = doc.createElement("input"), caption = doc.createElement("span");
+  const hint = createEl(doc, "p"); hint.textContent = text(hintKey); section.append(hint);
+  const label = createEl(doc, "label"), enabled = createEl(doc, "input"), caption = createEl(doc, "span");
   label.className = "obe-local-stats-toggle"; enabled.type = "checkbox"; caption.textContent = text("Record reading time");
   label.append(enabled, caption); section.append(label);
-  const syncLabel = doc.createElement("label"), syncEnabled = doc.createElement("input"), syncCaption = doc.createElement("span");
+  const syncLabel = createEl(doc, "label"), syncEnabled = createEl(doc, "input"), syncCaption = createEl(doc, "span");
   syncLabel.className = "obe-local-stats-sync-toggle"; syncEnabled.type = "checkbox";
   syncCaption.textContent = text("Multi-device sync"); syncLabel.append(syncEnabled, syncCaption); syncLabel.hidden = true; section.append(syncLabel);
   const clear = button("Clear local reading statistics"); clear.className = "obe-local-stats-clear"; section.append(clear);
-  const status = doc.createElement("p"); status.className = "obe-local-stats-settings-status"; status.setAttribute("role", "status"); section.append(status);
+  const status = createEl(doc, "p"); status.className = "obe-local-stats-settings-status"; status.setAttribute("role", "status"); section.append(status);
   const retry = button("Retry"); section.append(retry);
   if (options.confirmClear) {
     // The V3 page has one native-style settings row, not a second statistics surface.
@@ -51,8 +52,8 @@ export function mountLocalReadingStatsSettings(options: LocalReadingStatsSetting
   let confirmation: HTMLDivElement | null = null, confirmationWarning: HTMLParagraphElement | null = null;
   let cancel: HTMLButtonElement | null = null, confirm: HTMLButtonElement | null = null;
   if (!options.confirmClear) {
-    confirmation = doc.createElement("div"); confirmation.className = "obe-local-stats-settings-confirm"; confirmation.hidden = true;
-    confirmationWarning = doc.createElement("p");
+    confirmation = createEl(doc, "div"); confirmation.className = "obe-local-stats-settings-confirm"; confirmation.hidden = true;
+    confirmationWarning = createEl(doc, "p");
     confirmationWarning.textContent = text(confirmationKey);
     cancel = button("Cancel"); confirm = button("Clear local reading statistics");
     confirmation.append(confirmationWarning, cancel, confirm); section.append(confirmation);
@@ -61,7 +62,7 @@ export function mountLocalReadingStatsSettings(options: LocalReadingStatsSetting
   let clearAttemptPending = false, clearAttemptFailed = false, clearCompleted = false;
   let confirmationOwner: { token: symbol; dispose?: () => void } | null = null;
   function button(key: string): HTMLButtonElement {
-    const result = doc.createElement("button"); result.type = "button"; result.textContent = text(key); return result;
+    const result = createEl(doc, "button"); result.type = "button"; result.textContent = text(key); return result;
   }
   const sharedStats = options.sharedStats;
   let sharedView: SharedReadingStatsUiView | null = sharedStats?.snapshot() ?? null;

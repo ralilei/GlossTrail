@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import { ItemView, Modal, Platform, setIcon, type App } from "obsidian";
 import { Paginator, autoFocus, clearPaintedSelection, isMobileHost, resolveReaderTheme, veil as layoutVeil } from "../reader-layout";
 import { createReaderActionsPort } from "../reader-actions";
@@ -196,22 +197,22 @@ abstract class BaseReaderHost implements ReaderHostSurface {
     this.disposePager();
     this.contentEl.replaceChildren();
     this.contentEl.classList.add("obe-reader-host");
-    const root = this.doc.createElement("div");
+    const root = createEl(this.doc, "div");
     root.className = "obe-view";
     root.setAttribute("role", "region");
     root.setAttribute("aria-label", this.text("reader.region", "Book reader"));
-    const top = this.doc.createElement("div");
+    const top = createEl(this.doc, "div");
     top.className = "obe-top";
-    const title = this.doc.createElement("div");
+    const title = createEl(this.doc, "div");
     title.className = "obe-reader-title";
     title.textContent = this.getDisplayText();
     title.setAttribute("aria-live", "polite");
     top.append(title);
     this.toolbarButtons.clear();
-    const toolbar = this.doc.createElement("div");
+    const toolbar = createEl(this.doc, "div");
     toolbar.className = "obe-reader-toolbar";
     const addButton = (key: string, icon: string, labelKey: string, fallback: string, action: () => void): HTMLButtonElement => {
-      const button = this.doc.createElement("button");
+      const button = createEl(this.doc, "button");
       button.type = "button";
       button.className = "obe-reader-control";
       button.dataset.action = key;
@@ -232,44 +233,44 @@ abstract class BaseReaderHost implements ReaderHostSurface {
     if (this.isMobile) addButton("close", "x", "reader.close", "Close reader", () => this.closeHost());
     top.append(toolbar);
 
-    const area = this.doc.createElement("main");
+    const area = createEl(this.doc, "main");
     area.className = "obe-area";
     area.setAttribute("aria-label", this.text("reader.content", "Reading area"));
     this.areaEl = area;
-    const footer = this.doc.createElement("div");
+    const footer = createEl(this.doc, "div");
     footer.className = "obe-bot";
-    const progress = this.doc.createElement("div");
+    const progress = createEl(this.doc, "div");
     progress.className = "obe-pbar";
     progress.setAttribute("role", "progressbar");
     progress.setAttribute("aria-valuemin", "1");
     progress.setAttribute("aria-valuemax", "1");
-    const fill = this.doc.createElement("div");
+    const fill = createEl(this.doc, "div");
     fill.className = "obe-pbar-fill";
     progress.append(fill);
     this.progressFill = fill;
-    const page = this.doc.createElement("span");
+    const page = createEl(this.doc, "span");
     page.className = "obe-page-indicator";
     page.textContent = "– / –";
     this.pageLabel = page;
     footer.append(progress, page);
 
-    const panel = this.doc.createElement("aside");
+    const panel = createEl(this.doc, "aside");
     panel.className = "obe-panel";
     panel.tabIndex = -1;
     panel.hidden = true;
     panel.setAttribute("aria-label", this.text("reader.panel", "Reader panel"));
-    const panelHeader = this.doc.createElement("div");
+    const panelHeader = createEl(this.doc, "div");
     panelHeader.className = "obe-panel-header";
-    const panelTitle = this.doc.createElement("h2");
+    const panelTitle = createEl(this.doc, "h2");
     panelTitle.className = "obe-panel-title";
-    const panelClose = this.doc.createElement("button");
+    const panelClose = createEl(this.doc, "button");
     panelClose.type = "button";
     panelClose.className = "obe-reader-control obe-panel-close";
     setButtonLabel(panelClose, this.text("reader.closePanel", "Close panel"));
     safeIcon(panelClose, "x");
     this.listen(panelClose, "click", () => this.closePanel(true));
     panelHeader.append(panelTitle, panelClose);
-    const panelBody = this.doc.createElement("div");
+    const panelBody = createEl(this.doc, "div");
     panelBody.className = "obe-panel-content";
     panel.append(panelHeader, panelBody);
     this.panelEl = panel;
@@ -363,8 +364,8 @@ abstract class BaseReaderHost implements ReaderHostSurface {
     this.invalidatePendingPositionSave();
     this._intentToken++;
     this._programmaticScroll = true;
-    if (this.programmaticTimer !== null) clearTimeout(this.programmaticTimer);
-    this.programmaticTimer = setTimeout(() => { this._programmaticScroll = false; this.programmaticTimer = null; }, 120);
+    if (this.programmaticTimer !== null) window.clearTimeout(this.programmaticTimer);
+    this.programmaticTimer = window.setTimeout(() => { this._programmaticScroll = false; this.programmaticTimer = null; }, 120);
     if (direction < 0) this.pager.prev(); else this.pager.next();
     this.updateUI();
     if (this.pager.scrollMode) this.scheduleScrollSave();
@@ -397,7 +398,9 @@ abstract class BaseReaderHost implements ReaderHostSurface {
       return;
     }
     if (!this.panelEl.hidden && this.panelEl.dataset.panel === "find" && name !== "find") this.clearFindMarks();
-    this.panelFocus = this.doc.activeElement instanceof HTMLElement ? this.doc.activeElement : null;
+    const focused = this.doc.activeElement;
+    const OwnerHTMLElement = this.doc.defaultView?.HTMLElement;
+    this.panelFocus = OwnerHTMLElement && focused instanceof OwnerHTMLElement ? focused : null;
     this.panelEl.dataset.panel = name;
     this.panelEl.hidden = false;
     this.panelBody.replaceChildren();
@@ -537,8 +540,8 @@ abstract class BaseReaderHost implements ReaderHostSurface {
     this._intentToken++;
     this._relayoutRequest++;
     this.invalidatePendingPositionSave();
-    if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
-    if (this.programmaticTimer !== null) clearTimeout(this.programmaticTimer);
+    if (this.resizeTimer !== null) window.clearTimeout(this.resizeTimer);
+    if (this.programmaticTimer !== null) window.clearTimeout(this.programmaticTimer);
     this.resizeTimer = null;
     this.programmaticTimer = null;
     this._programmaticScroll = false;
@@ -660,7 +663,7 @@ abstract class BaseReaderHost implements ReaderHostSurface {
       else if (name === "toc") this.services.actions?.toc?.render(this.panelBody, options);
       else if (name === "find") this.services.actions?.find?.render(this.panelBody, options);
       else {
-        const empty = this.doc.createElement("p");
+        const empty = createEl(this.doc, "p");
         empty.className = "obe-panel-empty";
         empty.textContent = name === "highlights" ? this.text("reader.noHighlights", "No highlights yet")
           : name === "bookmarks" ? this.text("reader.noBookmarks", "No bookmarks yet")
@@ -669,7 +672,7 @@ abstract class BaseReaderHost implements ReaderHostSurface {
       }
       if (state) this.restoreUiState(this.panelBody, state);
     } catch (error) {
-      const message = this.doc.createElement("p");
+      const message = createEl(this.doc, "p");
       message.className = "obe-panel-error";
       message.textContent = error instanceof Error ? error.message : this.text("reader.panelError", "This panel could not be opened.");
       this.panelBody.replaceChildren(message);
@@ -785,8 +788,8 @@ abstract class BaseReaderHost implements ReaderHostSurface {
     this.invalidatePendingPositionSave();
     this._intentToken++;
     this._programmaticScroll = true;
-    if (this.programmaticTimer !== null) clearTimeout(this.programmaticTimer);
-    this.programmaticTimer = setTimeout(() => { this._programmaticScroll = false; this.programmaticTimer = null; }, 120);
+    if (this.programmaticTimer !== null) window.clearTimeout(this.programmaticTimer);
+    this.programmaticTimer = window.setTimeout(() => { this._programmaticScroll = false; this.programmaticTimer = null; }, 120);
     this.pager.goTo(this.pager.spreadForBlock(blockIndex));
     this.updateUI();
     if (this.pager.scrollMode) this.scheduleScrollSave();
@@ -815,8 +818,8 @@ abstract class BaseReaderHost implements ReaderHostSurface {
       try { if (this.services.runtime?.isKeyboardTransition?.(this)) { this._ignoreKeyboard = true; return; } } catch { /* relayout remains safe if host keyboard telemetry is unavailable */ }
       this._ignoreKeyboard = false;
       const request = ++this._relayoutRequest;
-      if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
-      this.resizeTimer = setTimeout(() => {
+      if (this.resizeTimer !== null) window.clearTimeout(this.resizeTimer);
+      this.resizeTimer = window.setTimeout(() => {
         this.resizeTimer = null;
         if (request !== this._relayoutRequest || this._closing || this._closed || !this.areaEl || this.areaEl.offsetParent === null) return;
         void this.repaginate();
@@ -831,7 +834,7 @@ abstract class BaseReaderHost implements ReaderHostSurface {
     const generation = this._sessionGeneration;
     const bookId = this._bookId;
     const intent = this._intentToken;
-    this.scrollSaveTimer = setTimeout(() => {
+    this.scrollSaveTimer = window.setTimeout(() => {
       this.scrollSaveTimer = null;
       if (this._closing || this._closed || this._layoutInProgress || this._programmaticScroll || this._ignoreKeyboard
         || this._sessionGeneration !== generation || this._bookId !== bookId || this._intentToken !== intent) return;
@@ -847,13 +850,13 @@ abstract class BaseReaderHost implements ReaderHostSurface {
   }
 
   private invalidatePendingPositionSave(): void {
-    if (this.scrollSaveTimer !== null) clearTimeout(this.scrollSaveTimer);
+    if (this.scrollSaveTimer !== null) window.clearTimeout(this.scrollSaveTimer);
     this.scrollSaveTimer = null;
   }
 
   protected showError(error: unknown): void {
     if (!this.panelBody || this._closed) return;
-    const message = this.doc.createElement("div");
+    const message = createEl(this.doc, "div");
     message.className = "obe-reader-error";
     message.setAttribute("role", "alert");
     message.textContent = error instanceof Error && error.message ? error.message : this.text("reader.openError", "The book could not be opened.");

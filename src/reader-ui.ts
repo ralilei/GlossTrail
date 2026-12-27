@@ -1,3 +1,5 @@
+import { createEl } from "./document-elements";
+import { isComposingKey } from "./keyboard-composition";
 import { chapterOutsideViewport, observeReaderLeafInsets, type ReaderLeafHost } from "./reader-viewport";
 import { observeReaderDocument } from "./reader-host/document-events";
 
@@ -296,31 +298,31 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
   const priorVisibleNodes = new Map<HTMLElement, DisplayNodeState>();
   const priorButtonTabIndices = new Map<HTMLElement, string | null>();
 
-  const top = doc.createElement("div");
+  const top = createEl(doc, "div");
   top.className = "obe-reader-ui-top obe-reader-chrome obe-top";
   top.dataset.readerUi = "top";
 
-  const returnSlot = doc.createElement("div");
+  const returnSlot = createEl(doc, "div");
   returnSlot.className = "obe-reader-return-slot obe-reader-control";
   returnSlot.dataset.readerUi = "return-slot";
 
-  const forwardReturnSlot = doc.createElement("div");
+  const forwardReturnSlot = createEl(doc, "div");
   forwardReturnSlot.className = "obe-reader-return-slot obe-reader-forward-return-slot obe-reader-control";
   forwardReturnSlot.dataset.readerUi = "forward-return-slot";
 
-  const titleSlot = doc.createElement("div");
+  const titleSlot = createEl(doc, "div");
   titleSlot.className = "obe-reader-title-slot";
   titleSlot.dataset.readerUi = "title-slot";
 
-  const chapterDisplay = doc.createElement("span");
+  const chapterDisplay = createEl(doc, "span");
   chapterDisplay.className = "obe-reader-chapter-display";
   chapterDisplay.dataset.readerUi = "chapter-display";
   chapterDisplay.hidden = true;
   chapterDisplay.setAttribute("aria-hidden", "true");
 
-  const closeButton = doc.createElement("button");
+  const closeButton = createEl(doc, "button");
   closeButton.type = "button";
-  closeButton.className = "obe-reader-close obe-reader-close-button obe-reader-control obe-reader-hit-target";
+  closeButton.className = "obe-reader-close obe-reader-close-button obe-reader-control obe-reader-hit-target clickable-icon";
   closeButton.dataset.readerUi = "close";
   closeButton.setAttribute("data-reader-ui-interactive", "");
   closeButton.style.minWidth = `${HIT_SIZE_PX}px`;
@@ -329,15 +331,15 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
 
   top.append(returnSlot, titleSlot, forwardReturnSlot, closeButton);
 
-  const bottom = doc.createElement("div");
+  const bottom = createEl(doc, "div");
   bottom.className = "obe-reader-ui-bottom obe-reader-chrome obe-bot";
   bottom.dataset.readerUi = "bottom";
 
-  const pagination = doc.createElement("div");
+  const pagination = createEl(doc, "div");
   pagination.className = "obe-reader-pagination";
   pagination.dataset.readerUi = "pagination";
 
-  const positionButton = doc.createElement("button");
+  const positionButton = createEl(doc, "button");
   positionButton.type = "button";
   positionButton.className = "obe-reader-position-button obe-reader-control obe-reader-hit-target";
   positionButton.dataset.readerUi = "position-button";
@@ -346,9 +348,9 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
   positionButton.style.minHeight = `${HIT_SIZE_PX}px`;
   positionButton.disabled = true;
 
-  const menuButton = doc.createElement("button");
+  const menuButton = createEl(doc, "button");
   menuButton.type = "button";
-  menuButton.className = "obe-reader-more obe-reader-menu-button obe-reader-control obe-reader-hit-target";
+  menuButton.className = "obe-reader-more obe-reader-menu-button obe-reader-control obe-reader-hit-target clickable-icon";
   menuButton.dataset.readerUi = "menu-button";
   menuButton.dataset.readerMenuInput = "pointer";
   menuButton.setAttribute("data-reader-ui-interactive", "");
@@ -856,8 +858,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
   const onDocumentKeyDown = (event: KeyboardEvent): void => {
     const returnedEntry = pendingKeyboardEntry;
     pendingKeyboardEntry = false;
-    if (disposed || closing || !options.isCurrent() || overlay || event.defaultPrevented || event.isComposing
-      || Reflect.get(event, "keyCode") === 229 || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (disposed || closing || !options.isCurrent() || overlay || event.defaultPrevented || isComposingKey(event) || event.altKey || event.ctrlKey || event.metaKey) return;
     // A keyboard focus move cannot belong to a completed tap with no click.
     // Keep fences that suppress late clicks from consumed selection gestures.
     if (ghostClick && !ghostClick.suppress) ghostClick = null;
@@ -909,7 +910,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
         menuOverlayId === overlay.id &&
         isInsideActiveOverlay(event.target),
     );
-    if (event.defaultPrevented || event.isComposing || Reflect.get(event, "keyCode") === 229) {
+    if (event.defaultPrevented || isComposingKey(event)) {
       if (menuKeyTarget) event.stopImmediatePropagation();
       return;
     }
@@ -1107,11 +1108,11 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       return actionHadFocus;
     }
     if (!node) {
-      node = doc.createElement("div");
+      node = createEl(doc, "div");
       node.className = "obe-reader-reading-state-notice";
       node.setAttribute("role", "status");
       node.setAttribute("aria-live", "polite");
-      const message = doc.createElement("div");
+      const message = createEl(doc, "div");
       message.className = "obe-reader-reading-state-message";
       node.append(message);
       menu.prepend(node);
@@ -1125,7 +1126,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     }
     let button = previousAction;
     if (!button) {
-      button = doc.createElement("button");
+      button = createEl(doc, "button");
       button.type = "button";
       button.className = "obe-reader-menu-item obe-reader-hit-target";
       button.setAttribute("role", "menuitem");
@@ -1151,7 +1152,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     const wasVisible = chromeVisible;
     showChrome();
 
-    const veil = doc.createElement("div");
+    const veil = createEl(doc, "div");
     veil.className = "obe-reader-menu-veil";
     veil.dataset.readerUi = "menu-veil";
     veil.addEventListener("click", (event) => {
@@ -1161,7 +1162,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       closeMenu();
     });
 
-    const menu = doc.createElement("div");
+    const menu = createEl(doc, "div");
     menu.className = "obe-reader-menu";
     menu.dataset.readerUi = "menu";
     menu.dataset.readerMenuInput = input;
@@ -1170,7 +1171,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     menu.setAttribute("tabindex", "-1");
     veil.append(menu);
 
-    const rootView = doc.createElement("div");
+    const rootView = createEl(doc, "div");
     rootView.className = "obe-reader-menu-view obe-reader-menu-root-view";
     rootView.dataset.readerMenuView = "root";
     rootView.setAttribute("role", "group");
@@ -1180,7 +1181,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       view: "root" | "more",
     ): HTMLButtonElement => {
       const group = menuActionGroup(action);
-      const item = doc.createElement("button");
+      const item = createEl(doc, "button");
       item.type = "button";
       item.className = `obe-reader-menu-item obe-reader-hit-target${group === "navigation" ? " obe-reader-menu-navigation-item" : ""}`;
       const actionClass = action.id.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
@@ -1194,7 +1195,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       item.disabled = !menuActionEnabled(action);
       if (action.isBusy) item.setAttribute("aria-busy", String(action.isBusy()));
       if (action.icon) icon(item, action.icon);
-      const label = doc.createElement("span");
+      const label = createEl(doc, "span");
       label.className = "obe-reader-menu-label";
       label.textContent = uiText(action.getLabel?.() ?? action.label);
       if (action.isSelected) {
@@ -1225,7 +1226,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     for (const action of primaryActions) rootView.append(createActionButton(action, "root"));
 
     if (navigationActions.length > 0) {
-      const navigation = doc.createElement("div");
+      const navigation = createEl(doc, "div");
       navigation.className = "obe-reader-menu-navigation";
       navigation.dataset.readerMenuNavigation = "";
       navigation.setAttribute("role", "group");
@@ -1236,7 +1237,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
 
     let moreButton: HTMLButtonElement | null = null;
     if (moreActions.length > 0) {
-      moreButton = doc.createElement("button");
+      moreButton = createEl(doc, "button");
       moreButton.type = "button";
       moreButton.className = "obe-reader-menu-more obe-reader-hit-target";
       moreButton.dataset.readerMenuTarget = "more";
@@ -1247,7 +1248,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       moreButton.style.minWidth = `${HIT_SIZE_PX}px`;
       moreButton.style.minHeight = `${HIT_SIZE_PX}px`;
       icon(moreButton, "more");
-      const moreLabel = doc.createElement("span");
+      const moreLabel = createEl(doc, "span");
       moreLabel.className = "obe-reader-menu-label";
       moreButton.append(moreLabel);
       moreButton.addEventListener("click", (event) => {
@@ -1258,7 +1259,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       rootView.append(moreButton);
     }
 
-    const moreView = doc.createElement("div");
+    const moreView = createEl(doc, "div");
     moreView.className = "obe-reader-menu-view obe-reader-menu-more-view";
     moreView.dataset.readerMenuView = "more";
     moreView.hidden = true;
@@ -1266,9 +1267,9 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     moreView.setAttribute("aria-hidden", "true");
     moreView.setAttribute("role", "group");
 
-    const moreHeader = doc.createElement("div");
+    const moreHeader = createEl(doc, "div");
     moreHeader.className = "obe-reader-menu-header";
-    const backButton = doc.createElement("button");
+    const backButton = createEl(doc, "button");
     backButton.type = "button";
     backButton.className = "obe-reader-menu-back obe-reader-hit-target";
     backButton.dataset.readerMenuBack = "";
@@ -1276,7 +1277,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     backButton.setAttribute("data-reader-ui-interactive", "");
     backButton.style.minWidth = `${HIT_SIZE_PX}px`;
     backButton.style.minHeight = `${HIT_SIZE_PX}px`;
-    const backLabel = doc.createElement("span");
+    const backLabel = createEl(doc, "span");
     backLabel.className = "obe-reader-menu-label";
     backButton.append(backLabel);
     backButton.addEventListener("click", (event) => {
@@ -1285,7 +1286,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       showMenuView("root", moreButton);
     });
     moreHeader.append(backButton);
-    const moreHeading = doc.createElement("div");
+    const moreHeading = createEl(doc, "div");
     moreHeading.className = "obe-reader-menu-heading";
     moreHeading.setAttribute("role", "heading");
     moreHeading.setAttribute("aria-level", "2");
@@ -2423,45 +2424,45 @@ export function createReaderContentsUi(options: ReaderContentsUiOptions): Reader
       role: panel.getAttribute("role"), labelledBy: panel.getAttribute("aria-labelledby"), id: panel.getAttribute("id"),
       hadClass: panel.classList.contains("obe-reader-contents-body") };
   });
-  const element = doc.createElement("div");
+  const element = createEl(doc, "div");
   element.className = "obe-panel obe-reader-contents";
   element.hidden = true;
   element.setAttribute("role", "dialog");
   element.setAttribute("aria-modal", "true");
   element.setAttribute("tabindex", "-1");
-  const header = doc.createElement("div");
+  const header = createEl(doc, "div");
   header.className = "obe-reader-contents-header";
-  const title = doc.createElement("h2");
+  const title = createEl(doc, "h2");
   title.className = "obe-reader-contents-title obe-reader-sheet-title";
   title.id = `${id}-title`;
   element.setAttribute("aria-labelledby", title.id);
-  const selectButton = doc.createElement("button");
+  const selectButton = createEl(doc, "button");
   selectButton.type = "button";
   selectButton.className = "obe-reader-contents-select obe-reader-hit-target obe-reader-sheet-action";
-  const close = doc.createElement("button");
+  const close = createEl(doc, "button");
   close.type = "button";
   close.className = "obe-reader-contents-close obe-reader-panel-close obe-reader-hit-target obe-reader-sheet-action obe-reader-sheet-primary";
   icon(close, "check");
-  const position = doc.createElement("p");
+  const position = createEl(doc, "p");
   position.className = "obe-reader-contents-position";
   header.append(selectButton, title, close, position);
-  const tablist = doc.createElement("div");
+  const tablist = createEl(doc, "div");
   tablist.className = "obe-reader-contents-tabs";
   tablist.setAttribute("role", "tablist");
-  const bodies = doc.createElement("div");
+  const bodies = createEl(doc, "div");
   bodies.className = "obe-reader-contents-panels";
-  const footer = doc.createElement("div");
+  const footer = createEl(doc, "div");
   footer.className = "obe-reader-contents-footer";
-  const share = doc.createElement("button");
+  const share = createEl(doc, "button");
   share.type = "button";
   share.className = "obe-reader-contents-share obe-reader-hit-target obe-reader-sheet-action";
   share.disabled = true;
   icon(share, "share");
-  const selectedCount = doc.createElement("span");
+  const selectedCount = createEl(doc, "span");
   selectedCount.className = "obe-reader-contents-selection-count";
   selectedCount.setAttribute("role", "status");
   selectedCount.setAttribute("aria-live", "polite");
-  const remove = doc.createElement("button");
+  const remove = createEl(doc, "button");
   remove.type = "button";
   remove.className = "obe-reader-contents-delete obe-reader-hit-target obe-reader-sheet-action";
   icon(remove, "trash");
@@ -2528,7 +2529,7 @@ export function createReaderContentsUi(options: ReaderContentsUiOptions): Reader
     if (focus && current()) buttons.get(tab)!.focus({ preventScroll: true });
   };
   for (const tab of tabs) {
-    const button = doc.createElement("button");
+    const button = createEl(doc, "button");
     button.type = "button";
     button.id = `${id}-tab-${tab}`;
     button.className = "obe-reader-contents-tab obe-reader-hit-target";

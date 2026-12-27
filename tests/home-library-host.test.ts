@@ -1,3 +1,4 @@
+import { createEl } from "../src/document-elements";
 /// <reference types="vite/client" />
 import { bindBookDrop } from "../src/reader-interaction";
 import { combinedRuntimeSource as mainSource, extractRuntimeFunction, parseRuntimeSourceFile, v3LibraryViewSource, v3LibrarySource } from "./helpers/runtime-sources";
@@ -568,10 +569,10 @@ function productLibrary(service: HomeLibraryHostOptions["service"], enabled = tr
   ].join("\n");
   const surfaces = createLibrarySurfaceHostFixture(content);
   cleanups.push(() => surfaces.dispose());
-  const create = new Function("bindBookDrop", "Platform", "createLibrarySurfaceHost", "setHomeLibraryIcon", "addIcon", "ItemView", "LIBRARY_VIEW_TYPE", "createHomeLibraryUi", "createHomeLibraryHost", "loadHomeLibraryPreferences", "saveHomeLibraryPreferences",
+  const create = new Function("createEl", "bindBookDrop", "Platform", "createLibrarySurfaceHost", "setHomeLibraryIcon", "addIcon", "ItemView", "LIBRARY_VIEW_TYPE", "createHomeLibraryUi", "createHomeLibraryHost", "loadHomeLibraryPreferences", "saveHomeLibraryPreferences",
     "uiText", "getIntlLocale", "setIcon", "renderSvgIcon", "subscribeUiLocale", "g2Context", "appendV3WorkspaceRecoveryActions", "isMobileHost", "createWorkspacePaths",
     `${libraryCode};return V3LibraryView;`);
-  const View = create(bindBookDrop, { isIosApp:false }, () => surfaces.surfaceHost, setHomeLibraryIcon, addSdkIcon, ItemView, "ob-ebook-library", createHomeLibraryUi, createHomeLibraryHost, loadHomeLibraryPreferences, saveHomeLibraryPreferences,
+  const View = create(createEl, bindBookDrop, { isIosApp:false }, () => surfaces.surfaceHost, setHomeLibraryIcon, addSdkIcon, ItemView, "ob-ebook-library", createHomeLibraryUi, createHomeLibraryHost, loadHomeLibraryPreferences, saveHomeLibraryPreferences,
     (value: string, ...args: unknown[]) => args.reduce<string>((out, arg, index) => out.replace(`{${index}}`, String(arg)), value), () => "en",
     setSdkIcon, () => undefined, () => () => undefined,
     (operationId: string, signal: AbortSignal) => ({ operationId, signal, generation: 0 }), () => undefined, () => false, createWorkspacePaths);

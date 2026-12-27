@@ -1,3 +1,5 @@
+import { createEl } from "./document-elements";
+import { isComposingKey } from "./keyboard-composition";
 import { setModalTitle } from "./modal-title";
 import { sameMarkerBytes, sameStagingEntries, folderIndexGap } from "./data/workspace-index-comparison";
 import { beginClipboardWrite } from "./clipboard-write";
@@ -226,7 +228,7 @@ export const v3PluginMethods = {
     };
     state.refresh = () => {
       if (state.disposed) return;
-      include(workspace.containerEl?.ownerDocument || document);
+      include(workspace.containerEl?.ownerDocument || window.document);
       workspace.iterateAllLeaves?.(leaf => include(leaf.containerEl?.ownerDocument || leaf.view?.containerEl?.ownerDocument));
       for (const handle of handles.values()) apply(handle);
     };
@@ -1352,7 +1354,7 @@ export const v3PluginMethods = {
     const onKeyDown = (event) => {
       if (event.key !== "Escape" || !current()) return;
       // IME keeps its native Escape action, but it must not reach the host's modal closer.
-      if (event.isComposing || event.keyCode === 229) { event.stopPropagation(); return; }
+      if (isComposingKey(event)) { event.stopPropagation(); return; }
       if (event.defaultPrevented) return;
       // The mount also tracks composition independently of KeyboardEvent flags.
       // Let it consume IME/detail Escape before deciding to prevent native input.
@@ -2156,7 +2158,7 @@ export const v3PluginMethods = {
       .finally(() => { if (this._v3SampleImport === record) this._v3SampleImport = null; });
     return record.promise;
   },
-  _makeV3SampleUiHost(root, sourceIsCurrent, enterLibrary, onOpened = () => undefined, ownerDocument = document, openBackupRestore = null, inlineLibraryView = null) {
+  _makeV3SampleUiHost(root, sourceIsCurrent, enterLibrary, onOpened = () => undefined, ownerDocument = typeof activeDocument === "undefined" ? window.document : activeDocument, openBackupRestore = null, inlineLibraryView = null) {
     const runtime = this._v3RuntimeState, workspaceId = this._v3WorkspaceId;
     if (!runtime?.enabled || runtime.application.vaultAdapter.workspaceRoot !== root || !workspaceId
       || this._v3WorkspaceBinding?.root !== root || this._v3WorkspaceBinding.workspaceId !== workspaceId
@@ -2542,7 +2544,7 @@ export const v3PluginMethods = {
     const current = () => this._v3InitializationModal === modal && !this._dataDisposed;
     const escape = event => {
       if (!current()) return true;
-      if (event.isComposing || event.keyCode === 229 || mounted?.isComposing()) { event.stopPropagation(); return true; }
+      if (isComposingKey(event) || mounted?.isComposing()) { event.stopPropagation(); return true; }
       event.preventDefault(); event.stopPropagation();
       modal.close();
       return false;
@@ -2624,7 +2626,7 @@ export const v3PluginMethods = {
     modal.contentEl.addEventListener("keydown", event => {
       if (!current()) return;
       if (event.key === "Escape") { escape(event); return; }
-      if (event.isComposing || event.keyCode === 229) return;
+      if (isComposingKey(event)) return;
       if (event.key === "Tab") {
         const controls = [...modal.contentEl.querySelectorAll("input:not(:disabled),button:not(:disabled),summary")].filter(node => !node.closest("[hidden]") && (!node.closest("details") || node.closest("details").open || node.tagName === "SUMMARY"));
         const first = controls[0], last = controls.at(-1), focused = modal.contentEl.ownerDocument.activeElement;
@@ -4075,7 +4077,7 @@ export function appendV3WorkspaceFailureFacts(parent, snapshot) {
 }
 export function mountBackupRestoreSettingsEntry(plugin, parent, labelKey = "Backup and restore", existingButton = null, slotAnchor = null, nativeModal = false) {
   const doc = parent.ownerDocument;
-  const entry = existingButton || doc.createElement("button");
+  const entry = existingButton || createEl(doc, "button");
   entry.classList.add("obe-v3-backup-settings-open");
   if (!existingButton) {
     entry.className = "obe-setup-btn obe-v3-backup-settings-open";
@@ -4083,7 +4085,7 @@ export function mountBackupRestoreSettingsEntry(plugin, parent, labelKey = "Back
     entry.type = "button";
     parent.append(entry);
   }
-  const slot = nativeModal ? null : doc.createElement("div");
+  const slot = nativeModal ? null : createEl(doc, "div");
   if (slot) {
     slot.className = "obe-v3-backup-settings-slot"; slot.hidden = true;
     (slotAnchor ?? entry).insertAdjacentElement("afterend", slot);
@@ -4840,7 +4842,7 @@ export function mountV3SettingsLibrary(tab, root, isCurrent) {
         const location = new Setting(position).setName(uiText(usable ? "Current reading library" : "Reading library location"));
         location.settingEl.classList.add("obe-v3-plugin-settings-row");
         if (usable) {
-          const path = position.ownerDocument.createElement("span"); path.className = "obe-v3-settings-workspace-path";
+          const path = createEl(position.ownerDocument, "span"); path.className = "obe-v3-settings-workspace-path";
           path.textContent = binding.root;
           const description = position.ownerDocument.createDocumentFragment(); description.append(path);
           location.setDesc(description);
@@ -4878,7 +4880,7 @@ export function mountV3SettingsLibrary(tab, root, isCurrent) {
     if (plugin._v3WorkspaceSettingsLocation !== location || !isCurrent() || !root.isConnected) return;
     // Readiness can change before a restore receipt settles. Refresh status
     // without unmounting the embedded backup task or stealing its focus.
-    if (configurationBlocksData(plugin) !== blocked) tab.display();
+    if (configurationBlocksData(plugin) !== blocked) tab._page.remount();
     else render();
   } };
   const unsubscribeLocale = subscribeUiLocale(tab, () => {
@@ -4906,11 +4908,27 @@ export const V3SettingsTab = class extends PluginSettingTab {
     this.plugin = plugin;
     plugin.register(() => this.hide());
   }
-  display() {
+  getSettingDefinitions() {
+    // Index the localized controls without mounting the page or touching the Vault.
+    return [{
+      name: getPluginDisplayName(this.plugin, uiText("Book reader")),
+      aliases: ["Interface language", "Copied quote", "Custom quote format", "Reading layout",
+        "Reading library", "Switch reading library", "Backup and restore", "Record reading time",
+        "Translation", "Translation target", "Open the guide"].map(key => uiText(key)),
+      render: setting => {
+        const root = setting.settingEl;
+        root.classList.remove("setting-item");
+        const remount = () => this.mount(root, remount);
+        remount();
+        return () => { if (this._page?.remount === remount) this.hide(); };
+      },
+    }];
+  }
+  mount(root, remount) {
     this.hide();
-    const { containerEl: root, plugin } = this;
+    const { plugin } = this;
     root.replaceChildren();
-    const page = {}; this._page = page;
+    const page = { remount }; this._page = page;
     const current = () => this._page === page && !plugin._dataDisposed
       && (!this.app.plugins?.plugins?.["glosstrail"] || this.app.plugins.plugins["glosstrail"] === plugin);
     const disabled = plugin._v3RuntimeState?.reason === "flag-off";

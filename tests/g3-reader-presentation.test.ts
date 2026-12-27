@@ -1,3 +1,4 @@
+import { createEl } from "../src/document-elements";
 import { buildReadingSurface } from "../src/reader-host/reading-surface";
 import { bindFallbackSwipe, fallbackKey } from "../src/reader-interaction";
 import { readMenuSelection } from "../src/reader-host/interaction-state";
@@ -19,7 +20,7 @@ import { activeTocItemIndex } from "../src/epub-toc";
 import { mountBackupRestoreSettings } from "../src/backup-restore-ui";
 
 const file = ts.createSourceFile("main.js", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-const mountBackupRestoreSettingsEntry = Function("uiText", `${functionSource("mountBackupRestoreSettingsEntry")}; return mountBackupRestoreSettingsEntry;`)((key: string) => key);
+const mountBackupRestoreSettingsEntry = Function("createEl", "uiText", `${functionSource("mountBackupRestoreSettingsEntry")}; return mountBackupRestoreSettingsEntry;`)(createEl, (key: string) => key);
 function functionSource(name: string): string {
   const statement = file.statements.find((item): item is ts.FunctionDeclaration =>
     ts.isFunctionDeclaration(item) && item.name?.text === name);
@@ -83,9 +84,9 @@ afterEach(() => {
 
 describe("G4 TOC operation-local block snapshot", () => {
   const Pager = Paginator;
-  const buildToc = Function("uiText", "activeTocItemIndex", "isV3ReaderMode",
+  const buildToc = Function("createEl", "uiText", "activeTocItemIndex", "isV3ReaderMode",
     `${["makeEl", "tocSpreadForBlock", "buildTocPanelFor"].map(functionSource).join("\n")}\nreturn buildTocPanelFor;`)(
-    (key: string) => key, activeTocItemIndex, (view: any) => view.v3,
+    createEl, (key: string) => key, activeTocItemIndex, (view: any) => view.v3,
   );
   function fixture(count = 7, scrollMode = false, cols = 1, v3 = true) {
     installObsidianDomHelpers();
@@ -215,7 +216,7 @@ function originalHost(mobile = false) {
     showAtMouseEvent() {}
   }
   const deps: Record<string, any> = {
-    buildReadingSurface, bindFallbackSwipe, fallbackKey, getPluginDisplayName, createReaderUi, createMobileReaderSystemBarsOwner, Modal: class {}, readingStateCopyProtectionDetail, setIcon: setSdkIcon,
+    createEl, buildReadingSurface, bindFallbackSwipe, fallbackKey, getPluginDisplayName, createReaderUi, createMobileReaderSystemBarsOwner, Modal: class {}, readingStateCopyProtectionDetail, setIcon: setSdkIcon,
     installV3ReaderUi: (reader: any) => Function(...Object.keys(deps), `${["isMobileHost", "readerHost", "docOf", "winOf", "v3ReaderIcon", "installV3ReaderKeyboard", "g2Context", "v3HostIsCurrent", "v3NoteRequestOwner", "v3PositionAttemptSettled", "invokeV3UiAction", "openV3ReadingPositionResolution", "v3StateCopyOwner", "v3StateCopyOwnerIsCurrent", "v3BeginStateCopyCanonicalCheck", "v3ObserveStateCopyCanonicalResult", "v3CurrentStateCopyProtection", "v3StateCopyNoticeDetails", "v3ReaderReadingStateNotice", "refreshV3ReadingStateCopies", "v3BookmarkOperationMap", "v3BookmarkOperationKey", "v3ContentsBatchMap", "v3CurrentPageBookmarks", "v3BookmarkMenuState", "refreshV3BookmarkMenu", "installV3ReaderUi"].map(functionSource).join("\n")}; return installV3ReaderUi;`)(...Object.values(deps))(reader),
     navigateV3ReaderHost: (_reader: any, direction: string) => navigate(direction),
     openV3ReaderImage: (reader: any, img: HTMLImageElement) => image(img.src, reader.app, img),
@@ -545,9 +546,9 @@ describe("G3 original Reader presentation", () => {
 
   it("uses the same measured token for TOC labels and jumps, never the current page of a hidden heading", () => {
     installObsidianDomHelpers();
-    const api = Function("measureEpubTargetSpreads", "uiText", "isV3ReaderMode", "CSS", "suppressV3ProgrammaticScroll", "updateV3ReaderPageUI",
+    const api = Function("createEl", "measureEpubTargetSpreads", "uiText", "isV3ReaderMode", "CSS", "suppressV3ProgrammaticScroll", "updateV3ReaderPageUI",
       `${["makeEl", "v3ChapterTargetLookup", "v3ReaderTocItems", "buildV3ReaderTocPanel", "buildTocPanelFor", "applyV3RuntimeTarget"].map(functionSource).join("\n")};
-       return { buildV3ReaderTocPanel, applyV3RuntimeTarget };`)(measureEpubTargetSpreads, (s: string) => s, () => true,
+       return { buildV3ReaderTocPanel, applyV3RuntimeTarget };`)(createEl, measureEpubTargetSpreads, (s: string) => s, () => true,
       { escape: (s: string) => s }, (_r: unknown, run: () => void) => run(), vi.fn());
     const flow = document.createElement("div"), clip = document.createElement("div"), panel = document.createElement("div");
     clip.append(flow);
@@ -588,8 +589,8 @@ describe("G3 original Reader presentation", () => {
 
   it("G4 navigation renders missing TOC targets visibly without click or keyboard dispatch", () => {
     installObsidianDomHelpers();
-    const render = Function("uiText", "tocSpreadForBlock", "activeTocItemIndex", "isV3ReaderMode",
-      `${["makeEl", "buildTocPanelFor"].map(functionSource).join("\n")}; return buildTocPanelFor;`)((key: string) => key, () => null, () => -1, () => true);
+    const render = Function("createEl", "uiText", "tocSpreadForBlock", "activeTocItemIndex", "isV3ReaderMode",
+      `${["makeEl", "buildTocPanelFor"].map(functionSource).join("\n")}; return buildTocPanelFor;`)(createEl, (key: string) => key, () => null, () => -1, () => true);
     const panel = document.createElement("div");
     const close = vi.fn(), jump = vi.fn();
     render({ tocItems: [

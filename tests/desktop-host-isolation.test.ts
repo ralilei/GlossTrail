@@ -1,4 +1,5 @@
 import type { DataAdapter } from "obsidian";
+import { desktopHostModules } from "../src/desktop-host-modules";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseBackupFileTarget, probeBackupFileTargetCapability } from "../src/backup-file-target";
 import { DesktopEmptyDirectoryRemoval } from "../src/data/desktop-empty-directory";
@@ -29,6 +30,14 @@ describe("desktop host module isolation", () => {
     expect(adapter.getBasePath).not.toHaveBeenCalled();
     expect(adapter.getFullPath).not.toHaveBeenCalled();
     expect(getRequire).not.toHaveBeenCalled();
+  });
+
+  it("checks the desktop host again when a retained loader is invoked", () => {
+    const load = vi.fn();
+    const modules = desktopHostModules({ require: load } as unknown as Window)!;
+    platform.isDesktopApp = false;
+    for (const open of Object.values(modules)) expect(open()).toBeUndefined();
+    expect(load).not.toHaveBeenCalled();
   });
 
   it("keeps loaders local to each window and skips a previously usable window on mobile", async () => {

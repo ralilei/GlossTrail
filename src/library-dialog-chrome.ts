@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { uiText } from "./i18n";
 
 /** Lifecycle dialogs keep Obsidian's native Modal ownership; on phones they use a bounded sheet. */
@@ -19,7 +20,7 @@ export function applyLibraryDialogChrome(
 
   // Only synthesize a close control when the native modal did not supply one.
   if (!closeButton && mobile) {
-    const button = modal.modalEl.ownerDocument.createElement('button');
+    const button = createEl(modal.modalEl.ownerDocument, 'button');
     button.type = 'button';
     button.textContent = '×';
     button.onclick = () => modal.close();

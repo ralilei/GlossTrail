@@ -5,7 +5,8 @@ export function desktopHostModules(view: Window) {
   if (Platform.isDesktopApp) {
     const load = (view as Window & { require?: (id: string) => unknown }).require;
     if (typeof load !== "function") return undefined;
-    const require = load.bind(view);
+    // A caller can retain these lazy loaders across changes of host context.
+    const require = (id: string) => Platform.isDesktopApp ? load.call(view, id) : undefined;
     return {
       fsPromises: () => require("node:fs/promises"),
       path: () => require("node:path"),

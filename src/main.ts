@@ -72,7 +72,6 @@ interface AppWithInternals extends App {
   plugins?: { plugins?: Record<string, unknown>; enabledPlugins?: ReadonlySet<string> };
   workspace: App["workspace"] & {
     openPopoutLeaf?: () => WorkspaceLeaf;
-    activeLeaf?: WorkspaceLeafWithRoute | null;
   };
 }
 
@@ -296,7 +295,7 @@ export class GlossTrailPlugin extends Plugin {
       checkCallback: (checking) => {
         if (this._dataDisposed || configurationBlocksData(this)) return false;
         if (!checking) {
-          const activeView = (this.app as AppWithInternals).workspace.activeLeaf?.view;
+          const activeView = this.app.workspace.getActiveViewOfType(V3LibraryView);
           const context = activeView?.plugin === this && activeView._g2HomeUi?.element?.isConnected
             ? { kind: "plugin-page", owner: activeView, ownerKind: "library" }
             : { kind: "command" };

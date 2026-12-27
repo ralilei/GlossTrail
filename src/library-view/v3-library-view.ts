@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import { bindBookDrop } from "../reader-interaction";
 import { ItemView, Notice, type WorkspaceLeaf } from "obsidian";
 import { uiText } from "../i18n";
@@ -27,7 +28,7 @@ function makeEl<K extends keyof HTMLElementTagNameMap>(
   className?: string,
   parent?: HTMLElement,
 ): HTMLElementTagNameMap[K] {
-  const el = doc.createElement(tag);
+  const el = createEl(doc, tag);
   if (className) el.className = className;
   if (parent) parent.append(el);
   return el;
@@ -125,7 +126,7 @@ export class V3LibraryView extends ItemView {
     const overlay = makeEl(doc, "div", "obe-lib-drop", host);
     const inner = makeEl(doc, "div", "obe-lib-drop-inner", overlay);
     renderSvgIcon(inner, "plus");
-    const dropLabel = doc.createElement("span");
+    const dropLabel = createEl(doc, "span");
     dropLabel.textContent = uiText("Drop book files here to add them.");
     inner.append(dropLabel);
     this._g2DropLabel = dropLabel;
@@ -282,7 +283,7 @@ export class V3LibraryView extends ItemView {
     this._g2ReturnFocus = null;
     this._disposeG2LibraryCovers?.();
     this._cancelG2CoverSizing?.();
-    if (this._g2AutoFocusTimer) clearTimeout(this._g2AutoFocusTimer);
+    if (this._g2AutoFocusTimer) window.clearTimeout(this._g2AutoFocusTimer);
     this._g2AutoFocusTimer = null;
     this._g2Controller?.abort();
     this._g2Controller = null;

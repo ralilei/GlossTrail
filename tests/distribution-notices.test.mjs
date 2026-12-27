@@ -55,6 +55,8 @@ test("production notices, exact inputs and installable bytes remain bound across
   assert.deepEqual(await readFile(target("graph.json")), await readFile(join(second, "graph.json")));
   const { js, manifest, styles, tag } = readArtifactTrio(target("dist/main.js"));
   const originalJs = js.toString("utf8");
+  assert.doesNotMatch(originalJs, /\b(?:new\s+Function|eval)\s*\(/);
+  assert.match(originalJs, /setImmediate requires a function/);
   assert.doesNotMatch(originalJs, /console\.(?:debug|log|info)\s*\(|ob-ebook: |\[ob-ebook:i18n\]|ObEbookPlugin|__OB_EBOOK_BUILD_TAG__|ob-build-sha256:|ob-ebook build inputs v1/);
   for (const marker of ["glosstrail-build-sha256:", "GlossTrail:", "ob-ebook:note", "ob-ebook:annotation", "ob-ebook-open"]) {
     assert.ok(originalJs.includes(marker), marker);

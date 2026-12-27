@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 export function mountFootnoteReturn(
   area: HTMLElement,
   label: string,
@@ -5,15 +6,15 @@ export function mountFootnoteReturn(
   activate: (button: HTMLButtonElement) => void,
 ): HTMLButtonElement {
   const document = area.ownerDocument;
-  const button = document.createElement('button');
+  const button = createEl(document, 'button');
   button.type = 'button';
   button.className = 'obe-note-back';
 
-  const icon = document.createElement('span');
+  const icon = createEl(document, 'span');
   icon.className = 'obe-ico';
   drawIcon(icon);
 
-  const text = document.createElement('span');
+  const text = createEl(document, 'span');
   text.textContent = label;
   button.append(icon, text);
 

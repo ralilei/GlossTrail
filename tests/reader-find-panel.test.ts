@@ -8,6 +8,8 @@ import { rangeForTextOffset, searchBlocks } from "../src/reader-actions/panels";
 import { blockTexts, clearFoundIn, markFoundIn, type V3ActionHostView } from "../src/reader-actions/v3-bridge";
 import { setSdkIcon } from "./helpers/obsidian-icons";
 import { activeTocItemIndex } from "../src/epub-toc";
+import { isComposingKey } from "../src/keyboard-composition";
+import { createEl } from "../src/document-elements";
 
 it("uses original DOM offsets for repeated matches after a folded character", () => {
   const paragraph = document.createElement("p");
@@ -193,11 +195,11 @@ function fixture(v3 = true) {
     el.addEventListener("click", () => run()); parent.append(el); return el;
   };
   const searchProbe = vi.fn(searchBlocks);
-  const build = new Function("uiText", "isV3ReaderMode", "v3HostIsCurrent", "markFoundIn", "clearFoundIn", "v3ActionButton", "invokeV3UiAction", "blockTexts", "searchBlocks", "createReaderSheetUi", "v3ReaderIcon", "activeTocItemIndex",
+  const build = new Function("uiText", "isV3ReaderMode", "v3HostIsCurrent", "markFoundIn", "clearFoundIn", "v3ActionButton", "invokeV3UiAction", "blockTexts", "searchBlocks", "createReaderSheetUi", "v3ReaderIcon", "activeTocItemIndex", "isComposingKey", "createEl",
     `${["makeEl", "tocSpreadForBlock", "v3FindResultContext", "buildFindPanelFor"].map(declaration).join("\n")}\nreturn buildFindPanelFor;`)(
     (text: string, ...values: unknown[]) => text.replace(/\{(\d+)\}/g, (_: string, n: string) => String(values[Number(n)])),
     () => v3, (reader: any, token: string, owner: any, generation: number) => reader._v3Token === token && reader._v3Session === owner && owner.currentGeneration === generation,
-    paint, clear, action, (run: () => unknown) => { void run(); }, blockTexts, searchProbe, readerUi.createReaderSheetUi, readerIcon(), activeTocItemIndex,
+    paint, clear, action, (run: () => unknown) => { void run(); }, blockTexts, searchProbe, readerUi.createReaderSheetUi, readerIcon(), activeTocItemIndex, isComposingKey, createEl,
   );
   const rebuild = () => build(view, panel, { close, jump });
   rebuild();

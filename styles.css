@@ -356,7 +356,12 @@
 
 ::highlight(obe-selection) {
   background: rgb(124 92 255 / 24%);
-  background: color-mix(in srgb, var(--obe-hl-mobile-accent, var(--interactive-accent, #7c5cff)) 24%, transparent);
+}
+
+@supports (color: color-mix(in srgb, white, transparent)) {
+  ::highlight(obe-selection) {
+    background: color-mix(in srgb, var(--obe-hl-mobile-accent, var(--interactive-accent, #7c5cff)) 24%, transparent);
+  }
 }
 
 ::highlight(obe-found) {
@@ -1446,7 +1451,7 @@
 }
 
 .obe-clip.obe-reader-instant-position {
-  scroll-behavior: auto !important;
+  scroll-behavior: auto;
 }
 
 .obe-end {
@@ -1540,9 +1545,7 @@
   flex: 0 0 100%;
   flex-direction: column;
   inline-size: 100vw;
-  inline-size: 100dvw;
   block-size: 100vh;
-  block-size: 100dvh;
   min-inline-size: 100%;
   min-block-size: 100%;
   max-inline-size: none !important;
@@ -1555,6 +1558,13 @@
   box-shadow: none !important;
   transform: none !important;
   background: var(--obe-bg, var(--background-primary));
+}
+
+@supports (width: 100dvw) and (height: 100dvh) {
+  .modal.obe-fullscreen-modal {
+    inline-size: 100dvw;
+    block-size: 100dvh;
+  }
 }
 
 .modal.obe-fullscreen-modal > .modal-content.obe-fullscreen-content {
@@ -2321,11 +2331,7 @@
    A focused color may still show the short active tint, but must not keep a
    second default focus shadow around an unselected color. */
 .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option {
-  appearance:none!important;
-  -webkit-appearance:none!important;
   background:transparent!important;
-  border:0!important;
-  box-shadow:none!important;
 }
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:not(.is-checked):hover:not(:active) {
   background:transparent!important;
@@ -2544,6 +2550,7 @@
   /* Keep the 52px pagination budget and full touch targets on both edges. */
   --obe-reader-control-edge:2px;
   --obe-reader-control-size:44px;
+  --obe-reader-control-surface:color-mix(in srgb,var(--obe-ui) 80%,transparent);
   --obe-reader-body-gap:6px;
   --obe-reader-reading-inset:calc(var(--obe-reader-control-edge) + var(--obe-reader-control-size) + var(--obe-reader-body-gap));
   position:relative; isolation:isolate; container-type:inline-size;
@@ -2621,7 +2628,7 @@
   gap: 6px 10px;
   padding: 8px 14px 12px;
 }
-.modal.obe-go-to-page-modal:has(> .modal-header) .obe-go-to-page-modal__title {
+.modal.obe-go-to-page-modal > .modal-header ~ .obe-go-to-page-modal__content .obe-go-to-page-modal__title {
   display: none;
 }
 .modal.obe-go-to-page-modal.obe-v3-keyboard-overlay .obe-go-to-page-modal__label {
@@ -2654,7 +2661,7 @@
 .obe-reader-v2 .obe-reader-close-button,.obe-reader-v2 .obe-reader-menu-button {
   width:var(--obe-reader-control-size); height:var(--obe-reader-control-size); min-width:44px; box-sizing:border-box;
   padding:11px; border:0; border-radius:50%;
-  background:color-mix(in srgb,var(--obe-ui) 80%,transparent) !important; color:var(--obe-text) !important; box-shadow:none;
+  background:var(--obe-reader-control-surface); color:var(--obe-text); box-shadow:none;
   cursor:pointer; pointer-events:auto; transition:opacity 160ms ease;
 }
 .obe-reader-v2 .obe-reader-close-button { grid-column:4; justify-self:end; margin-left:auto; }
@@ -2676,7 +2683,7 @@
 /* The painted pill is smaller than its transparent, accessible hit box. */
 .obe-reader-v2 .obe-reader-return-slot > .obe-note-back[data-obe-v3-return]::before {
   content:""; position:absolute; inset:8px 0; border-radius:14px;
-  background:color-mix(in srgb,var(--obe-ui) 80%,transparent); pointer-events:none;
+  background:var(--obe-reader-control-surface); pointer-events:none;
 }
 .obe-reader-v2 .obe-reader-return-slot > .obe-note-back[data-obe-v3-return] svg { width:16px; height:16px; flex:none; }
 .obe-reader-v2 .obe-reader-return-slot > .obe-note-back[data-obe-v3-return] span { position:relative; min-width:0; overflow:hidden; text-overflow:ellipsis; }
@@ -3184,7 +3191,7 @@
 /* Only this new Library host delegates scrolling and spacing to its local UI.
    Leaving SDK view-content padding/overflow here would add a second gutter and
    scroller, e.g. turn a 393px root's intended 353px content into 313px. */
-.obe-home-library-content { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; padding:0!important; overflow:hidden!important; }
+.view-content.obe-home-library-content { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; padding:0; overflow:hidden; }
 
 /* Home/library is host UI, not book paper. Keep these tokens local so a sepia
    Reader cannot recolor its neighbouring library leaf or the legacy catalogue. */
@@ -3216,7 +3223,7 @@
   outline:2px solid var(--obe-accent,var(--interactive-accent)); outline-offset:2px;
 }
 .obe-home-library-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:50%; }
-.obe-home-library-text-button { border-radius:12px; font-size:14px!important; }
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-text-button { border-radius:12px; font-size:14px; }
 .obe-home-library-icon { display:inline-flex; width:20px; height:20px; flex:none; }
 .obe-home-library-icon svg { width:20px; height:20px; }
 .obe-home-library-count,.obe-home-library-book-author,.obe-home-library-book-progress,
@@ -3234,11 +3241,11 @@
 .obe-home-library-candidate-source-label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-block-start:6px; color:var(--obe-muted); font-size:13px; }
 .obe-home-library-candidate-source { flex:1 1 18rem; min-width:0; min-height:44px; padding:6px 8px; border:1px solid var(--obe-border); border-radius:8px; background:var(--obe-ui); color:var(--obe-text); font:inherit; }
 .obe-home-library-count { margin:0 0 16px; }
-.obe-home-library-entry { display:flex; align-items:center; width:100%; min-height:88px!important; gap:16px; padding:12px 16px!important; border-radius:16px; background:var(--obe-ui)!important; text-align:start; }
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-entry { display:flex; align-items:center; width:100%; min-height:88px; gap:16px; padding:12px 16px; border-radius:16px; background:var(--obe-ui)!important; text-align:start; }
 .obe-home-library-entry-label { display:flex; flex:1; flex-direction:column; min-width:0; gap:4px; }
 .obe-home-library-entry-label .obe-home-library-count { margin:0; }
 .obe-home-library-cover-stack { display:flex; align-items:center; min-width:88px; padding-inline-start:12px; }
-.obe-home-library-cover { display:block; position:relative; flex:none; overflow:hidden; aspect-ratio:2/3; width:56px; border-radius:4px; background:color-mix(in srgb,var(--obe-text) 5%,transparent); background-size:contain!important; background-repeat:no-repeat; background-position:center; }
+.obe-home-library-cover { display:block; position:relative; flex:none; overflow:hidden; aspect-ratio:2/3; width:56px; border-radius:4px; background:color-mix(in srgb,var(--obe-text) 5%,transparent); background-size:contain; background-repeat:no-repeat; background-position:center; }
 .obe-home-library-cover img { width:100%; height:100%; object-fit:contain; }
 .obe-home-library-cover-placeholder { display:flex; align-items:center; justify-content:center; width:100%; height:100%; padding:6px; text-align:center; color:var(--obe-muted); font-size:12px; overflow-wrap:anywhere; }
 .obe-home-library-cover-stack .obe-home-library-cover { width:40px; margin-inline-start:-12px; border:1px solid var(--obe-bg); }
@@ -3246,7 +3253,7 @@
 /* Wrap the heading/controls as units before a narrow root squeezes a heading
    into visible text overflow underneath View all and the shelf arrows. */
 .obe-home-library-section-heading { margin:0 0 8px; font:600 16px/1.4 system-ui,sans-serif; }
-.obe-home-library-section-heading button[data-collection] { max-width:100%; justify-content:flex-start; padding-inline:0!important; text-align:start; color:inherit; font:inherit!important; white-space:normal; }
+.obe-home-library-section-heading button[data-collection] { max-width:100%; justify-content:flex-start; padding-inline:0; text-align:start; color:inherit; font:inherit; white-space:normal; }
 .obe-home-library-section-heading .obe-home-library-button-label { min-width:0; overflow-wrap:anywhere; }
 .obe-home-library-section-heading .obe-home-library-icon { flex:none; }
 @media (pointer:fine) {
@@ -3287,9 +3294,9 @@
 /* A collision may require the full book-ID prefix; never truncate the distinguishing suffix. */
 .obe-home-library-book-identity { display:block; color:var(--obe-muted); font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
 .obe-home-library-book-heading { display:flex; align-items:flex-start; gap:0; min-width:0; margin-top:4px; }
-.obe-home-library-title-target { min-width:0!important; flex:1; padding:0!important; text-align:start; }
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-title-target { min-width:0; flex:1; padding:0; text-align:start; }
 .obe-home-library-book-heading .obe-home-library-icon-button { margin-inline-end:-8px; }
-.obe-home-library-stats-summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:100%; text-align:start; margin-top:12px; font-size:13px!important; color:var(--obe-muted)!important; }
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-stats-summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:100%; text-align:start; margin-top:12px; font-size:13px; color:var(--obe-muted)!important; }
 .obe-home-library-unsaved { color:var(--text-warning); }
 .obe-home-library-search { display:flex; align-items:center; gap:8px; min-height:44px; border-radius:12px; padding-inline-start:12px; background:var(--obe-ui); }
 .obe-home-library-search-input { flex:1; width:0; min-width:0; min-height:44px; padding:8px 0; border:0; border-radius:0; box-shadow:none; background:transparent; color:inherit; font:16px/1.5 system-ui,sans-serif; }
@@ -3338,9 +3345,12 @@
 .obe-home-library-notices { min-width:0; margin:0 0 16px; }
 .obe-home-library-notices:empty { display:none; }
 .obe-home-library-import-status,.obe-home-library-imports,.obe-home-library-recovery,.obe-home-library-menu-notice { min-width:0; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
-/* The existing Reader return path focuses this connected sentinel; do not hide
-   or remove it from focus order programmatically when restoring a library row. */
-.obe-home-library-return-focus { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+/* Keep the library return target focusable and announcements available to assistive technology. */
+.obe-home-library-return-focus,
+.obe-home-library-live,
+.obe-home-library-visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.obe-home-library-return-focus,
+.obe-home-library-visually-hidden { padding:0; margin:-1px; border:0; }
 .obe-home-library-error { color:var(--text-error); }
 .obe-home-library-state { padding:36px 0; text-align:center; }
 .obe-home-library-state h2 { font-size:18px; }
@@ -3350,7 +3360,7 @@
 .obe-home-library-skeleton-row { height:88px; margin:12px 0; border-radius:8px; background:color-mix(in srgb,var(--obe-text) 5%,transparent); }
 .obe-home-library-menu { min-width:0; min-height:0; font-size:14px; }
 /* Override host button centering without changing Reader or other plugin menus. */
-.obe-home-library-surface .obe-home-library-menu-item { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-height:44px; padding:8px 10px!important; text-align:left; white-space:normal; border-radius:10px; }
+.obe-home-library-surface .obe-home-library-menu-item { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-height:44px; padding:8px 10px; text-align:left; white-space:normal; border-radius:10px; }
 .obe-home-library-menu-item .obe-home-library-button-label { flex:1; min-width:0; overflow-wrap:anywhere; }
 .obe-home-library-menu-item [aria-hidden] { flex:none; }
 .obe-home-library-menu-item[aria-checked="true"] { background:var(--obe-bg); }
@@ -3358,7 +3368,6 @@
 .obe-home-library-menu-divider { border:0; border-top:1px solid var(--obe-border); margin:8px 0; }
 .obe-home-library-menu-heading { margin:4px 8px; font-size:14px; font-weight:600; }
 .obe-home-library-menu-error { color:var(--text-error); padding:8px; overflow-wrap:anywhere; }
-.obe-home-library-live { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 @container obe-home-library (max-width:959px) {
   .obe-home-library-page { padding:24px; }
   /* Counts are optional; medium roots retain the review label, not counts at
@@ -3432,7 +3441,6 @@
 .obe-epub-note-footer { flex:none; display:flex; justify-content:flex-end; padding:8px 16px calc(8px + var(--obe-reader-safe-bottom,0px)); }
 
 /* Home Library list toolbar and the in-place Vault import drawer. */
-.obe-home-library-visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
 .obe-home-library-list-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; min-width:0; margin:12px 0; }
 .obe-home-library-toolbar-count { flex:1 1 8rem; min-width:0; margin:0; color:var(--obe-muted); font-size:13px; line-height:1.5; }
 .obe-home-library-list-toolbar .obe-home-library-tools { flex:0 1 auto; flex-wrap:wrap; justify-content:flex-end; min-width:0; max-width:100%; }
@@ -3484,8 +3492,7 @@
   padding:8px 12px; border-radius:12px; font-size:14px;
 }
 .obe-epub-preview-link { text-decoration:underline; text-underline-offset:3px; }
-.obe-reader-v2 .obe-epub-presentation p.obe-epub-prose { margin:0 0 .5em!important; text-align:var(--obe-epub-text-align,left)!important; }
-.obe-reader-v2 .obe-epub-presentation p.obe-epub-prose { text-indent:0; }
+.obe-reader-v2 .obe-epub-presentation p.obe-epub-prose { margin:0 0 .5em; text-align:var(--obe-epub-text-align,left); text-indent:0; }
 .obe-reader-v2 .obe-epub-presentation[data-first-line-indent="two"] p.obe-epub-prose,
 .obe-reader-v2 .obe-epub-presentation[data-first-line-indent="auto"] p.obe-epub-prose.obe-epub-indent-zh { text-indent:2em; }
 .obe-reader-v2 .obe-epub-presentation p:not(.obe-epub-prose) { text-indent:0; text-align:start; }
@@ -3501,15 +3508,13 @@
 .obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image] { width:auto; height:auto; max-width:min(100%,var(--obe-epub-content-width)); object-fit:contain; }
 .obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="decorative"] { cursor:inherit; }
 .obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="inline"],.obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="decorative"],.obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="marker"] { display:inline; max-height:none; margin:0; vertical-align:baseline; break-inside:auto; page-break-inside:auto; -webkit-column-break-inside:auto; }
-.obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="illustration"] { display:block; margin:8px auto; max-height:var(--obe-epub-page-height); }
+.obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="illustration"] { display:block; margin:8px auto; max-height:var(--obe-epub-captioned-page-height,var(--obe-epub-page-height)); }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="left"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="left"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="left"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="start"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="start"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="start"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"] { margin-inline-start:0; margin-inline-end:auto; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="right"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="right"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="right"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="end"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="end"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="end"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"] { margin-inline-start:auto; margin-inline-end:0; }
 .obe-reader-v2 .obe-epub-presentation[data-obe-epub-mode="pages"] { --obe-epub-image-height-budget:var(--obe-epub-page-height); }
 .obe-reader-v2 .obe-epub-presentation[data-obe-epub-mode="pages"] .obe-epub-figure:has(> .obe-epub-caption) {
-  --obe-epub-image-height-budget:max(1px,calc(var(--obe-epub-page-height) - 3em));
-}
-.obe-reader-v2 .obe-epub-presentation[data-obe-epub-mode="pages"] .obe-epub-figure:has(> .obe-epub-caption) img[data-obe-epub-image="illustration"] {
-  max-height:max(1px,calc(var(--obe-epub-page-height) - 3em));
+  --obe-epub-captioned-page-height:max(1px,calc(var(--obe-epub-page-height) - 3em));
+  --obe-epub-image-height-budget:var(--obe-epub-captioned-page-height);
 }
 /* Give a paged plate the same height before and after its raster loads. The
    undecoded image's fallback box can ignore aspect-ratio on an automatic axis. */
@@ -3795,7 +3800,10 @@
 .obe-reading-stats-chart { container-type:inline-size; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); padding:8px 0; }
 .obe-reading-stats button.obe-reading-stats-day { position:relative; width:100%; min-width:0; padding:0; color:var(--obe-muted,var(--text-muted)); text-decoration:none; }
 /* Base the diameter on the week strip, never the intrinsic width of one weekday glyph. */
-.obe-reading-stats-mark { position:absolute; inset:0; margin:auto; display:grid; place-items:center; width:38px; height:38px; width:min(38px,14cqi); height:min(38px,14cqi); border-radius:50%; }
+.obe-reading-stats-mark { position:absolute; inset:0; margin:auto; display:grid; place-items:center; width:38px; height:38px; border-radius:50%; }
+@supports (width: 1cqi) {
+  .obe-reading-stats-mark { width:min(38px,14cqi); height:min(38px,14cqi); }
+}
 .obe-reading-stats-mark > svg.obe-goal-ring { width:100%; height:100%; max-width:none; max-height:none; }
 .obe-reading-stats-mark circle { stroke-width:7; }
 .obe-reading-stats-mark .obe-goal-arc { stroke:var(--obe-muted,var(--text-muted)); }
@@ -4118,7 +4126,7 @@
 .obe-v3-quote-source-picker { position:relative; display:block; min-width:0; }
 /* Preserve native select semantics but do not combine the SDK dropdown image with a second arrow. */
 .obe-g2-v3-quote-settings-modal .obe-v3-quote-source-picker > select {
-  appearance:none; -webkit-appearance:none; background-image:none!important; background-repeat:no-repeat;
+  appearance:none; -webkit-appearance:none; background-image:none; background-repeat:no-repeat;
   padding-inline:10px 30px; min-height:36px; font:inherit; font-size:13px; font-weight:400;
 }
 .obe-v3-quote-source-picker::after {
@@ -4184,7 +4192,7 @@
 .obe-home-library-surface[data-mobile="true"] .obe-home-library-search-panel { flex:1 1 auto; }
 .obe-home-library-search-header { position:relative; display:flex; flex:none; align-items:center; gap:8px; min-width:0; }
 .obe-home-library-search-header h2 { min-width:0; margin:0; font:600 17px/1.4 system-ui,sans-serif; overflow-wrap:anywhere; }
-.obe-home-library-search-visually-hidden { position:absolute!important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.obe-home-library-search-visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 .obe-home-library-search-field { display:flex; flex:1 1 auto; align-items:center; gap:8px; min-width:0; min-height:44px; margin-block:8px; padding-inline:12px 4px; border-radius:12px; background:var(--obe-bg); }
 .obe-home-library-search-entry { display:flex; flex:1; align-items:center; gap:8px; min-width:0; }
 .obe-home-library-search-input { flex:1; width:0; min-width:0; min-height:44px; padding:8px 0; border:0; border-radius:0; box-shadow:none; background:transparent; color:inherit; font:16px/1.5 system-ui,sans-serif; }
@@ -4195,7 +4203,7 @@
 .obe-home-library-search-status:empty { display:none; }
 .obe-home-library-search-results { flex:0 1 auto; max-height:min(360px,50vh); min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .obe-home-library-search-result-list { display:flex; flex-direction:column; min-width:0; }
-.obe-home-library-surface .obe-home-library-search-result { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-height:56px; padding:8px 10px!important; border-radius:10px; text-align:start; }
+.obe-home-library-surface .obe-home-library-search-result { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-height:56px; padding:8px 10px; border-radius:10px; text-align:start; }
 .obe-home-library-search-result:focus-visible { background:var(--obe-bg,var(--background-modifier-hover)); box-shadow:inset 0 0 0 1px var(--obe-accent,var(--interactive-accent)); }
 .obe-home-library-search-result-cover { width:36px; }
 .obe-home-library-search-result-copy { display:flex; flex:1; flex-direction:column; gap:3px; min-width:0; text-align:start; }
@@ -4263,8 +4271,6 @@
   .obe-home-library-vault-header { padding-block:4px; }
   .obe-home-library-vault-search { margin-block:0 4px; }
 }
-.obe-library-native-host.obe-g2-library-sheet-host[data-library-panel="search"] .modal.obe-library-native-modal { height:min(760px,84%); }
-.obe-library-native-host.obe-g2-library-sheet-host[data-library-panel="search"]:is([data-viewport-tight],[data-viewport-visual-clipped],:has(.obe-home-library-search-input:focus)) .modal.obe-library-native-modal { height:100%; }
 .obe-home-library-surface[data-mobile="true"] .obe-home-library-search-results { flex:1 1 auto; max-height:none; }
 .obe-home-library-surface[data-mobile="true"] .obe-home-library-vault-checkbox { min-height:44px; }
 .obe-home-library-surface[data-mobile="true"] .obe-home-library-vault-footer { padding-block-end:12px; }
@@ -4300,9 +4306,9 @@
 .obe-home-library-toolbar-count-full { flex:0 0 auto; max-width:100%; }
 .obe-home-library-toolbar-count-compact { display:none; }
 .obe-home-library-list-toolbar .obe-home-library-tools { flex:0 0 auto; flex-wrap:nowrap; gap:4px; }
-.obe-home-library-list-toolbar [data-focus="display-management"] {
-  flex:none; gap:4px; min-width:44px; padding-inline:6px!important; border-radius:12px;
-  font-size:13px!important; white-space:nowrap;
+.obe-home-library .obe-home-library-list-toolbar button[data-focus="display-management"] {
+  flex:none; gap:4px; min-width:44px; padding-inline:6px; border-radius:12px;
+  font-size:13px; white-space:nowrap;
 }
 .obe-home-library-list-toolbar [data-focus="display-management"] .obe-home-library-button-label { white-space:nowrap; }
 .obe-home-library-list-toolbar .obe-home-library-filter-count { inset-block-start:2px; inset-inline-end:2px; }
@@ -4347,8 +4353,8 @@
   flex:0 0 44px; width:44px; min-width:44px; height:44px; border-radius:12px;
 }
 /* Icon-only display entry; its label remains available to assistive technology and title. */
-.obe-home-library-list-toolbar [data-focus="display-management"] {
-  gap:0; padding:8px!important; font-size:inherit!important;
+.obe-home-library .obe-home-library-list-toolbar button[data-focus="display-management"] {
+  gap:0; padding:8px; font-size:inherit;
 }
 .obe-home-library-list-toolbar [data-focus="display-management"] .obe-home-library-button-label { display:none; }
 
@@ -4381,7 +4387,12 @@
   width: min(var(--modal-width, 740px), 740px);
   max-width: calc(100vw - 24px);
   max-height: 88vh;
-  max-height: min(var(--modal-max-height, 88dvh), 88dvh);
+}
+
+@supports (height: 88dvh) {
+  .modal.obe-reader-guide-modal {
+    max-height: min(var(--modal-max-height, 88dvh), 88dvh);
+  }
 }
 
 .obe-reader-guide-modal .modal-content {

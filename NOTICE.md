@@ -15,7 +15,7 @@ reviewed browser inputs, npm lock references, license sources, and conversions.
 | Content in `main.js` | Notice and source |
 | --- | --- |
 | JSZip 3.10.1 browser build | Upstream dual-license offer and full MIT option from the locked npm package. [JSZip source](https://github.com/Stuk/jszip/tree/v3.10.1) |
-| JSZip browser helpers | `lie` 3.3.0, `immediate` 3.0.6 and `setimmediate` 1.0.5, with the MIT texts from their matching package sources. The Obsidian build neutralizes two legacy script probes and their two associated script constructions. |
+| JSZip browser helpers | `lie` 3.3.0, `immediate` 3.0.6 and `setimmediate` 1.0.5, with the MIT texts from their matching package sources. The Obsidian build neutralizes two legacy script probes and their two associated script constructions. The embedded setImmediate fallback accepts function callbacks only and rejects strings without compiling them. |
 | JSZip compression implementation | Pako 1.0.5, with the [MIT notice](third-party/pako-1.0.5.LICENSE) and the [embedded Zlib notice](third-party/jszip-embedded-zlib.LICENSE). The module comparison is against [pako 1.0.5 source](https://github.com/nodeca/pako/tree/588a4376d24f24b3bae4167b4a5c8cd43761a5cd). |
 | JSZip module-loading prelude | The Browserify prelude matches the published browser-pack 6.0.1 prelude. [MIT notice](third-party/browser-pack-6.0.1.LICENSE) |
 | markdown-it 15.1.1 browser build | Markdown-it and its five embedded components: `entities` (BSD-2-Clause) and `linkify-it`, `mdurl`, `punycode.js`, `uc.micro` (MIT). Names and package bytes are matched against the upstream browser source map. [markdown-it source](https://github.com/markdown-it/markdown-it) |

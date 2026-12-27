@@ -2493,13 +2493,8 @@ export class ObsidianVaultAdapter implements VaultAdapter {
 
           if (isCurrent && !isCurrent()) return conflict("Workspace changed before file removal");
           observer.beforeRemoval(pinned.path, pinned.node);
-          // Spend ownership before dispatch; a rejected SDK deletion is never retried.
-          lease.dispatched = true;
-          this.removalDispatched.add(pinned.node);
-          this.workingFiles.delete(pinned.node);
-
           try {
-            await this.vault.delete(pinned.node, false);
+            await this.removeVerifiedWorkingFile(pinned.node);
           } catch (cause) {
             let observation:
               | "absent"
@@ -2819,9 +2814,8 @@ export class ObsidianVaultAdapter implements VaultAdapter {
                     }
                     stable(index, operation);
                     observer.beforeRemoval(file.path, file.node);
-                    this.removalDispatched.add(file.node);
                     try {
-                      await this.vault.delete(file.node, false);
+                      await this.removeVerifiedWorkingFile(file.node);
                     } catch (cause) {
                       partial(`Deleting ${file.path} failed after dispatch.`, cause);
                     }
@@ -3004,11 +2998,7 @@ export class ObsidianVaultAdapter implements VaultAdapter {
                   if (!isFile(x.node) || lookup(x.path) !== x.node || this.removalDispatched.has(x.node)) return fail('File identity changed before delete.');
                   stable(op);
                   observer.beforeRemoval(x.path, x.node);
-                  const lease = this.workingFiles.get(x.node);
-                  if (lease) lease.dispatched = true;
-                  this.removalDispatched.add(x.node);
-                  this.workingFiles.delete(x.node);
-                  try { await this.vault.delete(x.node, false); }
+                  try { await this.removeVerifiedWorkingFile(x.node); }
                   catch (cause) {
                     const found = lookup(x.path), observation = found === null ? 'absent' : found === x.node ? 'same-identity-present' : 'replacement-present';
                     throw new VaultLookupError(createDomainError('partial', { message: 'Artifact deletion failed.', cause: { cause, observation } }));
@@ -3161,9 +3151,7 @@ export class ObsidianVaultAdapter implements VaultAdapter {
             if (!isFile(x.node) || lookup(x.path) !== x.node || this.removalDispatched.has(x.node)) return conflict('restore deletion identity unavailable');
             fence(members.slice(Math.min(i, members.length))); dispatched = true;
             observer.beforeRemoval(x.path, x.node);
-            const l = this.workingFiles.get(x.node); if (l) l.dispatched = true;
-            this.removalDispatched.add(x.node); this.workingFiles.delete(x.node);
-            try { await this.vault.delete(x.node, false); }
+            try { await this.removeVerifiedWorkingFile(x.node); }
             catch (cause) {
               let observation: string = 'unknown';
               try { const seen = lookup(x.path); observation = seen === null ? 'absent' : seen === x.node ? 'same-identity-present' : 'replacement-present'; } catch { /* Preserve unknown when lookup fails. */ }
@@ -3182,6 +3170,17 @@ export class ObsidianVaultAdapter implements VaultAdapter {
         return { path: root };
       });
     } finally { this.removingRoots.delete(root); }
+  }
+
+  // Only for pinned transaction files after the caller's last identity check.
+  // Trash would retain a full copy on every write. User records follow the
+  // separate, confirmed FileManager path. Spend ownership before SDK dispatch.
+  private removeVerifiedWorkingFile(file: TFile): Promise<void> {
+    const lease = this.workingFiles.get(file);
+    if (lease) lease.dispatched = true;
+    this.removalDispatched.add(file);
+    this.workingFiles.delete(file);
+    return this.vault.delete(file, false);
   }
 
   // retireWorkingCopy is intentionally absent. SDK remove/process cannot compare-and-delete against

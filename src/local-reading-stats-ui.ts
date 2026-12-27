@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { createReaderSheetUi } from "./reader-ui";
 import { isolateReaderSettingsBackground } from "./reader-settings-overlay";
 import { summarizeLocalReadingStats, type LocalReadingStatsView, type LocalReadingGoalEdit, type LocalReadingGoalSaveResult } from "./data/local-reading-stats";
@@ -74,7 +75,7 @@ export function createLocalReadingStatsUi(options: LocalReadingStatsUiOptions): 
     parent?: HTMLElement,
     value?: string
   ): HTMLElementTagNameMap[K] => {
-    const element = doc.createElement(tag);
+    const element = createEl(doc, tag);
     element.className = className;
     if (value !== undefined) element.textContent = value;
     parent?.append(element);

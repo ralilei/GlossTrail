@@ -1,4 +1,4 @@
-import type { Vault, TFile, TFolder } from "obsidian";
+import type { Vault, TFile, TFolder, TAbstractFile } from "obsidian";
 import { isStableId, type OperationContext, type Result } from "./data/contracts";
 import type { VaultAdapter } from "./data/adapter-contracts";
 import { isBookNoteOwnershipLeaf } from "./data/book-note-ownership";
@@ -9,6 +9,14 @@ import { matchesBookSource } from "./data/source-bytes";
 import { uiText } from "./i18n";
 import { isSupportedBookFilePath, type NotImportedScanBook, type NotImportedScanResult } from "./not-imported-scan";
 import { portableSourcePathKey } from "./data/v3-paths";
+
+function isFile(node: TAbstractFile | null): node is TFile {
+  return !!node && "stat" in node && !("children" in node);
+}
+
+function isFolder(node: TAbstractFile | null): node is TFolder {
+  return !!node && "children" in node && Array.isArray(node.children);
+}
 
 type CandidateFileStamp = {
   key: string;
@@ -42,8 +50,8 @@ export function observeCandidateFiles(
     const deletablePaths: string[] = [];
     for (const path of row.paths) {
       if (!isManagedLibraryEpubPath(path, root) || registeredSources.has(portableSourcePathKey(path))) continue;
-      const file = vault.getAbstractFileByPath(path) as TFile | null;
-      if (file?.path !== path || !file.stat || file.stat.size !== row.byteSize) continue;
+      const file = vault.getAbstractFileByPath(path);
+      if (!isFile(file) || file.path !== path || !file.stat || file.stat.size !== row.byteSize) continue;
       deletablePaths.push(path);
       files.set(file, {
         key: row.key,
@@ -110,8 +118,8 @@ export async function readCandidateRegistry(
   requireCurrent(current);
 
   const markerPath = `${service.workspaceRoot}/workspace/workspace.json`;
-  const markerFile = vault.getAbstractFileByPath(markerPath) as TFile | null;
-  if (!markerFile || markerFile.path !== markerPath) throw verificationError();
+  const markerFile = vault.getAbstractFileByPath(markerPath);
+  if (!isFile(markerFile) || markerFile.path !== markerPath) throw verificationError();
   const markerBytes = await vault.readBinary(markerFile);
   const marker = validateWorkspaceMarkerV3(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(markerBytes)));
   if (!marker.ok || marker.value.workspaceId !== workspaceId || vault.getAbstractFileByPath(markerPath) !== markerFile) throw verificationError();
@@ -119,8 +127,8 @@ export async function readCandidateRegistry(
 
   const listRole = (name: string) => {
     const path = `${service.workspaceRoot}/workspace/${name}`;
-    const folder = vault.getAbstractFileByPath(path) as TFolder | null;
-    if (!folder || folder.path !== path || !Array.isArray(folder.children)) throw verificationError();
+    const folder = vault.getAbstractFileByPath(path);
+    if (!isFolder(folder) || folder.path !== path) throw verificationError();
     return { path, members: folder.children.slice() };
   };
   const bookDir = listRole('books'), stateDir = listRole('states');
@@ -166,9 +174,9 @@ export async function readCandidateFile(
   current: () => boolean,
 ): Promise<Uint8Array> {
   requireCurrent(current);
-  const file = vault.getAbstractFileByPath(path) as TFile | null;
+  const file = vault.getAbstractFileByPath(path);
   const changed = () => new Error(uiText('The file changed. Refresh the list and try again.'));
-  if (!file || file.path !== path || file.stat?.size !== expected.byteSize) throw changed();
+  if (!isFile(file) || file.path !== path || file.stat?.size !== expected.byteSize) throw changed();
   const { mtime, ctime } = file.stat;
   const bytes = new Uint8Array(await vault.readBinary(file));
   if (!await matchesBookSource(bytes, expected) || vault.getAbstractFileByPath(path) !== file || file.path !== path

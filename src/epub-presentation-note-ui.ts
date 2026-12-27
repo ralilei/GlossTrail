@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { createReaderSheetUi } from "./reader-ui";
 import { isolateReaderSettingsBackground } from "./reader-settings-overlay";
 import { applyReaderBookStyle, readReaderPreferences } from "./reader-settings";
@@ -27,19 +28,19 @@ let nextNoteId = 0;
 /** A read-only book note is not an annotation editor; closing never calls a save hook. */
 export function createEpubNotePreviewUi(options: EpubNotePreviewUiOptions): EpubNotePreviewUi {
   const { root, target } = options, doc = root.ownerDocument, win = doc.defaultView, text = options.uiText;
-  const veil = doc.createElement("div"), panel = doc.createElement("section"), header = doc.createElement("header");
+  const veil = createEl(doc, "div"), panel = createEl(doc, "section"), header = createEl(doc, "header");
   veil.className = "obe-epub-note-overlay"; panel.className = "obe-epub-note-preview"; header.className = "obe-epub-note-header";
   veil.hidden = true; veil.inert = true; veil.append(panel); panel.append(header);
   panel.setAttribute("role", "dialog"); panel.setAttribute("aria-modal", "true");
-  const title = doc.createElement("h2"); title.className = "obe-reader-sheet-title"; title.id = `obe-book-note-${++nextNoteId}`;
+  const title = createEl(doc, "h2"); title.className = "obe-reader-sheet-title"; title.id = `obe-book-note-${++nextNoteId}`;
   title.textContent = text("Book note") + (target.label ? ` ${target.label}` : ""); panel.setAttribute("aria-labelledby", title.id); header.append(title);
-  const close = doc.createElement("button"); close.type = "button"; close.className = "obe-reader-sheet-action obe-reader-sheet-primary obe-epub-note-close";
+  const close = createEl(doc, "button"); close.type = "button"; close.className = "obe-reader-sheet-action obe-reader-sheet-primary obe-epub-note-close";
   close.setAttribute("aria-label", text("Close book note")); options.icon(close, "check"); header.append(close);
-  const body = doc.createElement("div"); body.className = "obe-epub-note-body"; panel.append(body);
-  const copy = doc.createElement("article"); copy.className = "obe-epub-note-copy"; body.append(copy); copyEpubNoteContent(target.element, copy);
-  const footer = doc.createElement("footer"); footer.className = "obe-reader-sheet-footer obe-epub-note-footer"; panel.append(footer);
-  const go = doc.createElement("button"); go.type = "button"; go.className = "obe-epub-note-go"; go.textContent = text("Go to original note"); footer.append(go);
-  const status = doc.createElement("div"); status.className = "obe-epub-note-status"; status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite"); body.append(status);
+  const body = createEl(doc, "div"); body.className = "obe-epub-note-body"; panel.append(body);
+  const copy = createEl(doc, "article"); copy.className = "obe-epub-note-copy"; body.append(copy); copyEpubNoteContent(target.element, copy);
+  const footer = createEl(doc, "footer"); footer.className = "obe-reader-sheet-footer obe-epub-note-footer"; panel.append(footer);
+  const go = createEl(doc, "button"); go.type = "button"; go.className = "obe-epub-note-go"; go.textContent = text("Go to original note"); footer.append(go);
+  const status = createEl(doc, "div"); status.className = "obe-epub-note-status"; status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite"); body.append(status);
   root.append(veil);
   let disposed = false, shown = false, busy = false, longContent = false, epoch = 0, trigger: HTMLElement | null = null;
   let releaseBackground: (() => void) | null = null;

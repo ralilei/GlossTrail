@@ -1,3 +1,5 @@
+import { createEl } from "../src/document-elements";
+import { isComposingKey } from "../src/keyboard-composition";
 import { setModalTitle } from "../src/modal-title";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ts from "typescript";
@@ -217,7 +219,7 @@ function dialogScopeFixture(options: { closeClass?: "modal-close-button" | "moda
   const mounts = vi.fn((plugin: object, container: HTMLElement, dependencies: Parameters<typeof mountBackupRestoreSettings>[2]) =>
     mountBackupRestoreSettings(plugin, container, { ...dependencies, vaultAdapter: () => f.vault, discoverBackups: discover }));
   const choose = vi.fn(async () => null), capability = vi.fn(async () => "unsupported" as const);
-  const deps = { ...restoreRootDependencies, setModalTitle, Modal: class { constructor() { return modal; } }, Scope: ScopePort, uiText: (text: string) => text,
+  const deps = { ...restoreRootDependencies, isComposingKey, setModalTitle, Modal: class { constructor() { return modal; } }, Scope: ScopePort, uiText: (text: string) => text,
     mountBackupRestoreSettings: mounts, subscribeUiLocale: () => vi.fn(),
     g2Context: (operationId: string, signal: AbortSignal) => ({ operationId, generation: 0, signal }),
     invokeV3UiAction: (action: () => Promise<void>) => { void action(); }, isMobileHost: () => false,
@@ -480,7 +482,7 @@ class DesktopBackupModalFixture {
 }
 
 function wireDesktopLibraryBackup(plugin: Record<string, any>, overrides: Record<string, unknown>) {
-  const deps = { ...restoreRootDependencies, setModalTitle, Modal: DesktopBackupModalFixture, uiText: (text: string) => text, subscribeUiLocale: () => vi.fn(),
+  const deps = { ...restoreRootDependencies, isComposingKey, setModalTitle, Modal: DesktopBackupModalFixture, uiText: (text: string) => text, subscribeUiLocale: () => vi.fn(),
     mountBackupRestoreSettings, g2Context: (operationId: string, signal: AbortSignal) => ({ operationId, generation: 0, signal }),
     invokeV3UiAction: (action: () => Promise<void>) => { void action(); }, isMobileHost: () => false,
     applyReaderOverlayTheme: vi.fn(), applyLibraryDialogChrome, resolveReaderTheme: () => ({}), resolveLibraryTheme: () => ({}), chooseBackupFileTarget: vi.fn(async () => null),
@@ -527,7 +529,7 @@ describe("one-confirmation restore host admission", () => {
     const modalEl = document.createElement("section"); modalEl.append(contentEl); document.body.append(modalEl);
     const modal = { contentEl, modalEl, containerEl: modalEl, setTitle: vi.fn(), close: vi.fn(), open() { this.onOpen(); }, onOpen() {} };
     const choose = vi.fn(async () => null), capability = vi.fn(async () => "unsupported");
-    const deps = { ...restoreRootDependencies, setModalTitle, Modal: class { constructor() { return modal; } }, uiText: (x: string) => x, mountBackupRestoreSettings: mounts,
+    const deps = { ...restoreRootDependencies, isComposingKey, setModalTitle, Modal: class { constructor() { return modal; } }, uiText: (x: string) => x, mountBackupRestoreSettings: mounts,
       subscribeUiLocale: () => vi.fn(), g2Context: vi.fn(), invokeV3UiAction: vi.fn(), isMobileHost: () => false,
       applyReaderOverlayTheme: vi.fn(), applyLibraryDialogChrome, resolveReaderTheme: vi.fn(() => ({})), chooseBackupFileTarget: choose,
       getBackupFileTargetCapability: capability, mountBackupOverlayViewport, Platform: { isDesktopApp: true } };
@@ -579,7 +581,7 @@ describe("one-confirmation restore host admission", () => {
       return { dispose, handleEscape: vi.fn(() => false), options };
     });
     const Modal = vi.fn(class { constructor() { throw new Error("Settings must not open a Modal"); } });
-    const deps = { ...restoreRootDependencies, setModalTitle, Modal, uiText: (x: string) => x, mountBackupRestoreSettings: mounts, subscribeUiLocale: () => vi.fn(),
+    const deps = { ...restoreRootDependencies, isComposingKey, setModalTitle, Modal, uiText: (x: string) => x, mountBackupRestoreSettings: mounts, subscribeUiLocale: () => vi.fn(),
       g2Context: vi.fn(), invokeV3UiAction: vi.fn(), isMobileHost: () => true, applyReaderOverlayTheme: vi.fn(), resolveReaderTheme: vi.fn(() => ({})),
       chooseBackupFileTarget: vi.fn(), getBackupFileTargetCapability: vi.fn(), Platform: { isDesktopApp: false } };
     const open = new Function(...Object.keys(deps), `return ${method("_openV3BackupRestoreDialog")};`)(...Object.values(deps));
@@ -599,7 +601,7 @@ describe("one-confirmation restore host admission", () => {
     f.plugin._openV3BackupRestoreDialog = vi.fn((context: any) => {
       const handle = { context, close: vi.fn() }; handles.push(handle); return handle;
     });
-    const buildEntry = new Function("uiText", `${declaration("mountBackupRestoreSettingsEntry")}\nreturn mountBackupRestoreSettingsEntry;`)((text: string) => text);
+    const buildEntry = new Function("createEl", "uiText", `${declaration("mountBackupRestoreSettingsEntry")}\nreturn mountBackupRestoreSettingsEntry;`)(createEl, (text: string) => text);
     const parent = document.createElement("section"); document.body.append(parent);
     const entry = buildEntry(f.plugin, parent) as { entry: HTMLButtonElement; dispose: () => void };
     expect(entry.entry.textContent).toBe("Backup and restore"); expect(entry.entry.type).toBe("button");
@@ -621,7 +623,7 @@ describe("one-confirmation restore host admission", () => {
     const refreshed = vi.fn(), returned = vi.fn();
     f.plugin._v3WorkspaceSettingsLocation = { refresh: refreshed };
     wireDesktopLibraryBackup(f.plugin, {});
-    const buildEntry = new Function("uiText", `${declaration("mountBackupRestoreSettingsEntry")}\nreturn mountBackupRestoreSettingsEntry;`)((text: string) => text);
+    const buildEntry = new Function("createEl", "uiText", `${declaration("mountBackupRestoreSettingsEntry")}\nreturn mountBackupRestoreSettingsEntry;`)(createEl, (text: string) => text);
     const entry = buildEntry(f.plugin, parent, "Backup and restore", null, null, true) as {
       entry: HTMLButtonElement; open: (focus: HTMLElement, workflow: string, onReturn: (restored?: unknown) => void, firstRead: boolean) => unknown;
       dispose: () => void;
@@ -807,7 +809,7 @@ describe("one-confirmation restore host admission", () => {
       open() { document.body.append(this.containerEl); this.onOpen(); }
       close() { this.onClose(); this.containerEl.remove(); }
     }
-    const deps = { ...restoreRootDependencies, setModalTitle, Modal: MobileModal, uiText: (text: string) => text, subscribeUiLocale: () => unsubscribe,
+    const deps = { ...restoreRootDependencies, isComposingKey, setModalTitle, Modal: MobileModal, uiText: (text: string) => text, subscribeUiLocale: () => unsubscribe,
       mountBackupRestoreSettings: (plugin: object, container: HTMLElement, inputs: Parameters<typeof mountBackupRestoreSettings>[2]) =>
         mountBackupRestoreSettings(plugin, container, { ...inputs, vaultAdapter: () => f.vault, discoverBackups }),
       g2Context: (operationId: string, signal: AbortSignal) => ({ operationId, signal, generation: 0 }), invokeV3UiAction: runAction,

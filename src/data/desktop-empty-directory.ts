@@ -11,6 +11,7 @@ export function observeRemovedDirectoryIndexes(
   directories: readonly { path: string; node: TAbstractFile | null }[],
   timeoutMs = 1500,
 ): Promise<DirectoryIndexSettlement> {
+  const timers = typeof window === "undefined" ? { setTimeout, clearTimeout } : window;
   return new Promise((resolve) => {
     const refs: EventRef[] = [];
     let registrationComplete = false;
@@ -21,7 +22,7 @@ export function observeRemovedDirectoryIndexes(
       if (finished) return;
       finished = true;
 
-      if (timer !== undefined) clearTimeout(timer);
+      if (timer !== undefined) timers.clearTimeout(timer);
       const cleanupFailures: unknown[] = [];
       for (const ref of refs.splice(0)) {
         try {
@@ -80,7 +81,7 @@ export function observeRemovedDirectoryIndexes(
       registrationComplete = true;
       // A full read after all subscriptions closes the registration race without arming a timer for a settled index.
       observe(false);
-      if (!finished) timer = setTimeout(() => observe(true), timeoutMs);
+      if (!finished) timer = timers.setTimeout(() => observe(true), timeoutMs);
     } catch (cause) {
       finish({ status: 'failed', cause });
     }

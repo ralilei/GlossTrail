@@ -63,18 +63,10 @@ export class ReadingPulse {
       }
     };
 
-    const view = node.ownerDocument.defaultView;
-    let cancelExpiry: () => void;
-    if (view) {
-      const timer = view.setTimeout(expire, pulseDuration);
-      cancelExpiry = () => view.clearTimeout(timer);
-    } else {
-      const timer = globalThis.setTimeout(expire, pulseDuration);
-      cancelExpiry = () => globalThis.clearTimeout(timer);
-    }
-
+    const view = node.ownerDocument.defaultView ?? window;
+    const timer = view.setTimeout(expire, pulseDuration);
     const stop = (): void => {
-      cancelExpiry();
+      view.clearTimeout(timer);
       node.classList.remove(pulseClass);
     };
     this.stop = stop;

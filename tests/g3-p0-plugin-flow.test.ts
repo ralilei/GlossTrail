@@ -1063,6 +1063,10 @@ class HostWorkspace {
   iterateAllLeaves(callback: (leaf: HostLeaf) => unknown) { for (const leaf of this.leaves) callback(leaf); }
   getLeaf(_kind: string) { const leaf = new HostLeaf(this.app, this); this.leaves.push(leaf); return leaf; }
   activeLeaf: HostLeaf | null = null;
+  getActiveViewOfType<T>(type: abstract new (...args: any[]) => T): T | null {
+    const view = this.activeLeaf?.view;
+    return view instanceof type ? view : null;
+  }
   setActiveLeaf(leaf: HostLeaf, options?: { focus?: boolean }) {
     this.activeLeaf = leaf;
     if (leaf.view?.containerEl) delete leaf.view.containerEl.dataset.testHiddenReader;
@@ -1186,7 +1190,20 @@ async function initializeFixtureModule() {
     FileSystemAdapter: G3P0StandardFileSystemAdapter, CapacitorAdapter: G3P0StandardCapacitorAdapter,
     Platform: platform, Notice: class { constructor(message: string) { notices.push(message); } },
     requireApiVersion: (version: string) => localStatsSdkAvailable && version === "1.8.7",
-    PluginSettingTab: class { containerEl = document.createElement("div"); constructor(public app: any, public plugin: any) {} },
+    PluginSettingTab: class {
+      containerEl = document.createElement("div");
+      constructor(public app: any, public plugin: any) {}
+      getSettingDefinitions(): { render(setting: { settingEl: HTMLElement }): void }[] { return []; }
+      display() {
+        this.containerEl.replaceChildren();
+        for (const definition of this.getSettingDefinitions()) {
+          const settingEl = document.createElement("div");
+          settingEl.className = "setting-item";
+          this.containerEl.append(settingEl);
+          definition.render({ settingEl });
+        }
+      }
+    },
     AbstractInputSuggest: class {}, FuzzySuggestModal: HostFuzzySuggestModal, Scope: HostScope,
     Setting: class {
       settingEl: HTMLElement;
@@ -1884,6 +1901,32 @@ function displayV3Settings(plugin: any) {
 }
 
 describe("registered reading guide and privacy", () => {
+  it.each([false, true])("indexes localized settings before mounting and retires only the owning page (mobile=%s)", async mobile => {
+    const f = await start(mobile, { vault: new HostVault(), settings: { language: "en", languagePicked: true } }, undefined, undefined, false);
+    const tab = v3SettingsTab(f.plugin);
+    const snapshot = g4Bytes(f.vault), save = vi.spyOn(f.plugin, "saveData");
+    const [definition] = tab.getSettingDefinitions();
+    expect(definition.aliases).toEqual(expect.arrayContaining(["Backup and restore", "Interface language", "Translation"]));
+    expect(tab.containerEl.childElementCount).toBe(0);
+    document.body.append(tab.containerEl);
+    const settingEl = document.createElement("div");
+    tab.containerEl.append(settingEl);
+    const render = () => {
+      settingEl.className = "setting-item";
+      const cleanup = definition.render({ settingEl });
+      expect(settingEl.querySelectorAll(".obe-v3-plugin-settings")).toHaveLength(1);
+      expect(settingEl.querySelector(".obe-reader-guide-entry")).not.toBeNull();
+      return cleanup;
+    };
+    const first = render(), second = render();
+    first();
+    expect(tab._page).toBeTruthy();
+    second();
+    expect(tab._page).toBeNull();
+    expect(g4Bytes(f.vault)).toEqual(snapshot);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it.each([
     { language: "en", command: "Open the guide", title: "Reading guide", privacy: "Clipboard and translation", reopen: "open the same book from its card in that Library" },
     { language: "zh-CN", command: "打开阅读指南", title: "阅读指南", privacy: "剪贴板与翻译", reopen: "在该库中从书卡打开同一本书" },

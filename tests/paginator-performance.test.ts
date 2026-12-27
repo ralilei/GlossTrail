@@ -88,6 +88,32 @@ describe("first EPUB layout", () => {
   });
 });
 
+it("clears scroll debounce in the scheduling window after a reader moves windows", async () => {
+  const pager = new Paginator(), popup = document.createElement("iframe");
+  document.body.append(popup);
+  const popupDocument = popup.contentDocument!;
+  const popupWindow = popupDocument.defaultView!;
+  const host = popupDocument.createElement("div");
+  popupDocument.body.append(host);
+  try {
+    await pager.build(host, "<p>A page of text.</p>", { readMode: "scroll" }, 0);
+    const schedule = vi.spyOn(popupWindow, "setTimeout").mockReturnValue(42);
+    const cancel = vi.spyOn(popupWindow, "clearTimeout").mockImplementation(() => {});
+    const clip = pager.clip!;
+    clip.dispatchEvent(new popupWindow.Event("scroll"));
+    expect(schedule).toHaveBeenCalledWith(expect.any(Function), 140);
+    expect(pager.hasPendingScroll).toBe(true);
+    document.body.append(document.adoptNode(host));
+    pager.releaseChapter();
+    expect(cancel).toHaveBeenCalledWith(42);
+    expect(pager.hasPendingScroll).toBe(false);
+  } finally {
+    pager.dispose();
+    host.remove();
+    popup.remove();
+  }
+});
+
 describe("vertical page alignment", () => {
   it("matches the full scan for fractional edges and reordered blocks with one geometry visit", () => {
     const cache = new ShortPageCache();
@@ -162,5 +188,26 @@ it("falls back to current bounding boxes when client fragment measurement is una
   } finally {
     pager.dispose();
     clip.remove();
+  }
+});
+
+it("releases a queued EPUB build when its popout closes during a chapter yield", async () => {
+  const pager = new Paginator(), popup = document.createElement("iframe");
+  document.body.append(popup);
+  const owner = popup.contentDocument!;
+  const host = owner.createElement("div");
+  owner.body.append(host);
+  const section = { sourceHref: "a.xhtml", text: "Body", nodes: [{ kind: "text", text: "Body" }] } as const;
+  const clock = vi.spyOn(performance, "now").mockReturnValueOnce(0).mockReturnValue(25);
+  try {
+    const pending = pager.build(host, [section, { ...section, sourceHref: "b.xhtml" }], {}, 0, () => popup.isConnected);
+    expect(clock.mock.calls.length).toBeGreaterThanOrEqual(2);
+    popup.remove();
+    await expect(pending).resolves.toBeNull();
+    expect(host.childElementCount).toBe(0);
+  } finally {
+    clock.mockRestore();
+    pager.dispose();
+    popup.remove();
   }
 });

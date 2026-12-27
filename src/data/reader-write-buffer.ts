@@ -1,6 +1,11 @@
 import { createDomainError, errorResult, okResult, type BookId, type OperationContext, type Result } from "./contracts";
 import type { BufferedReaderWriteOutcome, BufferedReaderWriteTicket, PendingReaderWrite, ReaderWriteFlushOutcome, Unsubscribe } from "./reader-data-contracts";
 
+// Pending reading state outlives any individual reader window.
+function stateTimers() {
+  return typeof window === "undefined" ? { setTimeout, clearTimeout } : window;
+}
+
 /** Deadlines reserve dispatch; they do not promise persistence or bound crash loss. */
 export const READER_WRITE_POLICY = Object.freeze({
   stateQuietMs: 1000,
@@ -257,13 +262,13 @@ export class ReaderWriteBuffer<T> {
 
   private armState(bookId: BookId, lane: Lane<T>): void {
     if (lane.stateTimer !== undefined) {
-      globalThis.clearTimeout(lane.stateTimer)
+      stateTimers().clearTimeout(lane.stateTimer)
       lane.stateTimer = undefined
     }
     if (this.disposed) return
     const deadline = this.stateDeadline(lane)
     if (deadline === Infinity) return
-    lane.stateTimer = globalThis.setTimeout(() => {
+    lane.stateTimer = stateTimers().setTimeout(() => {
       lane.stateTimer = undefined
       if (this.freeze(bookId, lane.tail ? 'through-state' : 'all')) this.emit()
     }, Math.max(0, deadline - Date.now()))
@@ -554,7 +559,7 @@ export class ReaderWriteBuffer<T> {
     this.disposed = true;
     for (const [bookId, lane] of this.lanes) {
       if (lane.stateTimer !== undefined) {
-        globalThis.clearTimeout(lane.stateTimer);
+        stateTimers().clearTimeout(lane.stateTimer);
         lane.stateTimer = undefined;
       }
       for (const entry of [...lane.pending]) {

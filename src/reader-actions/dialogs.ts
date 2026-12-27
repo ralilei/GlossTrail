@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import { Modal, type App } from "obsidian";
 import { onUiLocaleChange, uiText } from "../i18n";
 import type {
@@ -160,21 +161,21 @@ export class TranslateDialog implements TranslateDialogPort {
     this.element = this.modal.modalEl;
     this.element.classList.add("obe-translate-dialog");
     setDialogTheme(this.element, undefined);
-    this.title = this.modal.contentEl.ownerDocument.createElement("h2");
+    this.title = createEl(this.modal.contentEl.ownerDocument, "h2");
     this.title.className = "obe-translate-dialog__title";
-    this.originalHeading = this.modal.contentEl.ownerDocument.createElement("h3");
+    this.originalHeading = createEl(this.modal.contentEl.ownerDocument, "h3");
     this.originalHeading.className = "obe-translate-dialog__heading";
-    this.originalText = this.modal.contentEl.ownerDocument.createElement("div");
+    this.originalText = createEl(this.modal.contentEl.ownerDocument, "div");
     this.originalText.className = "obe-translate-dialog__original";
     this.originalText.setAttribute("data-obe-region", "original");
-    this.translatedHeading = this.modal.contentEl.ownerDocument.createElement("h3");
+    this.translatedHeading = createEl(this.modal.contentEl.ownerDocument, "h3");
     this.translatedHeading.className = "obe-translate-dialog__heading";
-    this.output = this.modal.contentEl.ownerDocument.createElement("div");
+    this.output = createEl(this.modal.contentEl.ownerDocument, "div");
     this.output.className = "obe-translate-dialog__output";
     this.output.setAttribute("data-obe-region", "translation");
-    this.status = this.modal.contentEl.ownerDocument.createElement("p");
+    this.status = createEl(this.modal.contentEl.ownerDocument, "p");
     this.status.className = "obe-translate-dialog__status";
-    this.copyButton = this.modal.contentEl.ownerDocument.createElement("button");
+    this.copyButton = createEl(this.modal.contentEl.ownerDocument, "button");
     this.copyButton.className = "obe-translate-dialog__copy";
     this.copyButton.type = "button";
     this.copyButton.addEventListener("click", () => {
@@ -359,17 +360,17 @@ export class ConfirmModal extends Modal {
     this.modalEl.classList.add("obe-confirm-modal");
     if (options.workspaceAction) this.modalEl.classList.add("obe-v3-workspace-settings-dialog");
     setDialogTheme(this.modalEl, options.readerTheme);
-    this.heading = this.contentEl.ownerDocument.createElement("h2");
+    this.heading = createEl(this.contentEl.ownerDocument, "h2");
     this.heading.className = "obe-confirm-modal__title";
-    this.body = this.contentEl.ownerDocument.createElement("p");
+    this.body = createEl(this.contentEl.ownerDocument, "p");
     this.body.className = "obe-confirm-modal__body";
-    this.noButton = this.contentEl.ownerDocument.createElement("button");
+    this.noButton = createEl(this.contentEl.ownerDocument, "button");
     this.noButton.className = "obe-confirm-modal__cancel";
     this.noButton.type = "button";
-    this.yesButton = this.contentEl.ownerDocument.createElement("button");
+    this.yesButton = createEl(this.contentEl.ownerDocument, "button");
     this.yesButton.className = "obe-confirm-modal__confirm";
     this.yesButton.type = "button";
-    const actions = this.contentEl.ownerDocument.createElement("div");
+    const actions = createEl(this.contentEl.ownerDocument, "div");
     actions.className = "obe-confirm-modal__actions";
     actions.append(this.noButton, this.yesButton);
     this.contentEl.classList.add("obe-confirm-modal__content");
@@ -379,14 +380,14 @@ export class ConfirmModal extends Modal {
       ? [{ key: options.associationIdentity, workspaceId: "" }]
       : []);
     if (associations.length > 0) {
-      this.details = this.contentEl.ownerDocument.createElement("details");
+      this.details = createEl(this.contentEl.ownerDocument, "details");
       this.details.className = "obe-confirm-modal__associations";
-      const summary = this.contentEl.ownerDocument.createElement("summary");
+      const summary = createEl(this.contentEl.ownerDocument, "summary");
       summary.dataset.obeRole = "association-summary";
-      const list = this.contentEl.ownerDocument.createElement("ul");
+      const list = createEl(this.contentEl.ownerDocument, "ul");
       list.className = "obe-confirm-modal__association-list";
       for (const association of associations) {
-        const item = this.contentEl.ownerDocument.createElement("li");
+        const item = createEl(this.contentEl.ownerDocument, "li");
         item.textContent = association.workspaceId
           ? localized(this.plugin, this.dependencies, association.key, association.workspaceId)
           : localized(this.plugin, this.dependencies, association.key);
@@ -482,11 +483,11 @@ export class GoToPageModal extends Modal {
     this.dependencies = dependencies;
     this.modalEl.classList.add("obe-go-to-page-modal");
     setDialogTheme(this.modalEl, undefined);
-    this.heading = this.contentEl.ownerDocument.createElement("h2");
+    this.heading = createEl(this.contentEl.ownerDocument, "h2");
     this.heading.className = "obe-go-to-page-modal__title";
-    this.label = this.contentEl.ownerDocument.createElement("label");
+    this.label = createEl(this.contentEl.ownerDocument, "label");
     this.label.className = "obe-go-to-page-modal__label";
-    this.input = this.contentEl.ownerDocument.createElement("input");
+    this.input = createEl(this.contentEl.ownerDocument, "input");
     this.input.className = "obe-go-to-page-modal__input";
     this.input.type = "number";
     this.input.min = "1";
@@ -495,7 +496,7 @@ export class GoToPageModal extends Modal {
     this.input.value = String(this.clampPage(options.currentPage + 1));
     this.input.id = `obe-go-to-page-${Math.random().toString(36).slice(2)}`;
     this.label.htmlFor = this.input.id;
-    this.submitButton = this.contentEl.ownerDocument.createElement("button");
+    this.submitButton = createEl(this.contentEl.ownerDocument, "button");
     this.submitButton.className = "obe-go-to-page-modal__submit";
     this.submitButton.type = "button";
     this.contentEl.classList.add("obe-go-to-page-modal__content");

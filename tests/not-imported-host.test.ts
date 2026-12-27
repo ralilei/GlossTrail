@@ -45,7 +45,7 @@ describe("Not imported host file selection", () => {
     expect(observeCandidateFiles({ rows: [row], issues: [], status: 'partial' }, vault, books, 'active').files.has(loose)).toBe(false);
   });
   it("does not initialize, repair, or call the legacy whole-workspace admission on an unsupported marker", async () => {
-    const root = "Custom/Library", marker = { path: `${root}/workspace/workspace.json` };
+    const root = "Custom/Library", marker = { path: `${root}/workspace/workspace.json`, stat: { ctime: 1, mtime: 2, size: 3 } };
     const vault = { getAbstractFileByPath: () => marker, readBinary: async () => new TextEncoder().encode('{"schemaVersion":999}').buffer };
     const service = { workspaceRoot: root, loadBook: vi.fn(), validateWorkspace: vi.fn() };
     const context = { operationId: "discovery", generation: 0, signal: new AbortController().signal };
@@ -56,7 +56,7 @@ describe("Not imported host file selection", () => {
   it("discards a valid marker read whose exact SDK object was replaced before completion", async () => {
     const root = "Custom/QA", workspaceId = "workspace-fixture";
     const path = `${root}/workspace/workspace.json`;
-    const marker = { path };
+    const marker = { path, stat: { ctime: 1, mtime: 2, size: 3 } };
     let liveMarker = marker;
     const raw = new TextEncoder().encode(JSON.stringify({ schemaVersion: 3, bookNoteOwnership: "markdown-id-v1",
       kind: "ob-ebook-workspace", dataModel: "ob-ebook-v3", workspaceId, createdAt: "2026-11-01T00:00:00.000Z" }));

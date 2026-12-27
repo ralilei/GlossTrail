@@ -1,3 +1,4 @@
+import { createEl } from "../src/document-elements";
 import { bindBookDrop } from "../src/reader-interaction";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ts from "typescript";
@@ -44,7 +45,7 @@ const fakeMakeEl = (doc: { createElement(tag: string): any }, tag: string, class
   return el;
 };
 function methodFunction(className: string, name: string, globals: Record<string, unknown> = {}): (...args: any[]) => any {
-  const bindings = { ...realV3ReaderLoadingBindings, applyCoverWidth, Modal: class {}, Notice: class {}, uiText: (key: string) => key,
+  const bindings = { createEl, ...realV3ReaderLoadingBindings, applyCoverWidth, Modal: class {}, Notice: class {}, uiText: (key: string) => key,
     svgIcon: setSdkIcon, renderSvgIcon: setSdkIcon, isMobileHost: () => false, makeEl: fakeMakeEl,
     requestV3ReaderClose: vi.fn(async () => false), closeOwnedV3ReaderHost: vi.fn(), ...globals };
   return Function(...Object.keys(bindings), `${v3ReaderLoadingAstSources()}\n${functionSource("configurationBlocksData")}\n${functionSource("initializationUiAvailable")}\nreturn ({${member(className, name)}}).${name}`)(...Object.values(bindings));

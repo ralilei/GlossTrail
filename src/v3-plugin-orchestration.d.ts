@@ -1,4 +1,4 @@
-import type { App, PluginSettingTab } from "obsidian";
+import type { App, PluginSettingTab, SettingDefinitionItem } from "obsidian";
 import type { V3PluginPreferences } from "./v3-plugin-preferences";
 
 export const V3_SETTING_KEYS: readonly string[];
@@ -33,9 +33,9 @@ export function appendV3WorkspaceRecoveryActions(
 export const v3PluginMethods: Record<string, unknown> & ThisType<Record<string, unknown>>;
 
 export class V3SettingsTab extends PluginSettingTab {
-  _page: { dispose?: () => void } | null;
+  _page: { remount: () => void; dispose?: () => void } | null;
   constructor(app: App, plugin: unknown);
-  display(): void;
+  getSettingDefinitions(): SettingDefinitionItem[];
   hide(): void;
 }
 

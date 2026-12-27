@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import { ItemView, Notice } from "obsidian";
 import type { LibraryStateKind, LibraryViewHost as LibraryViewHostContract } from "../cleanroom-contracts/library-view";
 import { resolveLibraryTheme } from "../reader-layout";
@@ -202,7 +203,7 @@ export class LibraryViewHost extends ItemView implements LibraryViewHostContract
     this._onFiles = onFiles;
     this._dragDepth = 0;
 
-    const overlay = host.ownerDocument.createElement("div");
+    const overlay = createEl(host.ownerDocument, "div");
     overlay.className = "obe-library-drop-overlay";
     overlay.setAttribute("aria-hidden", "true");
     overlay.textContent = uiText("Drop EPUB files to add them");
@@ -273,7 +274,7 @@ export class LibraryViewHost extends ItemView implements LibraryViewHostContract
       }
       const recovery = this.plugin.appendV3WorkspaceRecoveryActions;
       this.contentEl.replaceChildren();
-      const status = this.contentEl.ownerDocument.createElement("div");
+      const status = createEl(this.contentEl.ownerDocument, "div");
       status.className = "obe-library-workspace-error";
       status.setAttribute("role", "alert");
       status.textContent = uiText("Workspace unavailable: {0}", message || uiText("Unknown error"));
@@ -418,15 +419,15 @@ export class LibraryViewHost extends ItemView implements LibraryViewHostContract
     if (Array.isArray(value) || value instanceof Set) {
       for (const item of value) {
         if (typeof item === "number") {
-          clearTimeout(item);
-          clearInterval(item);
+          window.clearTimeout(item);
+          window.clearInterval(item);
         } else dispose(item);
       }
       if (Array.isArray(value)) value.length = 0;
       else value.clear();
     } else if (typeof value === "number") {
-      clearTimeout(value);
-      clearInterval(value);
+      window.clearTimeout(value);
+      window.clearInterval(value);
     } else {
       dispose(value);
     }
@@ -512,7 +513,7 @@ export class LibraryViewHost extends ItemView implements LibraryViewHostContract
 
   private renderStatus(message: string, role: "status" | "alert"): void {
     this.contentEl.replaceChildren();
-    const status = this.contentEl.ownerDocument.createElement("div");
+    const status = createEl(this.contentEl.ownerDocument, "div");
     status.className = role === "status" ? "obe-library-status" : "obe-library-error";
     status.setAttribute("role", role);
     status.textContent = message;
@@ -523,17 +524,17 @@ export class LibraryViewHost extends ItemView implements LibraryViewHostContract
     grid.replaceChildren();
     if (count) count.textContent = uiText("Books: 0");
 
-    const state = grid.ownerDocument.createElement("section");
+    const state = createEl(grid.ownerDocument, "section");
     state.className = "obe-library-empty-state";
-    const artwork = grid.ownerDocument.createElement("div");
+    const artwork = createEl(grid.ownerDocument, "div");
     artwork.className = "obe-library-empty-art";
     artwork.setAttribute("aria-hidden", "true");
-    const title = grid.ownerDocument.createElement("h2");
+    const title = createEl(grid.ownerDocument, "h2");
     title.textContent = uiText("No books");
-    const bookCount = grid.ownerDocument.createElement("p");
+    const bookCount = createEl(grid.ownerDocument, "p");
     bookCount.className = "obe-library-count";
     bookCount.textContent = uiText("Books: 0");
-    const picker = grid.ownerDocument.createElement("div");
+    const picker = createEl(grid.ownerDocument, "div");
     picker.className = "obe-library-add-book";
     picker.setAttribute("role", "button");
     picker.setAttribute("tabindex", "0");

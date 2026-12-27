@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { setModalTitle } from "./modal-title";
 import { DesktopEmptyDirectoryRemoval } from "./data/desktop-empty-directory";
 import { FileSystemAdapter, Menu, Modal, Notice, Platform, Scope, TFile, addIcon, setIcon } from "obsidian";
@@ -1650,7 +1651,7 @@ export const v3LibraryMethods = {
   },
   _decodeG2LibraryCover(bookId, src, state, signal) {
     return new Promise(resolve => {
-      const image = this.contentEl.ownerDocument.createElement("img");
+      const image = createEl(this.contentEl.ownerDocument, "img");
       image.className = "obe-lib-cover-probe"; image.hidden = true; image.alt = "";
       let settled = false;
       const settle = value => {

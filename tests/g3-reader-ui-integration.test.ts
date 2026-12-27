@@ -1,3 +1,5 @@
+import { createEl } from "../src/document-elements";
+import { isComposingKey } from "../src/keyboard-composition";
 import { appendSummary } from "../src/reader-actions/summary";
 import { releaseReaderModal } from "../src/reader-host/interaction-state";
 import { reflowDestination, committedHighlightStatus, mobileSelectionCurrent } from "../src/reader-continuation";
@@ -274,9 +276,9 @@ function actualNoteEditorImplementations(Notice: any) {
     functionSource("v3ReaderIcon"), variableSource("V3NoteEditor"),
     variableSource("V3HighlightCommentModal"), variableSource("V3ReaderNoteSheet"),
   ].join("\n");
-  const actual = Function("Modal", "createReaderSheetUi", "getIntlLocale", "onUiLocaleChange", "setIcon", "uiText", "Notice", "Platform", "invokeV3UiAction",
+  const actual = Function("createEl", "isComposingKey", "Modal", "createReaderSheetUi", "getIntlLocale", "onUiLocaleChange", "setIcon", "uiText", "Notice", "Platform", "invokeV3UiAction",
     `${declarations}; return { Modal, ReaderNoteEditor: V3NoteEditor, HighlightCommentModal: V3HighlightCommentModal, V3ReaderNoteSheet, resolveReaderTheme };`)(
-    SdkModal, readerUi.createReaderSheetUi, getIntlLocale, onUiLocaleChange, setSdkIcon, actualUiText, Notice,
+    createEl, isComposingKey, SdkModal, readerUi.createReaderSheetUi, getIntlLocale, onUiLocaleChange, setSdkIcon, actualUiText, Notice,
     { isMobile: false }, (action: () => unknown) => action(),
   );
   class NoteSheet extends actual.V3ReaderNoteSheet {
@@ -319,7 +321,7 @@ function uiFunctions(realModal = false, mobile = false, android = false) {
   const Notice = class { constructor(message: string, duration?: number) { notices.push({ message, duration }); } };
   const noteImplementations = actualNoteEditorImplementations(Notice);
   const dependencies = {
-    reflowDestination, committedHighlightStatus, mobileSelectionCurrent, mountFootnoteReturn, closeReaderPanel,
+    createEl, isComposingKey, reflowDestination, committedHighlightStatus, mobileSelectionCurrent, mountFootnoteReturn, closeReaderPanel,
     ...realV3ReaderLoadingBindings, beginClipboardWrite, captureV3Translation, pendingSelectionMatches, Platform: { isAndroidApp: android },
     Notice, isProjectionCoverageV1, sameProjectionCoverage, projectionBookHash, measureEpubTargetSpreads,
     requestV3ReaderClose: vi.fn(async () => false),

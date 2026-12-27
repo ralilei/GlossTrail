@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { setModalTitle } from "./modal-title";
 import { Modal, type App } from "obsidian";
 import { UI_LOCALES, onUiLocaleChange, uiText } from "./i18n";
@@ -49,7 +50,7 @@ function setText(element: HTMLElement, key: string, ...args: unknown[]): void {
 }
 
 function make<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className = "", parent?: HTMLElement): HTMLElementTagNameMap[K] {
-  const element = doc.createElement(tag);
+  const element = createEl(doc, tag);
   if (className) element.className = className;
   parent?.append(element);
   return element;

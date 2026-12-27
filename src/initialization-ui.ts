@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { onUiLocaleChange, uiText } from "./i18n";
 import { NEW_LIBRARY_ROOT, normalizeWorkspaceRoot } from "./data/workspace-location";
 import { appendSampleDescription, mountSampleUi, type SampleUiHost } from "./initialization-sample-ui";
@@ -127,12 +128,12 @@ function mountSampleContinuation(
 function mountFirstReadInitializationUi(parent: HTMLElement, host: InitializationUiHost,
   options: { initialPath?: string; initialStep?: "prior"; settingsSetup?: boolean } = {}) {
   const doc = parent.ownerDocument;
-  const root = doc.createElement("section");
+  const root = createEl(doc, "section");
   root.className = "obe-initialization obe-initialization-first-read" + (host.openLayer ? " obe-initialization-home-inline" : "");
   parent.append(root);
 
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, target: HTMLElement = root) => {
-    const element = doc.createElement(tag);
+    const element = createEl(doc, tag);
     if (text !== undefined) element.textContent = text;
     target.append(element);
     return element;
@@ -195,9 +196,9 @@ function mountFirstReadInitializationUi(parent: HTMLElement, host: Initializatio
   locationSummary.className = "obe-initialization-location-summary";
   const locationEditor = make("div", undefined, location);
   locationEditor.className = "obe-initialization-location-editor";
-  const pathLabel = doc.createElement("label");
+  const pathLabel = createEl(doc, "label");
   locationEditor.append(pathLabel);
-  const labelText = doc.createElement("span");
+  const labelText = createEl(doc, "span");
   pathLabel.append(labelText);
   const input = make("input", undefined, pathLabel);
   input.type = "text";
@@ -1227,11 +1228,11 @@ export function mountInitializationUi(parent: HTMLElement, host: InitializationU
 function mountLegacyInitializationUi(parent: HTMLElement, host: InitializationUiHost,
   options: { initialPath?: string; useExisting?: boolean; elsewhere?: boolean; switchLibrary?: boolean; findOriginal?: boolean } = {}) {
   const doc = parent.ownerDocument;
-  const root = doc.createElement("section");
+  const root = createEl(doc, "section");
   root.className = "obe-initialization";
   parent.append(root);
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, target: HTMLElement = root) => {
-    const node = doc.createElement(tag);
+    const node = createEl(doc, tag);
     if (text !== undefined) node.textContent = text;
     target.append(node);
     return node;
@@ -1256,7 +1257,7 @@ function mountLegacyInitializationUi(parent: HTMLElement, host: InitializationUi
   const locationEditor = make("div", undefined, location);
   locationEditor.className = "obe-initialization-location-editor";
   const label = make("label", undefined, locationEditor);
-  const labelText = doc.createElement("span");
+  const labelText = createEl(doc, "span");
   label.append(labelText);
   const existingMode = options.useExisting === true;
   const initialCreatePath = options.useExisting ? NEW_LIBRARY_ROOT : options.initialPath ?? (options.elsewhere || options.switchLibrary ? "" : NEW_LIBRARY_ROOT);

@@ -36,3 +36,15 @@ Keep project paths separate from vault paths. Project files are build inputs. Va
 ## Optional browser preview
 
 Run `HOST=127.0.0.1 npm run preview` from a POSIX shell and open the address printed by the server. The preview serves static HTML and the project stylesheet. Use the [testing guide](TESTING.md) to check an installed plugin, library data, and behavior in Obsidian.
+
+## Release provenance
+
+Pushing a version tag matching the manifest triggers the [attestation workflow](../.github/workflows/attest.yml).
+It rebuilds the plugin with the lockfile, checks the installation files and records their SHA-256 hashes. It does not publish a release.
+Before publishing, compare all three attachments with the workflow hashes. With GitHub CLI, verify each file in the release directory against the source repository.
+
+```sh
+for file in main.js manifest.json styles.css; do
+  gh attestation verify "$file" --repo ralilei/GlossTrail
+done
+```

@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 export function readMenuSelection(
   selection: Selection | null,
 ): { text: string; ranges: Range[] } | null {
@@ -33,11 +34,11 @@ export function showLayoutActivity(
   let spinner = root.querySelector<HTMLElement>(":scope > .obe-relayout-spin");
   if (busy && !spinner) {
     const doc = root.ownerDocument;
-    spinner = doc.createElement("div");
+    spinner = createEl(doc, "div");
     spinner.className = "obe-relayout-spin";
     spinner.setAttribute("aria-hidden", "true");
 
-    const ring = doc.createElement("div");
+    const ring = createEl(doc, "div");
     ring.className = "obe-relayout-ring";
     spinner.appendChild(ring);
     root.appendChild(spinner);

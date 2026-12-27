@@ -1246,7 +1246,7 @@ describe("G3 deferred onload routes", () => {
     const protocols = new Map<string, (params: any) => any>();
     const commands: any[] = [];
     const unexpected = vi.fn(() => { throw new Error("unexpected legacy callback"); });
-    plugin.app = { workspace: { onLayoutReady: (callback: () => any) => { ready.push(callback); }, on: unexpected }, vault: { on: unexpected, getAbstractFileByPath: unexpected } };
+    plugin.app = { workspace: { getActiveViewOfType: () => null, onLayoutReady: (callback: () => any) => { ready.push(callback); }, on: unexpected }, vault: { on: unexpected, getAbstractFileByPath: unexpected } };
     plugin.manifest = { version: "new" };
     plugin._g2Readers = new Set();
     plugin._localizedCommands = [];

@@ -90,6 +90,7 @@ function intentOf(document: BookDocumentV3): HomeLibraryIntent {
 
 /** Bounded transient projections over the existing application service, never a second persisted library. */
 export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibraryHost {
+  const timers = typeof window === "undefined" ? { setTimeout, clearTimeout } : window;
   const locationPaths = workspacePaths(options.service);
   const controller = new AbortController(), rows = new Map<string, HomeLibraryBook>(), documents = new Map<string, BookDocumentV3>();
   const noteVersions = new Map<string, number>(), subscriptions = new Map<string, () => void>();
@@ -116,8 +117,8 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
   function publish(immediate = false) {
     if (!current()) return;
     const emit = () => { emitTimer = undefined; if (current()) options.onSnapshot(structuredClone({ ...snapshot, books: Array.from(rows.values()) })); };
-    if (immediate) { if (emitTimer !== undefined) clearTimeout(emitTimer); emit(); }
-    else if (emitTimer === undefined) emitTimer = setTimeout(emit, 16);
+    if (immediate) { if (emitTimer !== undefined) timers.clearTimeout(emitTimer); emit(); }
+    else if (emitTimer === undefined) emitTimer = timers.setTimeout(emit, 16);
   }
   function applyDocument(document: BookDocumentV3, canonicalRead = false) {
     const row = rows.get(document.bookId); if (!row || !canonicalRead && uncertainRemovals.has(document.bookId)) return;
@@ -485,7 +486,7 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
       if (disposed) return;
       disposed = true; controller.abort(); options.signal.removeEventListener("abort", abort);
       unsubscribeStateCommits?.(); unsubscribeStateCommits = undefined;
-      if (emitTimer !== undefined) clearTimeout(emitTimer);
+      if (emitTimer !== undefined) timers.clearTimeout(emitTimer);
       for (const unsubscribe of subscriptions.values()) unsubscribe(); subscriptions.clear();
       for (const task of metadataQueue.splice(0)) task.done(); notesQueue.length = 0;
       metadataTokens.clear(); pendingCoverBooks.clear(); notesTokens.clear(); summaryCoverage.clear(); sharedSummaries.clear(); rows.clear(); documents.clear(); noteVersions.clear(); uncertainRemovals.clear(); invalidatedBooks.clear();

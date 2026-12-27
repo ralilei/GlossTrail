@@ -66,6 +66,7 @@ const integrationControls = [
   ...["en", "zh-CN", "ru"].map(language => `opens the same manual guide from the legacy command and settings (${language})`),
   "keeps the open guide localized on settings changes and retires it when its owner is replaced",
   ...[false, true].flatMap(mobile => [
+    `indexes localized settings before mounting and retires only the owning page (mobile=${mobile})`,
     `hides legacy controls while unrelated translation changes preserve stored settings (mobile=${mobile})`,
     `guide, default reading and clipboard diagnostics send no excerpt or network request (mobile=${mobile})`,
     `keeps translation available without V3 interpretation when stored aiEnabled is true (mobile=${mobile})`,
@@ -422,11 +423,14 @@ const requiredArtifactControls = [
       "loaded style revision copies bounded evidence without navigation or writes",
       "selected highlight keeps the frozen hash when the rebuilt next row was edited externally",
       "committed deletion is not cancellation when the final list refresh fails",
-      "late highlight projection is fenced after switching tabs without replaying the batch",
+      "confirmed highlight deletion finishes after switching tabs without replay or focus loss",
       "selected highlight partial tombstone stops later IDs and retains explicit recovery",
     ].map((scenario) => `G4 contents ${scenario} (mobile=${mobile})`),
     ...["success", "external", "uncertain"].map((mode) => `G4 bookmarks selected serial deletion owns every successor snapshot (${mobile}/${mode})`),
-    ...["close", "switch"].map((exit) => `G4 contents batch exit stops next dispatch and late receipt cannot write the new UI (${mobile}/${exit})`),
+    ...["close", "switch", "switch-close"].map((exit) =>
+      `G4 contents bookmark batch continues across tabs and stops on close without overwriting the new UI (${mobile}/${exit})`),
+    ...[false, true].map((confirmed) =>
+      `G4 contents tab switch only keeps a batch explicitly confirmed in the same turn (${mobile}/${confirmed})`),
     ...["pages", "scroll"].map((mode) => `G4 contents focus prevents ancestor scrolling without navigation or state saves (${mobile}/${mode})`),
     ...["bookmarks", "highlights"].map((tab) => `G4 contents open record metadata follows reflow without losing selection or scroll (${mobile}/${tab})`),
   ]),

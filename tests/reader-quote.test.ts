@@ -177,6 +177,24 @@ describe("G4 quote copy context and feedback", () => {
 });
 
 describe("G4 quote copy clipboard fallback", () => {
+  it("uses the active Obsidian document when a copy action has no explicit owner", async () => {
+    const mainWrite = vi.fn().mockResolvedValue(undefined);
+    installClipboard(mainWrite);
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    try {
+      const popup = frame.contentDocument!;
+      const popupWrite = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(popup.defaultView!.navigator, "clipboard", { value: { writeText: popupWrite } });
+      vi.stubGlobal("activeDocument", popup);
+      expect(await copyToClipboard("active window")).toBe(true);
+      expect(popupWrite).toHaveBeenCalledWith("active window");
+      expect(mainWrite).not.toHaveBeenCalled();
+    } finally {
+      frame.remove();
+    }
+  });
+
   it.each(["primary", "denied", "absent", "access throws", "retired"])(
     "uses only the reader window for %s clipboard access", async mode => {
       const mainWrite = vi.fn().mockResolvedValue(undefined), mainExec = installClipboard(mainWrite);

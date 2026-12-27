@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 type ReadingSurfaceOptions = {
   mobile: boolean;
   tapZones: boolean;
@@ -13,7 +14,7 @@ export function buildReadingSurface(root: HTMLElement, options: ReadingSurfaceOp
   const ownerDocument = root.ownerDocument;
 
   function div(className: string): HTMLElement {
-    const element = ownerDocument.createElement('div');
+    const element = createEl(ownerDocument, 'div');
     element.className = className;
     return element;
   }

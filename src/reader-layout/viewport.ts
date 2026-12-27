@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import type { SelectionPaintController, VeilController } from "../cleanroom-contracts/reader-layout";
 import { getUiLocale } from "../i18n";
 import { isMobileHost } from "./preferences";
@@ -53,16 +54,16 @@ export const veil = {
     const area = view.areaEl;
     if (!area?.parentElement) return;
     const doc = area.ownerDocument;
-    const overlay = doc.createElement("div");
+    const overlay = createEl(doc, "div");
     overlay.className = "obe-veil";
     overlay.setAttribute("role", "status");
     for (let i = 0; i < 5; i++) {
-      const line = doc.createElement("div");
+      const line = createEl(doc, "div");
       line.className = "obe-veil-line";
       line.setAttribute("aria-hidden", "true");
       overlay.append(line);
     }
-    const label = doc.createElement("span");
+    const label = createEl(doc, "span");
     label.className = "obe-veil-status";
     label.textContent = message;
     overlay.append(label);

@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 type SummaryData = {
   text: string;
   color: string;
@@ -11,23 +12,23 @@ type SummaryData = {
 
 export function appendSummary(item: HTMLElement, data: SummaryData): void {
   const doc = item.ownerDocument;
-  const dot = doc.createElement("div");
+  const dot = createEl(doc, "div");
   dot.className = "obe-hl-dot";
   dot.style.background = data.color;
 
-  const button = doc.createElement("button");
+  const button = createEl(doc, "button");
   button.type = "button";
   button.className = "obe-hl-body";
 
-  const lead = doc.createElement("div");
+  const lead = createEl(doc, "div");
   lead.className = "obe-hl-lead";
-  const excerpt = doc.createElement("div");
+  const excerpt = createEl(doc, "div");
   excerpt.className = "obe-hl-text";
   excerpt.textContent = data.text.length > 160 ? `${data.text.slice(0, 160)}…` : data.text;
   lead.append(excerpt);
 
   if (data.page !== undefined) {
-    const page = doc.createElement("span");
+    const page = createEl(doc, "span");
     page.className = "obe-hl-page obe-contents-page";
     page.textContent = String(data.page);
     if (data.pageLabel !== undefined) {
@@ -45,7 +46,7 @@ export function appendSummary(item: HTMLElement, data: SummaryData): void {
   ] as const;
   for (const [tag, className, content] of details) {
     if (content) {
-      const detail = doc.createElement(tag);
+      const detail = createEl(doc, tag);
       detail.className = className;
       detail.textContent = content;
       button.append(detail);

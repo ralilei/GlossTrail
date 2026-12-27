@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import type { PublicationContentNode, PublicationContentSection } from "./publication-contracts";
 import { EPUB_TEXT_NORMALIZATION, isEpubImageCfiPath, isJsonObject, isPublicationRuntimeToken, isStableId, type EpubSelectionPayload, type SelectionSnapshot } from "./contracts";
 import { captureEpubTextLocator, captureRenderedEpubText, type SectionTextMap } from "../anchor";
@@ -69,7 +70,7 @@ function renderNode(node: PublicationContentNode, session: RenderSession, images
       if (!isValidRasterUrl(node.src, session) || typeof node.alt !== "string") break;
       const hasWidth = node.width !== undefined, hasHeight = node.height !== undefined;
       if (hasWidth !== hasHeight || (hasWidth && !isTrustedRasterImageDimensions(node.width, node.height))) throw new Error("unsafe EPUB image dimensions");
-      const presentation = readEpubNodePresentation(node), image = session.doc.createElement("img");
+      const presentation = readEpubNodePresentation(node), image = createEl(session.doc, "img");
       if (hasWidth && hasHeight && presentation?.image === "illustration") {
         image.dataset.obeImageSize = "hinted";
         image.style.setProperty("--obe-epub-image-source-width", `${node.width}px`);
@@ -88,7 +89,7 @@ function renderNode(node: PublicationContentNode, session: RenderSession, images
     }
     case "element": {
       if (!TAGS.has(node.tag) || !Array.isArray(node.children)) break;
-      const element: HTMLElement = session.doc.createElement(node.tag);
+      const element: HTMLElement = createEl(session.doc, node.tag);
       applyRuntimeTarget(element, node.targetToken, scope, session);
       const language = renderEpubNodePresentation(element, node, inheritedLanguage);
       applyContentReference(element, node.refToken, scope, session);
@@ -109,7 +110,7 @@ function renderChapter(session: RenderSession, section: PublicationContentSectio
     }
     session.scope = section.runtimeScope;
   }
-  const chapter = session.doc.createElement("section");
+  const chapter = createEl(session.doc, "section");
   chapter.className = "obe-section";
   chapter.dataset.sectionIndex = String(index);
   applyRuntimeTarget(chapter, section.targetToken, section.runtimeScope, session);

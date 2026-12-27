@@ -1,3 +1,5 @@
+import { createEl } from "../document-elements";
+import { isComposingKey } from "../keyboard-composition";
 import { placeTools } from "../reader-layout/geometry";
 import { footnotePage } from "../reader-interaction";
 import { mountFootnoteReturn } from "./footnote-control";
@@ -151,7 +153,9 @@ export function captureV3Translation(view: V3ActionHostView, text: string) {
   const isCurrent = () => {
     if (view.app !== app || view.plugin !== plugin || view.leaf !== leaf || app.workspace !== workspace) return false;
     const registered = (app as App & { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins?.["glosstrail"];
-    const currentHost = leaf ? leaf.view === (view as unknown) && (!workspace.activeLeaf || workspace.activeLeaf === leaf)
+    // Compare leaf identity to distinguish an unfocused workspace from one focused on another view.
+    const focusedLeaf = workspace.activeLeaf;
+    const currentHost = leaf ? leaf.view === (view as unknown) && (!focusedLeaf || focusedLeaf === leaf)
       : plugin._openReaderModal === view;
     return (!registered || registered === plugin) && currentHost
       && plugin.settings?.v3DataEnabled === true && plugin.settings.translateEnabled === true
@@ -178,7 +182,7 @@ function makeEl<K extends keyof HTMLElementTagNameMap>(
   className?: string,
   parent?: HTMLElement,
 ): HTMLElementTagNameMap[K] {
-  const element = doc.createElement(tag);
+  const element = createEl(doc, tag);
   if (className) element.className = className;
   if (parent) parent.append(element);
   return element;
@@ -353,7 +357,7 @@ export function showFootnoteReturn(view: V3ActionHostView, spread = 0): void {
     if (!entry || !host) return;
     const label = v3SemanticReturnLabel(view, entry);
     const doc = host.ownerDocument;
-    const button = makeEl(doc, "button", "obe-note-back");
+    const button = makeEl(doc, "button", "obe-note-back clickable-icon");
     button.type = "button";
     button.setAttribute("data-obe-v3-return", "");
     button.setAttribute("data-obe-v3-return-direction", direction);
@@ -365,7 +369,7 @@ export function showFootnoteReturn(view: V3ActionHostView, spread = 0): void {
     const icon = makeEl(doc, "span", "obe-ico");
     icon.setAttribute("aria-hidden", "true");
     v3ReaderIcon(icon, direction === "forward" ? "redo-2" : "undo-2");
-    const text = doc.createElement("span");
+    const text = createEl(doc, "span");
     text.textContent = label.text;
     button.append(...(direction === "forward" ? [text, icon] : [icon, text]));
 
@@ -527,8 +531,8 @@ export function blockTexts(flow: HTMLElement | null | undefined): string[] {
 
 export function clearFoundIn(view: V3ActionHostView): void {
   const win = winOf(view);
-  if (win && view._foundTimer) clearTimeout(view._foundTimer);
-  if (win && view._findTimer) clearTimeout(view._findTimer);
+  if (win && view._foundTimer) window.clearTimeout(view._foundTimer);
+  if (win && view._findTimer) window.clearTimeout(view._findTimer);
   view._foundTimer = null;
   view._findTimer = null;
   if (!view._findInput || view._findInput.value === "") view._foundQuery = "";
@@ -569,8 +573,8 @@ export function markFoundIn(view: V3ActionHostView, query: string, selectedRange
       node = walker.nextNode();
     }
     if (ranges.length > 0) registry.set(FOUND_HIGHLIGHT_TOKEN, new HighlightCtor(...ranges));
-    if (view._foundTimer) clearTimeout(view._foundTimer);
-    view._foundTimer = setTimeout(() => clearFoundIn(view), FOUND_PAINT_TIMEOUT_MS);
+    if (view._foundTimer) window.clearTimeout(view._foundTimer);
+    view._foundTimer = window.setTimeout(() => clearFoundIn(view), FOUND_PAINT_TIMEOUT_MS);
   } catch (error) {
     console.warn("GlossTrail: search highlight failed", error);
   }
@@ -582,7 +586,7 @@ export function buildFindPanelFor(
   handlers: { close: () => void; jump: (block: number) => unknown; jumpToMatch?: (block: number, range: Range) => boolean },
 ): void {
   const previousQuery = String(view._findInput?.value || view._foundQuery || "");
-  if (view._findTimer) clearTimeout(view._findTimer);
+  if (view._findTimer) window.clearTimeout(view._findTimer);
   view._findTimer = null;
 
   const session = view._v3Session;
@@ -635,7 +639,7 @@ export function buildFindPanelFor(
 
   const invalidate = (): void => {
     revision++;
-    if (view._findTimer) clearTimeout(view._findTimer);
+    if (view._findTimer) window.clearTimeout(view._findTimer);
     view._findTimer = null;
   };
 
@@ -722,11 +726,11 @@ export function buildFindPanelFor(
         const button = makeEl(doc, "button", "obe-toc-item obe-find-item", listEl);
         button.type = "button";
         const line = makeEl(doc, "div", "obe-find-text", button);
-        const pre = doc.createElement("span");
+        const pre = createEl(doc, "span");
         pre.textContent = hit.pre;
         const match = makeEl(doc, "span", "obe-find-hit");
         match.textContent = hit.hit;
-        const post = doc.createElement("span");
+        const post = createEl(doc, "span");
         post.textContent = hit.post;
         line.append(pre, match, post);
 
@@ -783,17 +787,17 @@ export function buildFindPanelFor(
 
   const schedule = (): void => {
     invalidate();
-    if (!composing) view._findTimer = setTimeout(runSearch, 180);
+    if (!composing) view._findTimer = window.setTimeout(runSearch, 180);
   };
 
   input.addEventListener("compositionstart", () => { composing = true; invalidate(); });
   input.addEventListener("compositionend", () => { composing = false; schedule(); });
   input.addEventListener("input", (event) => {
-    if ((event as InputEvent).isComposing) { invalidate(); return; }
+    if ("isComposing" in event && event.isComposing) { invalidate(); return; }
     schedule();
   });
   input.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.isComposing || composing || event.keyCode === 229) return;
+    if (event.key !== "Enter" || isComposingKey(event, composing)) return;
     event.preventDefault();
     runSearch();
   });

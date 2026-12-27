@@ -17,19 +17,20 @@ const bundleHeader = [
   "*/",
 ].join("\n");
 
-// Strip JSZip/setimmediate/immediate unused legacy IE <script> loader branches so bundled output stays clean.
+// JSZip schedules only function callbacks. Reject string callbacks in its embedded
+// setImmediate fallback and remove legacy IE script probes. Both inputs are pinned.
 const prepareBuildInputs = {
   name: "capture-build-inputs",
   setup(build) {
-    const polyfill = /^node_modules\/(?:jszip|setimmediate|immediate|lie)\/.*\.(?:js|mjs)$/;
     const loaders = { ".js": "js", ".mjs": "js", ".cjs": "js", ".ts": "ts", ".tsx": "tsx",
       ".jsx": "jsx", ".json": "json", ".css": "css" };
     build.onLoad({ filter: /\.(?:[cm]?js|tsx?|jsx|json|css)$/ }, async ({ path: absolute }) => {
       const file = path.relative(root, absolute).split(path.sep).join("/");
-      const rewrite = polyfill.test(file);
+      const rewrite = file === "node_modules/jszip/dist/jszip.min.js";
       if (!isProduction && !rewrite) return;
       const bytes = await fs.promises.readFile(absolute);
       const contents = rewrite ? bytes.toString("utf8")
+        .replace('"function"!=typeof e&&(e=new Function(""+e));', 'if(typeof e!=="function")throw new TypeError("setImmediate requires a function");')
         .replace(/"onreadystatechange"\s*in\s+(?:[A-Za-z_$][\w$]*\.)*createElement\((["'])script\1\)/g, "false")
         .replace(/'onreadystatechange'\s*in\s+(?:[A-Za-z_$][\w$]*\.)*createElement\((["'])script\1\)/g, "false")
         .replace(/(\b(?:[A-Za-z_$][\w$]*\.)*)createElement\((["'])script\2\)/g, '$1createElement($2template$2)')

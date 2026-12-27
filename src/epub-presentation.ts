@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import type { PublicationContentNode, PublicationContentSection } from "./data/publication-contracts";
 import type { ReaderStylePreferences } from "./reader-settings";
 import { applyReaderBookStyle } from "./reader-settings";
@@ -697,7 +698,7 @@ function epubPresentationRefreshImageButtons(
     }
 
     if (!button) {
-      button = flow.ownerDocument.createElement('button');
+      button = createEl(flow.ownerDocument, 'button');
       button.type = 'button';
       button.className = 'obe-epub-image-open';
       button.dataset.obeEpubOpenImage = '';
@@ -798,7 +799,7 @@ function epubPresentationCopyNoteNode(node: Node, document: Document, depth: num
   if (epubPresentationNoteDroppedTags.has(tag)) return null;
 
   if (original.classList.contains('obe-epub-image-unavailable')) {
-    const placeholder = document.createElement('span');
+    const placeholder = createEl(document, 'span');
     placeholder.className = 'obe-epub-image-unavailable';
     placeholder.setAttribute('role', 'img');
     placeholder.setAttribute('aria-label', original.getAttribute('aria-label') || 'Image unavailable');
@@ -810,7 +811,7 @@ function epubPresentationCopyNoteNode(node: Node, document: Document, depth: num
   if (tag === 'img') {
     const src = original.getAttribute('src');
     if (!src || !/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src)) return null;
-    const image = document.createElement('img');
+    const image = createEl(document, 'img');
     image.setAttribute('src', src);
     image.setAttribute('alt', original.getAttribute('alt') ?? '');
     const kind = original.dataset.obeEpubImage;
@@ -823,12 +824,12 @@ function epubPresentationCopyNoteNode(node: Node, document: Document, depth: num
   const token = original.dataset.obeRef;
   let copy: HTMLElement;
   if (epubPresentationIsRefToken(token)) {
-    copy = document.createElement('a');
+    copy = createEl(document, 'a');
     copy.setAttribute('href', '#');
     copy.dataset.obeRef = token;
     copy.classList.add('obe-epub-preview-link');
   } else {
-    copy = document.createElement(epubPresentationNoteAllowedTags.has(tag) ? tag : 'span');
+    copy = createEl(document, epubPresentationNoteAllowedTags.has(tag) ? tag : 'span');
   }
 
   const kind = original.dataset.obeEpubKind;

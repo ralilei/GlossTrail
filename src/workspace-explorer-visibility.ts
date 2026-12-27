@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { isWorkspaceRoot } from "./data/workspace-location";
 
 type OwnedDocument = Document & { [DOCUMENT_OWNER_KEY]?: symbol };
@@ -59,7 +60,7 @@ export function installWorkspaceExplorerVisibility(
     throw new Error('invalid-workspace-root');
   }
 
-  const style = doc.createElement('style');
+  const style = createEl(doc, 'style');
   style.dataset.obeWorkspaceVisibility = 'true';
 
   const renderRule = (): void => {

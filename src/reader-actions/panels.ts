@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import { activeTocItemIndex } from "../epub-toc";
 import type { FindPanelPort, SearchHit, TocPanelPort } from "../cleanroom-contracts/reader-actions";
 
@@ -243,8 +244,11 @@ export class FindPanelController implements FindPanelPort {
     const range = rangeForTextOffset(element, offset, length);
     if (!range) return;
     record.ranges.push(range);
-    if (record.timer) clearTimeout(record.timer);
-    record.timer = setTimeout(() => this.clearMarks(container), FOUND_MARK_TIMEOUT_MS);
+    if (record.timer) view.clearTimeout(record.timer);
+    record.timer = view.setTimeout(() => {
+      records.delete(container);
+      updateHighlightForWindow(view);
+    }, FOUND_MARK_TIMEOUT_MS);
     updateHighlightForWindow(view);
   }
 
@@ -254,7 +258,7 @@ export class FindPanelController implements FindPanelPort {
     const records = marksByWindow.get(view);
     const record = records?.get(container);
     if (!records || !record) return;
-    if (record.timer) clearTimeout(record.timer);
+    if (record.timer) view.clearTimeout(record.timer);
     records.delete(container);
     updateHighlightForWindow(view);
   }
@@ -296,10 +300,10 @@ export function buildFindPanel(panel: HTMLElement, options: Record<string, unkno
     : null;
   panel.replaceChildren();
   panel.classList.add("obe-find-panel");
-  const label = doc.createElement("label");
+  const label = createEl(doc, "label");
   label.className = "obe-find-panel__label";
   label.textContent = typeof options.label === "string" ? options.label : "Find in book";
-  const input = doc.createElement("input");
+  const input = createEl(doc, "input");
   input.className = "obe-find-panel__input";
   input.type = "search";
   input.autocomplete = "off";
@@ -309,9 +313,9 @@ export function buildFindPanel(panel: HTMLElement, options: Record<string, unkno
     : typeof options.query === "string" ? options.query : previousQuery;
   input.value = initialQuery;
   label.append(input);
-  const status = doc.createElement("p");
+  const status = createEl(doc, "p");
   status.className = "obe-find-panel__status";
-  const results = doc.createElement("div");
+  const results = createEl(doc, "div");
   results.className = "obe-find-panel__results";
   results.setAttribute("role", "list");
   panel.append(label, status, results);
@@ -333,7 +337,7 @@ export function buildFindPanel(panel: HTMLElement, options: Record<string, unkno
       ? (typeof options.emptyText === "string" ? options.emptyText : "No matches found.")
       : `${hits.length} ${hits.length === 1 ? "match" : "matches"}`;
     for (const hit of hits) {
-      const row = doc.createElement("button");
+      const row = createEl(doc, "button");
       row.className = "obe-find-panel__result";
       row.type = "button";
       row.dataset.blockIndex = String(hit.blockIndex);
@@ -505,20 +509,20 @@ export class TocPanelController implements TocPanelPort {
     panel.replaceChildren();
     panel.classList.add("obe-toc-panel");
     const doc = panel.ownerDocument;
-    const heading = doc.createElement("h2");
+    const heading = createEl(doc, "h2");
     heading.className = "obe-toc-panel__title";
     heading.textContent = typeof options.title === "string" ? options.title : "Contents";
     panel.append(heading);
     const items = tocItems(options);
     if (items.length === 0) {
-      const empty = doc.createElement("p");
+      const empty = createEl(doc, "p");
       empty.className = "obe-toc-panel__empty";
       empty.textContent = typeof options.emptyText === "string" ? options.emptyText : "No table of contents is available.";
       panel.append(empty);
       return;
     }
 
-    const list = doc.createElement("div");
+    const list = createEl(doc, "div");
     list.className = "obe-toc-panel__items";
     list.setAttribute("role", "list");
     panel.append(list);
@@ -527,7 +531,7 @@ export class TocPanelController implements TocPanelPort {
       if (!panel.isConnected && panel.parentElement === null) return;
       list.replaceChildren();
       items.forEach((item, index) => {
-        const row = doc.createElement("button");
+        const row = createEl(doc, "button");
         row.className = "obe-toc-panel__item";
         row.type = "button";
         row.textContent = textValue(item.label ?? item.title ?? item.text);

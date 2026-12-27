@@ -7,9 +7,9 @@
     {
       "path": "node_modules/jszip/dist/jszip.min.js",
       "sha256": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
-      "transformedSha256": "187613276b1c18fb3ce1ce5dc78f7331308fd8bad1289ac243a83c836f6bda40",
+      "transformedSha256": "86ce0394d6789c2f6628013a6412514351d34a0244f3e11475cd302c48a39c2b",
       "component": "jszip",
-      "transformation": "Existing build replaces both old ready-state script probes with false and changes the two remaining script element constructions to template element constructions."
+      "transformation": "Disable two legacy ready-state script probes, replace the two script element constructions with templates, and reject non-function callbacks in the setImmediate fallback."
     },
     {
       "path": "node_modules/markdown-it/dist/browser/markdown-it.esm.min.mjs",

@@ -1,3 +1,5 @@
+import { createEl } from "./document-elements";
+import { isComposingKey } from "./keyboard-composition";
 import { beginClipboardWrite } from "./clipboard-write";
 import { isWorkspaceRoot } from "./data/workspace-location";
 import { artifactWorkspaceRoot, isInternalArtifactRoot } from "./data/v3-paths";
@@ -210,7 +212,7 @@ export function disposeBackupRestoreTaskState(plugin) {
 }
 
 function element(parent, tag, className = "", text) {
-  const node = parent.ownerDocument.createElement(tag);
+  const node = createEl(parent.ownerDocument, tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = String(text);
   parent.appendChild(node);
@@ -1676,6 +1678,7 @@ export function mountBackupRestoreSettings(plugin, container, dependencies = {})
   if (presentation !== "standalone") root.dataset.obeBackupPresentation = presentation;
   if (dependencies.firstReadSettings && presentation === "embedded") root.classList.add("obe-first-read-restore");
   const desktopDialog = presentation === "modal" ? root.closest(".obe-v3-backup-modal:not(.obe-v3-backup-modal-mobile)") : null;
+  const dialogWindow = container.ownerDocument.defaultView ?? window;
   let batchLaunchDeadline = 0, batchSizeTimer = null;
   function holdBatchDialogSize() {
     clearBatchDialogSize();
@@ -1686,7 +1689,7 @@ export function mountBackupRestoreSettings(plugin, container, dependencies = {})
     desktopDialog.style.setProperty("--obe-v3-backup-launch-height", `${height}px`);
   }
   function clearBatchDialogSize() {
-    if (batchSizeTimer !== null) clearTimeout(batchSizeTimer);
+    if (batchSizeTimer !== null) dialogWindow.clearTimeout(batchSizeTimer);
     batchSizeTimer = null;
     batchLaunchDeadline = 0;
     desktopDialog?.style.removeProperty("--obe-v3-backup-launch-height");
@@ -1694,7 +1697,7 @@ export function mountBackupRestoreSettings(plugin, container, dependencies = {})
   function releaseSettledBatchDialogSize() {
     if (!batchLaunchDeadline || batchSizeTimer !== null) return;
     const remaining = batchLaunchDeadline - performance.now();
-    if (remaining > 0) batchSizeTimer = setTimeout(clearBatchDialogSize, Math.ceil(remaining));
+    if (remaining > 0) batchSizeTimer = dialogWindow.setTimeout(clearBatchDialogSize, Math.ceil(remaining));
     else clearBatchDialogSize();
   }
   const viewId = `obe-backup-${crypto.randomUUID()}`;
@@ -2038,7 +2041,7 @@ export function mountBackupRestoreSettings(plugin, container, dependencies = {})
   function handleEscape(event) {
     if (event.key !== "Escape" || disposed) return false;
     // IME owns Escape until composition ends; never convert candidate selection to closing/Stop.
-    if (composing || event.isComposing || event.keyCode === 229) {
+    if (isComposingKey(event, composing)) {
       event.stopPropagation(); return true;
     }
     if (goBack()) {

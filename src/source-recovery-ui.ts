@@ -1,3 +1,4 @@
+import { createEl } from "./document-elements";
 import { archiveFileSource } from "./backup-restore-ui";
 import { openBackupArchiveSource } from "./data/backup-source";
 import { isSafeRelativePath, type DomainError, type OperationContext, type Result } from "./data/contracts";
@@ -89,9 +90,9 @@ export function mountSourceRecovery(container: HTMLElement, target: SourceRecove
   owner.signal.addEventListener("abort", abort, { once: true });
   const ownerCurrent = () => !owner.signal.aborted && owner.current();
   const current = () => !controller.signal.aborted && container.isConnected && ownerCurrent();
-  const body = doc.createElement("div"), footer = doc.createElement("div");
+  const body = createEl(doc, "div"), footer = createEl(doc, "div");
   body.className = "obe-g2-dialog-body"; footer.className = "obe-g2-dialog-footer";
-  const intro = doc.createElement("p"), label = doc.createElement("label"), input = doc.createElement("input"), status = doc.createElement("p");
+  const intro = createEl(doc, "p"), label = createEl(doc, "label"), input = createEl(doc, "input"), status = createEl(doc, "p");
   intro.className = "obe-g2-dialog-intro";
   intro.textContent = owner.importToLibrary
     ? uiText("The original EPUB for {0} will be checked before the book is put back in the library. Your notes and reading progress will not change.", owner.title)
@@ -102,17 +103,17 @@ export function mountSourceRecovery(container: HTMLElement, target: SourceRecove
   body.append(intro, label);
 
   function makeAction(action: string, key: string) {
-    const button = doc.createElement("button");
+    const button = createEl(doc, "button");
     button.type = "button"; button.dataset.action = action; button.textContent = uiText(key);
     return button;
   }
-  const candidateRegion = doc.createElement("div"), candidateButtons: HTMLButtonElement[] = [];
+  const candidateRegion = createEl(doc, "div"), candidateButtons: HTMLButtonElement[] = [];
   candidateRegion.className = "obe-g2-vault-candidates";
   candidateRegion.setAttribute("role", "region"); candidateRegion.setAttribute("aria-label", uiText("Matching original EPUB paths in this Vault"));
   const findButton = owner.findVaultCandidates && owner.readVaultCandidate ? makeAction("find-vault-epub", "Search this Vault for the original EPUB") : null;
   const backupButton = owner.restoreFromBackup ? makeAction("restore-from-backup", "Restore from the library’s verified full backup") : null;
   function appendAction(button: HTMLButtonElement) {
-    const area = doc.createElement("div"); area.className = "obe-g2-dialog-actions";
+    const area = createEl(doc, "div"); area.className = "obe-g2-dialog-actions";
     area.append(button); body.append(area);
   }
   if (findButton) { appendAction(findButton); body.append(candidateRegion); }
@@ -202,11 +203,11 @@ export function mountSourceRecovery(container: HTMLElement, target: SourceRecove
       candidates.push(row);
     }
     if (!candidates.length) { status.textContent = uiText("No Vault EPUB matched this book’s original."); return; }
-    const heading = doc.createElement("p"); heading.className = "obe-g2-dialog-section-title";
+    const heading = createEl(doc, "p"); heading.className = "obe-g2-dialog-section-title";
     heading.textContent = uiText("Exact matching EPUB paths in this Vault");
-    const list = doc.createElement("ul"); list.className = "obe-g2-vault-candidate-list"; list.setAttribute("role", "list");
+    const list = createEl(doc, "ul"); list.className = "obe-g2-vault-candidate-list"; list.setAttribute("role", "list");
     for (const candidate of candidates) {
-      const item = doc.createElement("li"), button = doc.createElement("button");
+      const item = createEl(doc, "li"), button = createEl(doc, "button");
       button.type = "button"; button.className = "obe-g2-dialog-choice"; button.dataset.action = "restore-vault-epub"; button.dataset.path = candidate.path;
       button.textContent = uiText("Restore from {0}", candidate.path);
       button.onclick = () => { void restoreVaultCandidate(candidate.path, generation); };

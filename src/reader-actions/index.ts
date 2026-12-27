@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import {
   Menu,
   Modal,
@@ -190,22 +191,22 @@ export class ImageLightbox implements ReaderActionsImageLightbox {
     this.onClosed = onClosed;
     this.keymap = appKeymap(app);
     this.scope = new Scope();
-    this.element = ownerEl.ownerDocument.createElement("div");
+    this.element = createEl(ownerEl.ownerDocument, "div");
     this.element.className = "obe-image-lightbox";
     this.element.setAttribute("role", "dialog");
     this.element.setAttribute("aria-modal", "true");
     this.element.setAttribute("aria-label", options.alt || "Image viewer");
 
-    const backdrop = ownerEl.ownerDocument.createElement("div");
+    const backdrop = createEl(ownerEl.ownerDocument, "div");
     backdrop.className = "obe-image-lightbox__backdrop";
-    const figure = ownerEl.ownerDocument.createElement("div");
+    const figure = createEl(ownerEl.ownerDocument, "div");
     figure.className = "obe-image-lightbox__figure";
-    const image = ownerEl.ownerDocument.createElement("img");
+    const image = createEl(ownerEl.ownerDocument, "img");
     image.className = "obe-image-lightbox__image";
     image.src = options.src;
     image.alt = options.alt ?? "";
     image.tabIndex = 0;
-    this.closeButton = ownerEl.ownerDocument.createElement("button");
+    this.closeButton = createEl(ownerEl.ownerDocument, "button");
     this.closeButton.className = "obe-image-lightbox__close";
     this.closeButton.type = "button";
     this.closeButton.setAttribute("aria-label", "Close image");
@@ -408,7 +409,7 @@ export class FootnoteReturnController implements FootnoteReturnPort {
       ?? htmlElementOrNull(property(host, "contentEl"))
       ?? htmlElementOrNull(property(host, "modalEl"));
     if (!root) return;
-    const button = root.ownerDocument.createElement("button");
+    const button = createEl(root.ownerDocument, "button");
     button.className = "obe-footnote-return";
     button.type = "button";
     button.setAttribute("aria-label", "Return to previous reading position");
@@ -507,15 +508,15 @@ function runAction(host: unknown, action: string, ...args: unknown[]): void {
 }
 
 function actionButton(doc: Document, label: string, icon: string, setIcon: (element: HTMLElement, icon: string) => void): HTMLButtonElement {
-  const button = doc.createElement("button");
+  const button = createEl(doc, "button");
   button.type = "button";
   button.className = "obe-selection-action";
   button.setAttribute("aria-label", label);
   button.title = label;
-  const iconEl = doc.createElement("span");
+  const iconEl = createEl(doc, "span");
   iconEl.className = "obe-selection-action__icon";
   renderSvgIcon(iconEl, icon, setIcon);
-  const text = doc.createElement("span");
+  const text = createEl(doc, "span");
   text.className = "obe-selection-action__label";
   text.textContent = label;
   button.append(iconEl, text);
@@ -603,10 +604,10 @@ export class SelectionPopupController implements SelectionPopupBarPort {
 
   renderPrimaryActions(host: unknown, popup: HTMLElement): void {
     const doc = popup.ownerDocument;
-    const container = doc.createElement("div");
+    const container = createEl(doc, "div");
     container.className = "obe-selection-primary-actions";
     for (const color of hlColors) {
-      const swatch = doc.createElement("button");
+      const swatch = createEl(doc, "button");
       swatch.type = "button";
       swatch.className = "obe-selection-color";
       swatch.dataset.color = color.id;
@@ -640,7 +641,7 @@ export class SelectionPopupController implements SelectionPopupBarPort {
   renderOverflowMenu(host: unknown, popup: HTMLElement): void {
     const old = this.overflowByPopup.get(popup);
     old?.remove();
-    const menu = popup.ownerDocument.createElement("div");
+    const menu = createEl(popup.ownerDocument, "div");
     menu.className = "obe-selection-overflow";
     menu.setAttribute("role", "menu");
     menu.hidden = true;
@@ -753,7 +754,7 @@ export function openImageLightbox(
   dependencies: ReaderActionsDependencies = {},
 ): ReaderActionsImageLightbox {
   if (!options.src) {
-    const element = ownerEl.ownerDocument.createElement("div");
+    const element = createEl(ownerEl.ownerDocument, "div");
     return { element, close: () => {} };
   }
   return new ImageLightbox(options, app, ownerEl, onClosed, dependencies.setIcon ?? obsidianSetIcon);

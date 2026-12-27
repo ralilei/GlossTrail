@@ -1,3 +1,4 @@
+import { createEl } from "../document-elements";
 import { countUnmeasuredPages, lineGutter, ShortPageCache } from "./geometry";
 import { setIcon } from "obsidian";
 import type { ReaderLayoutEngine, ReaderLayoutSettings } from "../cleanroom-contracts/reader-layout";
@@ -48,24 +49,17 @@ function resolveFontStack(family: string | undefined): string {
 }
 
 function yieldFrame(doc: Document): Promise<void> {
-  const win = doc.defaultView;
-  if (typeof win?.requestAnimationFrame === "function") {
-    return new Promise((resolve) => {
-      win.requestAnimationFrame(() => resolve());
-    });
-  }
-  if (typeof requestAnimationFrame === "function") {
-    return new Promise((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
-  }
-  return Promise.resolve();
+  const owner = doc.defaultView;
+  const win = typeof owner?.requestAnimationFrame === "function" ? owner : window;
+  return typeof win.requestAnimationFrame === "function"
+    ? new Promise(resolve => win.requestAnimationFrame(() => resolve()))
+    : Promise.resolve();
 }
 
+// A popout may close during a yield. Keep the continuation alive so the next
+// ownership check can retire the detached render and unblock the build queue.
 function yieldMacrotask(): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
+  return new Promise(resolve => window.setTimeout(resolve, 0));
 }
 
 function renderPresentationIcon(element: HTMLElement, name: string): void {
@@ -101,7 +95,8 @@ export class Paginator implements ReaderLayoutEngine {
   private verticalAlign: "top" | "center" | "bottom" = "top";
   private columnPitch = 0;
   private readonly shortPages = new ShortPageCache();
-  private scrollTimer: ReturnType<typeof setTimeout> | null = null;
+  private scrollTimer: number | undefined;
+  private scrollTimerWindow: Window | undefined;
   private lastScrollTop = 0;
   private activeClipForScroll: HTMLElement | null = null;
 
@@ -115,7 +110,7 @@ export class Paginator implements ReaderLayoutEngine {
   }
   get totalSpreads(): number { return this.total; }
   get currentSpread(): number { return this.spread; }
-  get hasPendingScroll(): boolean { return this.scrollTimer !== null; }
+  get hasPendingScroll(): boolean { return this.scrollTimer !== undefined; }
 
   get currentPct(): number {
     // Progress interpolates between the first and last reachable spread.
@@ -525,11 +520,11 @@ export class Paginator implements ReaderLayoutEngine {
   }
 
   private createChapter(doc: Document, container: HTMLElement, source: PageContent, structured: boolean): MountedChapter {
-    const clip = doc.createElement("div");
+    const clip = createEl(doc, "div");
     clip.className = "obe-clip";
-    const flow = doc.createElement("div");
+    const flow = createEl(doc, "div");
     flow.className = "obe-flow";
-    const endMarker = doc.createElement("div");
+    const endMarker = createEl(doc, "div");
     endMarker.className = "obe-end";
     endMarker.setAttribute("aria-hidden", "true");
 
@@ -538,7 +533,7 @@ export class Paginator implements ReaderLayoutEngine {
     if (structured) {
       flow.append(endMarker);
     } else {
-      content = doc.createElement("article");
+      content = createEl(doc, "article");
       content.className = "obe-chapter";
       appendChapterHtml(content, source as string);
       blocks = chapterBlocks(content);
@@ -775,9 +770,12 @@ export class Paginator implements ReaderLayoutEngine {
   private readonly onScroll = (event: Event): void => {
     const clip = this.clip;
     if (!this.scrollMode || !clip) return;
-    if (this.scrollTimer !== null) clearTimeout(this.scrollTimer);
-    this.scrollTimer = setTimeout(() => {
-      this.scrollTimer = null;
+    this.scrollTimerWindow?.clearTimeout(this.scrollTimer);
+    const win: Window = clip.ownerDocument.defaultView ?? window;
+    this.scrollTimerWindow = win;
+    this.scrollTimer = win.setTimeout(() => {
+      this.scrollTimer = undefined;
+      this.scrollTimerWindow = undefined;
       if (!this.scrollMode || this.clip !== clip) return;
       const viewHeight = clip.clientHeight || this.builtHeight || 1;
       const top = clip.scrollTop;
@@ -811,10 +809,9 @@ export class Paginator implements ReaderLayoutEngine {
   }
 
   private unbindScroll(): void {
-    if (this.scrollTimer !== null) {
-      clearTimeout(this.scrollTimer);
-      this.scrollTimer = null;
-    }
+    this.scrollTimerWindow?.clearTimeout(this.scrollTimer);
+    this.scrollTimer = undefined;
+    this.scrollTimerWindow = undefined;
     if (this.activeClipForScroll) {
       this.activeClipForScroll.removeEventListener("scroll", this.onScroll);
       this.activeClipForScroll.removeEventListener("touchmove", this.onScrollInput);
