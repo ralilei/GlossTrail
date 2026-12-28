@@ -545,6 +545,8 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     if (!visible && chromeVisible && preserveFocus && focusIsInControls()) visible = true;
     const changed = visible !== chromeVisible;
     chromeVisible = visible;
+    // Read current button bounds before invalidating the whole reader.
+    if (changed) updateTitleClearance();
     root.classList.toggle("obe-reader-ui-visible", visible);
     root.classList.toggle("obe-reader-ui-hidden", !visible);
     for (const control of [closeButton, menuButton]) {
@@ -552,8 +554,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       control.toggleAttribute("inert", !visible);
     }
     setFocusableTabStops(visible);
-    // With both return slots empty, the reserved close width is the same in either mode.
-    updatePositionFeedback(changed && returnSlot.childElementCount + forwardReturnSlot.childElementCount > 0);
+    updatePositionFeedback(false);
     if (reportedChromeVisible !== visible) {
       // Report the focus-protected result, including initial visibility, after applying it.
       reportedChromeVisible = visible;

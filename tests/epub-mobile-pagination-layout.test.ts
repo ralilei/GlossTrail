@@ -153,7 +153,7 @@ test("measures mounted mobile prose with fewer line breaks and uses the rechecke
   ] }] as const;
   try {
     expect(await pager.build(host, sections, { readMode: "pages" }, 0)).toEqual([0, 1]);
-    expect(widths[0]).toBe("calc(100% + 4096px)");
+    expect(widths[0]).toBe("calc(100% + 8192px)");
     expect(widths.slice(1).every(width => width !== widths[0])).toBe(true);
     expect([pager.sw, pager.builtWidth, pager.flow?.style.width, pager.flow?.style.columnWidth])
       .toEqual([360, 360, "308px", "308px"]);

@@ -1340,8 +1340,14 @@ describe("createReaderUi", () => {
 
   it("updates pages without forcing title geometry for unchanged controls", () => {
     const f = createFixture(), ui = createReaderUi(f.options);
-    const measure = vi.spyOn(ui.closeButton, "getBoundingClientRect");
+    const measure = vi.spyOn(ui.closeButton, "getBoundingClientRect").mockImplementationOnce(() => {
+      expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+      return new DOMRect(0, 0, 60, 44);
+    });
     ui.setVisible(false);
+    expect(f.title.parentElement!.style.getPropertyValue("--obe-reader-title-clearance")).toBe("68px");
+    expect(measure).toHaveBeenCalledTimes(1);
+    measure.mockClear();
     ui.refresh("page"); ui.afterPageChange(0, 1);
     expect(measure).not.toHaveBeenCalled();
     ui.refresh(); expect(measure).toHaveBeenCalled(); // A structural/layout refresh still measures.
