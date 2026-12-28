@@ -197,7 +197,7 @@ function openingKeyboardLifecycle(dependencies: Record<string, unknown>) {
     pick("const runtimePlugin = reader.plugin;"), pick("const runtimeState = runtimePlugin._v3RuntimeState;"),
     pick("const runtime = runtimeState?.application;"), pick("const runtimeService = runtime?.readerDataService;"),
     pick("if (expectedWorkspaceId !== undefined) verifiedRuntime ="), pick("const initialIsCurrent ="),
-    pick("reader._v3Session = session;"), pick("const opening = session.load("), pick("opened = await opening;"),
+    pick("reader._v3Session = session;"), pick('const context = g2Context("v3-open");'), pick("const opening = loading.requestId"), pick("opened = await opening;"),
     pick("const sections = opened.value.publication.content?.()"), pick("reader._v3Sections = sections;"),
     ...readyStatements.slice(first, end).map(statement => statement.getText(file))].join("\n");
   const bindings = { Modal: KeyboardModalHost, TFile: KeyboardSourceFile, isStableId, ...dependencies };

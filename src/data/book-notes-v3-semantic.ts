@@ -283,7 +283,7 @@ function parseSemanticDocument(
       quoteTail = { ...last, text: last.text.slice(0, split), textEnd: start - 1, end: start - 1 };
     }
     if (backlinkLine.text !== canonicalLink && backlinkLine.text !== `[${LEGACY_NOTE_BACKLINK_LABEL}](${canonicalBacklink.value})`) {
-      const children = noteMarkdownParser.parseInline(backlinkLine.text, {})[0]?.children ?? [];
+      const children = noteMarkdownParser.parseInline(backlinkLine.text.trimEnd(), {})[0]?.children ?? [];
       const checked = inspectBacklink(children, expectedBacklink);
       if (!checked.ok) return checked;
     }

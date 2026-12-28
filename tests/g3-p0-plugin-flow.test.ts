@@ -26015,16 +26015,13 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
       expect(unitBefore.entryHash).toBe(entry.entryHash);
       let externalNoteBytes: Uint8Array | undefined, externalNoteHash: string | undefined;
       if (fault === "hash-conflict") {
-        const unitBytes = noteBefore.slice(unitBefore.start, unitBefore.end);
-        const unitText = decoder.decode(unitBytes);
-        const changedUnitText = unitText.replace(/^([ \t]{0,3}>[ \t]?)([^\r\n]*)/m,
-          (_match, prefix, quotation) => `${prefix}${quotation} external edit`);
-        expect(changedUnitText).not.toBe(unitText);
-        const changedUnitBytes = encoder.encode(changedUnitText);
-        externalNoteBytes = new Uint8Array(noteBefore.length - unitBytes.length + changedUnitBytes.length);
-        externalNoteBytes.set(noteBefore.slice(0, unitBefore.start), 0);
-        externalNoteBytes.set(changedUnitBytes, unitBefore.start);
-        externalNoteBytes.set(noteBefore.slice(unitBefore.end), unitBefore.start + changedUnitBytes.length);
+        // Edit the quoted text while keeping the return link in its terminal position.
+        const editAt = unitBefore.spans.quote.end;
+        const edit = encoder.encode(" external edit");
+        externalNoteBytes = new Uint8Array(noteBefore.length + edit.length);
+        externalNoteBytes.set(noteBefore.subarray(0, editAt));
+        externalNoteBytes.set(edit, editAt);
+        externalNoteBytes.set(noteBefore.subarray(editAt), editAt + edit.length);
         const parsedAfter = await parseSemanticBookNoteV3(externalNoteBytes, bookId, workspaceId);
         expect(parsedAfter.ok).toBe(true);
         if (!parsedAfter.ok) throw new Error(`Could not parse externally changed target Note: ${parsedAfter.reason}`);

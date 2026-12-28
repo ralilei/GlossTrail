@@ -449,6 +449,11 @@ describe("V3 pure document creation and safe append", () => {
     expect(text(built.bytes.subarray(target.spans.quote.end, target.spans.backlink.start))).toBe(" ");
     expect(text(built.bytes.subarray(target.spans.backlink.start, target.spans.backlink.end))).toBe(link + eol);
     expect(target.excerpt).toBe(excerpt);
+    const spaced = utf8(text(built.bytes).replace(link, link + " \t"));
+    const editedTarget = value(await parse(spaced)).units[0];
+    expect(editedTarget.excerpt).toBe(excerpt);
+    expect(editedTarget.entryHash).not.toBe(target.entryHash);
+    expect(text(spaced.subarray(editedTarget.spans.backlink.start, editedTarget.spans.backlink.end))).toBe(link + " \t" + eol);
     const raw = text(built.bytes).replace("[↩︎]", "[回到 **书中** 📚]");
     const edited = utf8(raw);
     const entry = value(await parse(edited)).units[0];

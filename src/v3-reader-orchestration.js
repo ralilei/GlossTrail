@@ -9746,10 +9746,12 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
   let opened;
   failureSite = "session-load";
   try {
-    const opening = session.load(bookId, g2Context("v3-open"), loading.requestId !== undefined && !loading.showingCover
-      ? { onLoadingCover: src => {
+    const context = g2Context("v3-open");
+    const opening = loading.requestId !== undefined && !loading.showingCover
+      ? session.load(bookId, context, { onLoadingCover: src => {
         if (v3ReaderLoadingIsCurrent(loading)) loading.ui.setCover(src);
-      } } : undefined);
+      } })
+      : session.load(bookId, context);
     const backlinkRequest = reader._v3PendingBacklink || reader.leaf?._v3PendingBacklink;
     if (backlinkRequest?.bookId === bookId && backlinkRequest.id === reader.plugin._v3BacklinkRequest) {
       prepareV3BacklinkNavigation(reader, backlinkRequest);
