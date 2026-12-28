@@ -73,6 +73,36 @@ function enableRemoval(f: ReturnType<typeof fixture>) {
 }
 
 describe("home/library real-service host", () => {
+  it("publishes only changed statistics and preserves scheduled book updates", async () => {
+    const f = fixture();
+    await f.host.refresh(); await settle();
+    const value = { enabled: true, scope: "local" as const, hasRecords: true, todaySeconds: 5, weekSeconds: 42, weekDays: 3 };
+    f.host.setStats({ status: "ready", value });
+    f.onSnapshot.mockClear();
+    await f.host.refreshBook(id);
+    f.host.setStats({ status: "ready", value: { ...value } });
+    expect(f.onSnapshot).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(16);
+    expect(f.onSnapshot).toHaveBeenCalledTimes(1);
+    expect(f.onSnapshot.mock.calls[0][0].books[0].bookId).toBe(id);
+    value.todaySeconds++;
+    expect(f.host.getSnapshot().stats).toMatchObject({ value: { todaySeconds: 5 } });
+    f.onSnapshot.mockClear();
+    f.host.setStats({ status: "ready", value });
+    f.host.setStats({ status: "ready", value: { ...value, unsaved: true } });
+    f.host.setStats({ status: "ready", value: { ...value, unsaved: true, scope: "shared" } });
+    f.host.setStats({ status: "ready", value: { ...value, enabled: false } });
+    f.host.setStats({ status: "error" });
+    f.host.setStats({ status: "error" });
+    f.host.setStats({ status: "error", message: "offline" });
+    f.host.setStats(undefined);
+    f.host.setStats(undefined);
+    f.stale();
+    f.host.setStats({ status: "loading" });
+    expect(f.onSnapshot).toHaveBeenCalledTimes(7);
+    expect(f.onSnapshot.mock.calls.at(-1)![0].stats).toBeUndefined();
+  });
+
   it("publishes the real registry before hydration and reads no EPUB for grouping or state", async () => {
     const f = fixture(); expect(await f.host.refresh()).toBe(true);
     expect(f.host.getSnapshot().books).toHaveLength(1); expect(f.host.getSnapshot().books[0].notes.status).toBe("unknown");

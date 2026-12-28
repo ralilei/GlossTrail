@@ -1340,8 +1340,8 @@ describe("createReaderUi", () => {
 
   it("updates pages without forcing title geometry for unchanged controls", () => {
     const f = createFixture(), ui = createReaderUi(f.options);
-    ui.setVisible(false);
     const measure = vi.spyOn(ui.closeButton, "getBoundingClientRect");
+    ui.setVisible(false);
     ui.refresh("page"); ui.afterPageChange(0, 1);
     expect(measure).not.toHaveBeenCalled();
     ui.refresh(); expect(measure).toHaveBeenCalled(); // A structural/layout refresh still measures.

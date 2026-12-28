@@ -477,10 +477,9 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     const left = width(returnSlot.querySelector<HTMLElement>('button,[role="button"]'));
     const forward = width(forwardReturnSlot.querySelector<HTMLElement>('button,[role="button"]'));
     const closeWidth = width(closeButton);
-    const close = chromeVisible ? closeWidth : 0;
     const style = doc.defaultView?.getComputedStyle(top);
     const gap = Number.parseFloat(style?.columnGap || style?.gap || "") || 8;
-    const occupied = Math.max(closeWidth, left, forward + close + (forward && close ? gap : 0));
+    const occupied = Math.max(closeWidth, left, forward + (forward && chromeVisible ? closeWidth + gap : 0));
     // Keep the close region reserved in immersion too, with equal clearance so
     // the title stays centred rather than expanding behind the hidden controls.
     const clearance = `${Math.ceil(occupied + gap)}px`;
@@ -553,7 +552,8 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       control.toggleAttribute("inert", !visible);
     }
     setFocusableTabStops(visible);
-    updatePositionFeedback(changed);
+    // With both return slots empty, the reserved close width is the same in either mode.
+    updatePositionFeedback(changed && returnSlot.childElementCount + forwardReturnSlot.childElementCount > 0);
     if (reportedChromeVisible !== visible) {
       // Report the focus-protected result, including initial visibility, after applying it.
       reportedChromeVisible = visible;

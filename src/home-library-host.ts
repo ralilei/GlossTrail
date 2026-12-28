@@ -481,7 +481,13 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
       }
       return path;
     },
-    setStats(value) { if (current()) { snapshot = { ...snapshot, stats: value ? structuredClone(value) : undefined }; publish(true); } },
+    setStats(value) {
+      // Reader activity often repeats the same small summary. Do not flush
+      // pending book updates or rebuild the entire shelf for a duplicate.
+      if (!current() || JSON.stringify(snapshot.stats) === JSON.stringify(value)) return;
+      snapshot = { ...snapshot, stats: structuredClone(value) };
+      publish(true);
+    },
     dispose() {
       if (disposed) return;
       disposed = true; controller.abort(); options.signal.removeEventListener("abort", abort);
