@@ -79,12 +79,13 @@ describe("home/library real-service host", () => {
     const value = { enabled: true, scope: "local" as const, hasRecords: true, todaySeconds: 5, weekSeconds: 42, weekDays: 3 };
     f.host.setStats({ status: "ready", value });
     f.onSnapshot.mockClear();
+    f.documents[0] = { ...book(), revision: 2, metadata: { ...book().metadata, title: "Updated title" } };
     await f.host.refreshBook(id);
     f.host.setStats({ status: "ready", value: { ...value } });
     expect(f.onSnapshot).not.toHaveBeenCalled();
     vi.advanceTimersByTime(16);
     expect(f.onSnapshot).toHaveBeenCalledTimes(1);
-    expect(f.onSnapshot.mock.calls[0][0].books[0].bookId).toBe(id);
+    expect(f.onSnapshot.mock.calls[0][0].books[0]).toMatchObject({ bookId: id, title: "Updated title" });
     value.todaySeconds++;
     expect(f.host.getSnapshot().stats).toMatchObject({ value: { todaySeconds: 5 } });
     f.onSnapshot.mockClear();

@@ -33,7 +33,7 @@ const EPSILON = 0.5;
 const SCROLL_BLOCK_EPSILON = 0.05;
 const SCROLL_DEBOUNCE_MS = 140;
 const MOBILE_STRIP_HOST = ".obe-v3-reader-modal, body.is-mobile";
-const MOBILE_UNPAGINATED_WIDTH = "calc(100% + 4096px)";
+const MOBILE_UNPAGINATED_WIDTH = "calc(100% + 8192px)";
 
 function clipSize({ clip, container }: MountedChapter) {
   return {
