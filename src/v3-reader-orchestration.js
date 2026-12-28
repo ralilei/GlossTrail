@@ -5713,9 +5713,6 @@ export async function refreshV3BookProjection(reader, hostToken = reader._v3Toke
       // A superseded capture cannot hold opening hostage. race keeps rejection
       // handlers on the old work; its continuation still has the ownership fence.
       await Promise.race([paint, refresh.superseded]);
-      if (ownsPaint() && v3BufferedHighlightViews(reader.plugin).size) {
-        void renderV3BufferedHighlightMarks(reader).catch(error => console.error("GlossTrail: pending projection paint failed", error));
-      }
     } catch (error) {
       console.error("GlossTrail: could not render current V3 highlights", error);
       // A rejected old capture cannot clear a newer flow, paint, or editor's feedback.

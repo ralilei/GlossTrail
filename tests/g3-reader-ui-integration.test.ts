@@ -3463,6 +3463,47 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
     } finally { await f.session.dispose(context(f.bookId)); }
   });
 
+  it("does not start another pending locator capture between canonical paint and its Reader handoff", async () => {
+    const { f, ui, reader, flow } = await builtReader();
+    const range = document.createRange();
+    range.selectNodeContents(flow.querySelector("strong")!);
+    const text = range.toString();
+    const selection = captureV3Selection(flow, reader._v3Sections, range, {
+      sourceId: f.bookId, generation: f.session.currentGeneration, purpose: "highlight",
+    });
+    if (!selection) throw Error("Expected a pending highlight selector");
+    const located = await f.session.captureLocator(selection, context(f.bookId));
+    if (!located.ok) throw Error("Expected a pending highlight locator");
+    document.getSelection()!.removeAllRanges();
+    const record = {
+      sequence: 1, phase: "saving", plugin: reader.plugin, workspaceId: reader.plugin._v3WorkspaceId,
+      source: reader._v3Projection.book.source,
+      intent: { kind: "create-highlight", bookId: f.bookId, annotationId: crypto.randomUUID(), color: "yellow", locator: located.value },
+    };
+    ui.v3BufferedHighlightViews(reader.plugin).set(record.sequence, record);
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    const capture = f.session.captureLocator.bind(f.session);
+    const captures = vi.spyOn(f.session, "captureLocator").mockImplementation(async (...args) => {
+      await hold;
+      return capture(...args);
+    });
+    try {
+      expect(await ui.refreshV3BookProjection(reader)).toBe(true);
+      expect(captures).toHaveBeenCalledOnce();
+      expect(captures.mock.calls[0]![1].operationId).toMatch(/^v3-pending-highlight-paint-/);
+      release();
+      await vi.waitFor(() => expect(flow.querySelector("[data-obe-v3-pending-highlight]")?.textContent).toBe(text));
+      expect(flow.querySelectorAll("[data-obe-v3-pending-highlight]")).toHaveLength(1);
+      expect(flow.querySelector("[data-obe-v3-highlight]")).toBeNull();
+      expect(ui.v3BufferedHighlightViews(reader.plugin).get(record.sequence)).toBe(record);
+    } finally {
+      release();
+      await Promise.allSettled(captures.mock.results.map(result => result.value));
+      await f.session.dispose(context(f.bookId));
+    }
+  });
+
   it("keeps trusted marks visible while real note-refresh captures are held, then commits fresh disjoint fragments without a blank interval", async () => {
     const { f, ui, reader, flow, section } = await builtReader('<p>Alpha Beta Gamma Delta.</p><p>Another paragraph.</p>');
     for (const [start, end] of [[6, 10], [11, 16]]) {
