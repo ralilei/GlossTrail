@@ -148,10 +148,13 @@ export function observeReaderLeafInsets(root: HTMLElement, controls: HTMLElement
     }
 
     const surface = root.getBoundingClientRect();
+    // Hidden leaves have no geometry. Keep the last insets until the leaf
+    // is measurable again, or showing it briefly resizes the entire chapter.
+    if (!root.isConnected || surface.width <= 0) return;
     const controlHeight = controls.getBoundingClientRect().height;
     const bottom = viewport ? Math.min(surface.bottom, viewport.offsetTop + viewport.height) : surface.bottom;
     let inset = 0, topInset = 0;
-    if (root.isConnected && surface.width > 0 && controlHeight > 0) {
+    if (controlHeight > 0) {
       for (const bar of bars) {
         const style = win!.getComputedStyle(bar);
         if (style.visibility !== "visible" || style.display === "none" || style.opacity === "0") continue;

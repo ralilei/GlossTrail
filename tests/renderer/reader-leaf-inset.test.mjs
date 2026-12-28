@@ -74,6 +74,32 @@ test("host bars leave the paper and controls visible in only the overlapping Rea
     assert.ok(withStatus.bodyBottom < withStatus.barTop);
     assert.ok(withStatus.barControlBottom < withStatus.barTop);
     assert.ok(withStatus.menuBottom < withStatus.barTop);
+    // A hidden tab has no geometry. Its first frame on return must already
+    // reserve the status bar, without resizing the paginated text twice.
+    const restored = await page.evaluate(async () => {
+      const root = document.getElementById("right");
+      const area = root.querySelector(".obe-area");
+      const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+      const height = area.clientHeight;
+      root.parentElement.hidden = true;
+      await frame(); await frame(); await frame();
+      root.parentElement.hidden = false;
+      const first = area.clientHeight;
+      await frame(); await frame();
+      return { height, first, settled: area.clientHeight };
+    });
+    assert.equal(restored.first, restored.height);
+    assert.equal(restored.settled, restored.height);
+    // A real host resize while the leaf is hidden is applied once it has geometry.
+    await page.evaluate(async () => {
+      const root = document.getElementById("right");
+      root.parentElement.hidden = true;
+      document.querySelector(".status-bar").style.height = "42px";
+      for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+      root.parentElement.hidden = false;
+    });
+    await page.waitForFunction(() => document.getElementById("right").style.getPropertyValue("--obe-reader-leaf-bottom-inset") === "42px");
+    assert.ok((await measurements()).bodyBottom < (await measurements()).barTop);
     const menu = page.locator("#right .obe-reader-ui-bottom .obe-reader-menu-button");
     await menu.click();
     assert.equal(await page.locator("#right .obe-reader-menu-veil").isVisible(), true);
