@@ -12,6 +12,8 @@ test.each([false, true])("a narrow EPUB leaf keeps its pitch and the host's pain
   const width = 390;
   // Prove that the mobile strip also grows beyond its initial measuring width.
   const total = mobile ? 4301 : 2847;
+  const measuredInFrames: number[] = [];
+  let frame = 0;
   const translation = (x: number) => mobile ? `translate3d(${x}px, 0, 0)` : `translateX(${x}px)`;
   const makeRect = (x: number, w: number) => new DOMRect(x, 0, w, 20);
   document.body.append(host);
@@ -26,12 +28,16 @@ test.each([false, true])("a narrow EPUB leaf keeps its pitch and the host's pain
     if (this.matches("blockquote p")) return makeRect(2 * width + 40, 300);
     if (this.matches(".obe-end")) {
       const strip = this.parentElement!;
-      if (mobile && strip.style.width === `${4000 * width - 52}px`) strip.scrollLeft = width;
-      return makeRect((total - 1) * width + 2 - strip.scrollLeft, strip.style.width === "338px" ? 338 : width);
+      measuredInFrames.push(frame);
+      // The fitted strip reveals one more column than the provisional layout.
+      const provisional = mobile && strip.style.width === `${4000 * width - 52}px`;
+      if (provisional) strip.scrollLeft = width;
+      const pages = provisional ? total - 1 : total;
+      return makeRect((pages - 1) * width + 2 - strip.scrollLeft, strip.style.width === "338px" ? 338 : width);
     }
     return makeRect(0, width);
   });
-  vi.spyOn(window, "requestAnimationFrame").mockImplementation(fn => { queueMicrotask(() => fn(0)); return 1; });
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation(fn => { queueMicrotask(() => fn(++frame)); return 1; });
   const sections = [{ sourceHref: "sample.xhtml", text: "", nodes: [
     { kind: "element", tag: "div", children: [{ kind: "text", text: "Title" }] },
     { kind: "element", tag: "blockquote", children: [{ kind: "element", tag: "p", children: [{ kind: "text", text: "Quote" }] }] },
@@ -43,6 +49,11 @@ test.each([false, true])("a narrow EPUB leaf keeps its pitch and the host's pain
     expect({ reads: flowReads.length, pdfScans: queries.mock.calls.filter(([selector]) => selector === "img.obe-pdf-lazy").length })
       // One extent read before strip sizing and one verification after it fits.
       .toEqual({ reads: mobile ? 2 : 1, pdfScans: 0 });
+    if (mobile) {
+      expect(measuredInFrames).toEqual([frame, frame]);
+      expect(pager.total).toBe(total);
+      expect(pager.flow.style.width).toBe(`${total * width - 52}px`);
+    }
     expect(pager.flow.style.overflow).toBe(mobile ? "clip" : "visible");
     expect(mobile ? pager.flow.style.columnWidth : pager.flow.style.columnCount).toBe(mobile ? "338px" : "1");
     const clip = pager.clip;

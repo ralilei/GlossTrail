@@ -698,8 +698,6 @@ export class Paginator implements ReaderLayoutEngine {
       if (mobileStrip) {
         const fit = (): void => { flow.style.width = `${occupied * slot - columnGap}px`; };
         fit();
-        await yieldFrame(clip.ownerDocument);
-        if (!current() || chapter.clip.parentElement !== container) return false;
         const confirmed = measureOccupied();
         if (confirmed > occupied) {
           occupied = confirmed;
