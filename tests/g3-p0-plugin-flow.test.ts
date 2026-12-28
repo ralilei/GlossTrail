@@ -18867,6 +18867,29 @@ describe("original desktop V3 resize lifecycle", () => {
     assertNoLegacy(f);
   });
 
+  it("retries the same size after a failed build had already measured the new width", async () => {
+    const geometry = installColdReaderGeometry();
+    const f = await start(false);
+    const reader = await importAndOpen(f);
+    setResizeHostVisible(reader);
+    const failure = new Error("controlled failure after measuring the viewport");
+    const build = vi.spyOn(reader.pager, "build").mockImplementationOnce(() => {
+      reader.pager.builtWidth = geometry.layout.width;
+      throw failure;
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    geometry.layout.width = 600;
+    triggerOriginalResize(reader);
+    await expectResizeIdle(reader);
+    expect(logged).toHaveBeenCalledWith("GlossTrail: original V3 resize reflow failed", failure);
+    triggerOriginalResize(reader);
+    await expectResizeIdle(reader);
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(reader.pager.builtWidth).toBe(600);
+    expect(reader.pager.flow?.isConnected).toBe(true);
+    assertNoLegacy(f);
+  });
+
   it("cancels and settles its own request when closed before the debounce fires", async () => {
     const geometry = installColdReaderGeometry();
     const f = await start(false);

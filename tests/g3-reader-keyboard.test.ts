@@ -126,7 +126,7 @@ function attachLeafObserver(f: ReturnType<typeof fixture>) {
   const Host = Function(...Object.keys(dependencies), `return class { ${method} };`)(...Object.values(dependencies));
   const busy = vi.fn();
   Object.assign(f.reader, { buildDOM: vi.fn(), _uiBindings: { bindAttribute: vi.fn() }, _localeUnsubscribe: () => {},
-    app: { isMobile: true, workspace: { on: vi.fn() } }, registerEvent: vi.fn(), _laidOutWidth: 390,
+    app: { isMobile: true, workspace: { on: vi.fn() } }, registerEvent: vi.fn(), _laidOutWidth: 0,
     repaginate: vi.fn(() => { f.reader.pager.builtHeight = f.area.clientHeight; f.reader.pager.builtWidth = f.area.clientWidth; }),
     _setRelayout: busy, _settleResizeRelayoutRequest: function(request: any) {
       const actual = member("ReaderView", "_settleResizeRelayoutRequest").getText(file);
@@ -325,6 +325,23 @@ describe("V3 host-local keyboard presentation (actual main AST)", () => {
       expect(setIcon).toHaveBeenLastCalledWith(element, expected);
       expect(element.querySelector("svg path")?.getAttribute("d")).toBeTruthy();
     }
+  });
+
+  it("ignores the first leaf resize at the measured width but still debounces an actual change", async () => {
+    const f = fixture(false);
+    const observer = attachLeafObserver(f);
+    await observer.opening;
+    observer.notify();
+    expect(observer.busy).not.toHaveBeenCalled();
+    expect(f.reader._resizeRelayoutRequest).toBeUndefined();
+    f.geometry.width = 600;
+    observer.notify();
+    expect(observer.busy).toHaveBeenCalledWith(true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(f.reader.repaginate).toHaveBeenCalledTimes(1);
+    observer.notify();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(f.reader.repaginate).toHaveBeenCalledTimes(1);
   });
 
   it("the actual modal observer cancels deferred resize and permits one real resize after width invalidation", async () => {

@@ -1480,8 +1480,11 @@ export class V3DesktopReaderBase extends ItemView {
       const w = area.clientWidth;
       const h = area.clientHeight;
       if (!w || !h) return;
+      // The first notification can arrive before the initial build settles.
+      // Keep the last successful width for retries after a failed reflow.
+      const width = this._laidOutWidth || this.pager.builtWidth;
       const heightChanged = this.pager.builtHeight > 0 && Math.abs(h - this.pager.builtHeight) >= 8;
-      if (Math.abs(w - (this._laidOutWidth || 0)) < 8 && !heightChanged) return;
+      if (Math.abs(w - width) < 8 && !heightChanged) return;
       const session = this._v3Session;
       if (!session) return;
 
@@ -1520,7 +1523,7 @@ export class V3DesktopReaderBase extends ItemView {
           const fh = this.areaEl?.clientHeight ?? 0;
           if (!fw || !fh || this.containerEl.offsetParent === null) return;
           const fhChanged = this.pager.builtHeight > 0 && Math.abs(fh - this.pager.builtHeight) >= 8;
-          if (Math.abs(fw - (this._laidOutWidth || 0)) < 8 && !fhChanged) return;
+          if (Math.abs(fw - this._laidOutWidth) < 8 && !fhChanged) return;
           return this.repaginate();
         }).catch((error) => {
           console.error("GlossTrail: original V3 resize reflow failed", error);
