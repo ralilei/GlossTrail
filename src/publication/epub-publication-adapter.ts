@@ -52,7 +52,7 @@ interface CheckedArchive {
   navPath: string | null;
   ncxPath: string | null;
   rasterFiles: ReadonlyMap<string, string>;
-  coverPath: string | null;
+  cover: DeclaredCover | null;
   language?: string;
 }
 
@@ -301,8 +301,9 @@ async function validateArchive(bytes: Uint8Array): Promise<CheckedArchive> {
   }
   const candidatePath = coverItem ? resourceMember(coverItem.getAttribute("href")!, packagePath) : null;
   // Shared members must not let another manifest item's MIME legitimize an unsupported cover declaration.
-  const coverPath = candidatePath && rasterFiles.get(candidatePath) === coverItem?.getAttribute("media-type")
-    ? candidatePath : null;
+  const coverMime = coverItem?.getAttribute("media-type");
+  const cover = candidatePath && rasterFiles.get(candidatePath) === coverMime
+    ? { path: candidatePath, mime: coverMime! } : null;
 
   return {
     zip,
@@ -312,7 +313,7 @@ async function validateArchive(bytes: Uint8Array): Promise<CheckedArchive> {
     navPath,
     ncxPath,
     rasterFiles,
-    coverPath,
+    cover,
     language: safeEpubLanguage(firstDescendantByLocalName(metadataEl, "language")?.textContent),
   };
 }
@@ -463,10 +464,9 @@ async function rasterDataUrl(bytes: Uint8Array, mime: string): Promise<string> {
 
 interface RasterImageAsset extends Partial<RasterImageDimensions> { src: string }
 
-async function readRasterImageBytes(archive: CheckedArchive, path: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
-  const mime = archive.rasterFiles.get(path);
+async function readRasterImageBytes(zip: JSZip, path: string, mime: string | undefined): Promise<{ bytes: Uint8Array; mime: string } | null> {
   if (!mime) return null;
-  const entry = archive.zip.file(path);
+  const entry = zip.file(path);
   if (!entry) throw new Error("manifest image vanished from EPUB archive");
   const bytes = await entry.async("uint8array");
   if (bytes.length > MAX_RASTER_IMAGE_BYTES || !matchesRasterSignature(bytes, mime)) return null;
@@ -474,13 +474,35 @@ async function readRasterImageBytes(archive: CheckedArchive, path: string): Prom
 }
 
 async function readRasterImage(archive: CheckedArchive, path: string): Promise<RasterImageAsset | null> {
-  const asset = await readRasterImageBytes(archive, path);
+  const asset = await readRasterImageBytes(archive.zip, path, archive.rasterFiles.get(path));
   if (!asset) return null;
   const { bytes, mime } = asset;
   // Header metadata is only a layout hint. Failure to prove a complete, bounded
   // supported header leaves sizing to the browser without changing image use.
   const dimensions = rasterImageDimensions(bytes, mime);
   return { src: await rasterDataUrl(bytes, mime), ...(dimensions ?? {}) };
+}
+
+type DeclaredCover = { path: string; mime: string; projected?: RasterImageAsset | null };
+
+async function readDeclaredCover(cover: DeclaredCover | null, source: JSZip | Uint8Array,
+  context: OperationContext): Promise<string | null> {
+  if (!cover || cancelled(context)) return null;
+  if (cover.projected !== undefined) return cover.projected && cover.projected.src;
+  // Reopen has verified the same digest. Inflate only the declared member
+  // when the spine projection has no copy of this image.
+  const zip = source instanceof Uint8Array ? await JSZip.loadAsync(source) : source;
+  if (cancelled(context)) return null;
+  const image = await readRasterImageBytes(zip, cover.path, cover.mime);
+  return image && !cancelled(context) ? rasterDataUrl(image.bytes, image.mime) : null;
+}
+
+function showLoadingCover(cover: DeclaredCover | null, source: JSZip | Uint8Array,
+  context: OperationContext, show: PublicationOpenOptions["onLoadingCover"]): void {
+  if (!show) return;
+  void readDeclaredCover(cover, source, context).then(src => {
+    if (src && !cancelled(context)) show(src);
+  }).catch(() => { /* A missing decoration does not fail the open. */ });
 }
 
 function inlineSibling(node: Node | null): boolean {
@@ -591,7 +613,7 @@ async function contentNodes(
       if (raster === undefined) {
         if (textProofOnly) {
           // Preserve decompression/signature failures without building data URLs.
-          await readRasterImageBytes(archive, path);
+          await readRasterImageBytes(archive.zip, path, archive.rasterFiles.get(path));
           raster = null;
         } else raster = await readRasterImage(archive, path);
         imageCache.set(path, raster);
@@ -844,7 +866,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
   readonly format = "epub" as const;
 
   private readonly paths;
-  private reopen?: { id: string; path: string; sha: string; size: number; packed: ReopenProjection };
+  private reopen?: { id: string; path: string; sha: string; size: number; packed: ReopenProjection; cover: DeclaredCover | null };
   // Borrow only the latest eligible live Reader's existing maps. This slot owns no parser or source bytes.
   private openReaderLocatorIndex?: OpenReaderLocatorIndex;
   constructor(private readonly vault: VaultAdapter) { this.paths = workspacePaths(vault); }
@@ -881,18 +903,15 @@ export class EpubPublicationAdapter implements PublicationAdapter {
     if (!read.ok) return read;
     try {
       // Only the late, sample-specific fallback pays for a whole-source digest.
-      const bytes = proof ? new Uint8Array(read.value) : read.value;
+      let bytes = read.value;
       if (proof) {
+        bytes = new Uint8Array(bytes);
         const matches = await matchesBookSource(bytes, proof);
         if (cancelled(context)) return stopped(context);
         if (!matches) return errorResult(context.operationId, createDomainError("conflict", { message: "Cover source changed" }));
       }
       const archive = await validateArchive(bytes);
-      if (cancelled(context)) return stopped(context);
-      const cover = archive.coverPath === null ? null : await readRasterImageBytes(archive, archive.coverPath);
-      if (cancelled(context)) return stopped(context);
-      // The cover capability only returns a source URL; dimensions are for the Reader.
-      const url = cover ? await rasterDataUrl(cover.bytes, cover.mime) : null;
+      const url = await readDeclaredCover(archive.cover, archive.zip, context);
       return cancelled(context) ? stopped(context) : okResult(context.operationId, url);
     } catch (cause) {
       return cancelled(context) ? stopped(context) : failure(context, cause);
@@ -986,34 +1005,34 @@ export class EpubPublicationAdapter implements PublicationAdapter {
   ): Promise<Result<PublicationHandle>> {
     const contextError = operationContextError(context);
     if (contextError) return errorResult(context.operationId, contextError);
-    if (options?.expectedSha256 !== undefined && !SHA256_HEX.test(options.expectedSha256)) {
+    const { expectedSha256, locatorSourceSha256, onLoadingCover } = options ?? {};
+    if (expectedSha256 !== undefined && !SHA256_HEX.test(expectedSha256)) {
       return errorResult(context.operationId, invalidInput("expected BookDocument source SHA-256 is invalid"));
     }
-    if (options?.locatorSourceSha256 !== undefined && !SHA256_HEX.test(options.locatorSourceSha256)) {
+    if (locatorSourceSha256 !== undefined && !SHA256_HEX.test(locatorSourceSha256)) {
       return errorResult(context.operationId, invalidInput("locator BookDocument source SHA-256 is invalid"));
     }
     // Capture provenance before Vault/parser awaits; callers can mutate their input objects.
     source = { ...source };
     context = { ...context };
-    options = options === undefined ? undefined : { ...options };
     const read = await this.readSource(source, context);
     if (!read.ok) return read;
     try {
       const sourceBytes = new Uint8Array(read.value);
       let locatorSourceVerified = false;
       let captureSource: PublicationCaptureSource | undefined;
-      if (options?.expectedSha256 !== undefined || options?.locatorSourceSha256 !== undefined) {
+      if (expectedSha256 !== undefined || locatorSourceSha256 !== undefined) {
         const digest = await crypto.subtle.digest("SHA-256", sourceBytes);
         if (cancelled(context)) return stopped(context);
         const sha = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-        if (options?.expectedSha256 !== undefined && sha !== options.expectedSha256.toLowerCase()) {
+        if (expectedSha256 !== undefined && sha !== expectedSha256.toLowerCase()) {
           return errorResult(context.operationId, createDomainError("source-changed", {
             message: "EPUB source differs from BookDocument", userAction: "repair",
           }));
         }
         // The digest and parser consume the same owned snapshot. A changed source
         // stays readable, but its old range cannot disambiguate repeated context.
-        locatorSourceVerified = options?.locatorSourceSha256 !== undefined && sha === options.locatorSourceSha256.toLowerCase();
+        locatorSourceVerified = sha === locatorSourceSha256?.toLowerCase();
         captureSource = { sha256: sha, byteSize: sourceBytes.byteLength };
       }
       const runtimeScope = crypto.randomUUID().replace(/-/g, "");
@@ -1021,6 +1040,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
       const cached = this.reopen;
       if (readerSource && cached && cached.id === source.sourceId && cached.path === source.relativePath
         && cached.sha === readerSource.sha256 && cached.size === readerSource.byteSize) {
+        showLoadingCover(cached.cover, sourceBytes, context, onLoadingCover);
         const { content, runtimeTargets } = unpackForReopen(cached.packed, runtimeScope);
         const sections = content.sections;
         const locatorSections = cached.packed.locators?.deref()?.slice()
@@ -1028,7 +1048,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
         if (cached.packed.locators && typeof WeakRef === "function") {
           cached.packed.locators = new WeakRef(locatorSections);
         }
-        return this.openHandle(source, context, options, captureSource, locatorSourceVerified, content, runtimeScope, runtimeTargets,
+        return this.openHandle(source, context, locatorSourceSha256, captureSource, locatorSourceVerified, content, runtimeScope, runtimeTargets,
           indexSpine(sections.map(section => section.sourceHref)), locatorSections);
       }
       const archive = await validateArchive(sourceBytes);
@@ -1166,18 +1186,21 @@ export class EpubPublicationAdapter implements PublicationAdapter {
       }
       const content = { bookMetadata, navigation, sections };
       if (readerSource) {
+        const { cover } = archive;
+        if (cover) cover.projected = imageCache.get(cover.path);
+        showLoadingCover(cover, archive.zip, context, onLoadingCover);
         const packed = packForReopen(content, imageCache.values(), locatorSections);
         this.reopen = packed ? { id: source.sourceId, path: source.relativePath, sha: readerSource.sha256,
-          size: readerSource.byteSize, packed } : undefined;
+          size: readerSource.byteSize, packed, cover } : undefined;
       }
-      return this.openHandle(source, context, options, captureSource, locatorSourceVerified, content,
+      return this.openHandle(source, context, locatorSourceSha256, captureSource, locatorSourceVerified, content,
         runtimeScope, runtimeTargets, indicesFor, locatorSections);
     } catch (cause) {
       return cancelled(context) ? stopped(context, cause) : failure(context, cause);
     }
   }
 
-  private openHandle(source: PublicationSourceRef, context: OperationContext, options: PublicationOpenOptions | undefined,
+  private openHandle(source: PublicationSourceRef, context: OperationContext, locatorSourceSha256: string | undefined,
     captureSource: PublicationCaptureSource | undefined, locatorSourceVerified: boolean, content: OpenContent,
     runtimeScope: string, runtimeTargets: Map<string, number>, indicesFor: (href: string) => number[],
     locatorSections: readonly LocatorSection[]): Result<PublicationHandle> {
@@ -1216,7 +1239,7 @@ export class EpubPublicationAdapter implements PublicationAdapter {
       }
       // Reading/recovery may continue on changed bytes, but a newly captured
       // locator must not later masquerade as belonging to the canonical Book source.
-      if (options?.locatorSourceSha256 !== undefined && !locatorSourceVerified) return errorResult(callContext.operationId,
+      if (locatorSourceSha256 !== undefined && !locatorSourceVerified) return errorResult(callContext.operationId,
         createDomainError("source-changed", { message: "EPUB capture source differs from BookDocument", userAction: "repair" }));
       const candidate = { kind: checked.value.kind, payload: {
         ...checked.value.payload, range: { ...checked.value.payload.range }, quote: { ...checked.value.payload.quote },

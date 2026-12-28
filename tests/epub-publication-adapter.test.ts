@@ -458,6 +458,21 @@ describe("read-only EPUB cover capability", () => {
     expect(storage.read).toHaveBeenCalledTimes(3);
   });
 
+  it("offers a declared cover from the verified open bytes on the first and cached Reader open", async () => {
+    const bytes = await (await coverZip()).generateAsync({ type: "uint8array" });
+    const storage = vault(bytes), adapter = new EpubPublicationAdapter(storage);
+    const sha = await shaOf(bytes);
+    for (const generation of [1, 2]) {
+      const ctx = { ...context(), bookId: source.sourceId, generation };
+      const onLoadingCover = vi.fn();
+      const opened = await adapter.open(source, ctx, { locatorSourceSha256: sha, onLoadingCover });
+      if (!opened.ok) throw Error("Reader open failed", { cause: opened.error });
+      await vi.waitFor(() => expect(onLoadingCover).toHaveBeenCalledExactlyOnceWith(`data:image/png;base64,${pngBase64}`));
+      expect(storage.read).toHaveBeenCalledTimes(generation);
+      expect((await opened.value.close(ctx)).ok).toBe(true);
+    }
+  });
+
   it("reads an EPUB3 properties token without open, inspect, chapter parsing, or full-source digest", async () => {
     const zip = await coverZip('<item id="cover" href="images/pixel.png" media-type="image/png" properties="other&#x9;cover-image other-token"/>');
     const storage = vault(await zip.generateAsync({ type: "uint8array" }));

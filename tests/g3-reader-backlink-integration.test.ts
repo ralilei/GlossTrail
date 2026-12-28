@@ -320,7 +320,7 @@ function readerUiFunctions(mobile = false, rangeGeometry?: (range: Range) => DOM
     isJsonObject, parseBookNoteBacklinkParamsV3, readingStateCopyProtectionDetail, isMobileHost: platformIsMobile, Notice: class { constructor(message: string) { notices.push(message); } },
     requestV3ReaderClose: vi.fn(async () => false), svgIcon: setSdkIcon, renderSvgIcon: setSdkIcon,
     uiText: (key: string, ...args: unknown[]) => key.replace(/\{(\d+)\}/g, (_match, index: string) => String(args[Number(index)] ?? "")),
-    V3_VIEW_TYPE: "ob-ebook-reader", V3ReaderSession, window, crypto: globalThis.crypto,
+    V3_VIEW_TYPE: "ob-ebook-reader", LIBRARY_VIEW_TYPE: "ob-ebook-library", V3ReaderSession, window, crypto: globalThis.crypto,
     visibleReaderTextPoint, MutationObserver: window.MutationObserver,
     recordV3Diagnostic: vi.fn(), beginV3OpeningEvidence: vi.fn(() => null), recordV3OpeningException: vi.fn(),
     ensureV3DiagnosticsStatusButton: vi.fn(),

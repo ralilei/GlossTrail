@@ -191,7 +191,7 @@ function openingKeyboardLifecycle(dependencies: Record<string, unknown>) {
   // Execute the actual token/session/load/first-build statements, including the
   // actual ownership guard and keyboard installation before layout is exposed.
   // Publication parsing and unrelated data subscriptions belong to formal P0.
-  const lifecycle = [pick("const fileRequest = reader._v3FileRequest;"), pick("const scopedHost ="), pick("const fileIsCurrent ="),
+  const lifecycle = [pick("const fileRequest = reader._v3FileRequest;"), pick("const scopedHost ="), pick("const fileIsCurrent ="), pick("const switchIsCurrent ="),
     pick("let verifiedRuntime;"), pick("const workspaceIsCurrent ="),
     pick("const token = nextV3ReaderToken(reader)"), pick("const isCurrentTarget ="), pick("const isCurrentOpening ="),
     pick("const runtimePlugin = reader.plugin;"), pick("const runtimeState = runtimePlugin._v3RuntimeState;"),
@@ -204,7 +204,7 @@ function openingKeyboardLifecycle(dependencies: Record<string, unknown>) {
   return Function(...Object.keys(bindings), `${declaration("v3SourceFileRequestIsCurrent")}
     ${declaration("verifiedV3ReaderWorkspaceId")}
     return async function(reader, session, bookId, expectedWorkspaceId) {
-      const switchRequest = reader._v3SwitchRequest; let opened; ${lifecycle}
+      const switchRequest = reader._v3SwitchRequest, loading = {}; let opened; ${lifecycle}
     };`)(...Object.values(bindings));
 }
 

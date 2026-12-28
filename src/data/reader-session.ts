@@ -18,7 +18,7 @@ import {
   type TypedEpubTextLocator,
   EPUB_QUOTE_CONTEXT_LENGTH,
 } from "./contracts";
-import type { PublicationCaptureResult, PublicationCaptureSource, PublicationHandle, PublicationService } from "./publication-contracts";
+import type { PublicationCaptureResult, PublicationCaptureSource, PublicationHandle, PublicationOpenOptions, PublicationService } from "./publication-contracts";
 import { decodeEpubLocatorV3, validateBookDocumentV3, validateReadingStateV3, type PersistedEpubTextLocatorV3 } from "./v3-models";
 import {
   validateG3ReaderIntent, validateReadingStatePatch, validateReaderBookProjection, captureReadingStateCopiesResult,
@@ -209,7 +209,7 @@ export class V3ReaderSession {
   async load(
     bookId: BookId,
     parentContext: OperationContext,
-    options?: { expectedSha256?: string },
+    options: Pick<PublicationOpenOptions, "expectedSha256" | "onLoadingCover"> = {},
   ): Promise<Result<ReaderSessionSnapshot>> {
     if (this.disposed || this.closing) {
       return this.failed(parentContext.operationId, "reader session is disposed or closing");
@@ -316,9 +316,8 @@ export class V3ReaderSession {
         ctx,
         {
           locatorSourceSha256: checked.value.source.sha256,
-          ...(options?.expectedSha256 !== undefined
-            ? { expectedSha256: options.expectedSha256 }
-            : {}),
+          expectedSha256: options.expectedSha256,
+          onLoadingCover: options.onLoadingCover,
         },
       );
       if (!opened.ok) return opened;

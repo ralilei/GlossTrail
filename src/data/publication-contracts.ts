@@ -15,6 +15,8 @@ import type {
 
 /** Transient provenance supplied from BookDocumentV3.source, never persisted in PublicationSourceRef. */
 export interface PublicationOpenOptions {
+  /** Optional loading decoration from the same verified EPUB bytes as this open. */
+  onLoadingCover?: (src: string) => void;
   /** Explicit integrity verification: a mismatch rejects the open. */
   expectedSha256?: string;
   /**

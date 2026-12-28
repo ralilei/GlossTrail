@@ -34116,6 +34116,56 @@ describe("P0 Reader loading through the actual plugin module and registered host
     },
   );
 
+  it.each([false, true])("P0 Markdown backlink loading gets the cover from the only EPUB open when Library is closed (mobile=%s)", async mobile => {
+    const f = await start(mobile);
+    const { bytes, src } = await libraryCoverEpub();
+    const input = f.library.contentEl.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(input, "files", { configurable: true, value: [{ name: "cover-backlink.epub", size: bytes.byteLength, arrayBuffer: async () => bytes.slice().buffer }] });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(f.vault.books()).toHaveLength(1));
+    const original = await openCard(f);
+    const create = vi.spyOn(original, "_applyPopupColor");
+    await selectPassage(original);
+    action(original.hlPopup, "Highlight").click();
+    expect(await create.mock.results[0]!.value).toMatchObject({ status: "saved", renderStatus: "rendered" });
+    const book = f.vault.books()[0], annotationId = book.annotations[0].annotationId;
+    if (mobile) { original.close(); await original.closed; }
+    else await original.leaf.detach();
+    await f.library.leaf.detach();
+    const markdown = f.workspace.getLeaf("tab");
+    markdown.view = new HostItemView(markdown);
+    markdown.view.getViewType = () => "markdown";
+    f.workspace.setActiveLeaf(markdown, { focus: true });
+    const { readerDataService, publicationService } = f.plugin._v3RuntimeState.application;
+    const query = readerDataService.queryBook.bind(readerDataService);
+    const cover = vi.spyOn(publicationService, "readCover");
+    const source = vi.spyOn(f.vault, "readBinary");
+    let release!: () => void;
+    let entered = false;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    vi.spyOn(readerDataService, "queryBook").mockImplementation(async (...args: unknown[]) => {
+      const context = args[1] as { operationId: string };
+      if (context.operationId.startsWith("v3-backlink-query-")) { entered = true; await hold; }
+      return query(...args);
+    });
+    try {
+      f.plugin.protocolHandlers.get("ob-ebook-open")!({ action: "ob-ebook-open", workspace: f.plugin._v3WorkspaceId, book: book.bookId, annotation: annotationId });
+      await vi.waitFor(() => expect(entered).toBe(true));
+      const reader = mobile ? f.plugin._openReaderModal : f.workspace.getLeavesOfType("ob-ebook-reader").at(-1)!.view;
+      const selector = ".obe-reader-loading-cover img";
+      await vi.waitFor(() => expect(document.querySelector(selector)?.getAttribute("src")).toBe(src));
+      expect(cover).not.toHaveBeenCalled();
+      expect(source.mock.calls.filter(([file]) => file.path === `ob-ebook/${book.source.path}`)).toHaveLength(1);
+      release();
+      await vi.waitFor(() => {
+        expect(reader._v3ActionsEnabled).toBe(true);
+        expect(reader.areaEl.querySelector(`[data-hl-id="${annotationId}"]`)).not.toBeNull();
+        expect(document.querySelector(selector)).toBeNull();
+      });
+      expect(reader._readerUiSource?.view ?? reader.leaf?._readerUiSource?.view).toBe(markdown.view);
+    } finally { release(); }
+  }, 15_000);
+
   it.each([false, true])(
     "P0 cold backlink keeps its loading owner through preflight, actual host load, and target reveal (mobile=%s)",
     async (mobile) => {

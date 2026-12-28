@@ -2,6 +2,7 @@ import { createEl } from "./document-elements";
 import { isComposingKey } from "./keyboard-composition";
 import { appendSummary } from "./reader-actions/summary";
 import { setModalTitle } from "./modal-title";
+import { LIBRARY_VIEW_TYPE } from "./library-view";
 import { committedHighlightStatus, mobileSelectionCurrent, reflowDestination } from "./reader-continuation";
 import { beginClipboardWrite } from "./clipboard-write";
 import { ConfirmModal, GoToPageModal, hlColors, pendingSelectionMatches, renderSvgIcon, resolveHighlightCss } from "./reader-actions";
@@ -4104,12 +4105,13 @@ export function beginV3ReaderLoading(plugin, bookId, root, options = {}) {
 export function adoptV3ReaderLoading(reader, bookId, switchRequest, deferPresentation = false, coverSource = null) {
   if (v3OrdinaryOpeningIsCancelled(reader, bookId)) return null;
   const plugin = reader.plugin;
-  let owner = v3ReaderLoadingIsCurrent(reader._v3Loading) ? reader._v3Loading : plugin._v3ReaderLoading;
+  let owner = v3ReaderLoadingIsCurrent(reader._v3Loading) ? reader._v3Loading
+    : v3ReaderLoadingIsCurrent(plugin._v3ReaderLoading) ? plugin._v3ReaderLoading : null;
   const backlink = reader._v3PendingBacklink || reader.leaf?._v3PendingBacklink || reader._v3BacklinkNavigation?.request;
   const routed = reader._v3LoadingRouted === true || reader instanceof Modal || !!backlink
     || plugin._v3OrdinaryOpening?.target === reader.leaf;
   const root = reader instanceof Modal ? reader.modalEl : reader.containerEl;
-  if (owner && v3ReaderLoadingIsCurrent(owner)) {
+  if (owner) {
     // A delayed SDK hook cannot adopt or replace a newer route's layer, even for the same book.
     if (owner.target && owner.target !== reader && owner.target !== reader.leaf
       || owner.reader && owner.reader !== reader
@@ -4119,9 +4121,7 @@ export function adoptV3ReaderLoading(reader, bookId, switchRequest, deferPresent
     }
     if (owner?.reader === reader && owner.bookId === bookId && owner.failed && !owner.retryable) return null;
   }
-  if (!owner || owner.bookId !== bookId || owner.failed || !v3ReaderLoadingIsCurrent(owner)
-    || owner.reader && owner.reader !== reader
-    || owner.requestId !== undefined && owner.requestId !== backlink?.id) {
+  if (!owner || owner.bookId !== bookId || owner.failed) {
     owner = beginV3ReaderLoading(plugin, bookId, root, {
       routed, target: reader.leaf || reader, coverSource,
       requestId: backlink && backlink.id === plugin._v3BacklinkRequest ? backlink.id : undefined,
@@ -4530,9 +4530,11 @@ export async function openV3BookNoteBacklink(plugin, params) {
       && existingReady.session === existingReader._v3Session && existingReady.hostToken === existingReader._v3Token
       && existingReady.session.isCurrent(existingReady.generation);
     if (!reuseReady) {
+      const coverLeaf = plugin.app.workspace.getLeavesOfType(LIBRARY_VIEW_TYPE)
+        .find(leaf => leaf.view?.plugin === plugin && leaf.view._getG2ReaderCover?.(identity.bookId));
       loading = beginV3ReaderLoading(plugin, identity.bookId,
         uiSource?.leaf?.containerEl || uiSource?.view?.containerEl || plugin.app.workspace.containerEl,
-        { source: uiSource, coverSource: uiSource, requestId, params: Object.freeze({ action: "ob-ebook-open", workspace: identity.workspaceId,
+        { source: uiSource, coverSource: coverLeaf ? { leaf: coverLeaf, view: coverLeaf.view } : uiSource, requestId, params: Object.freeze({ action: "ob-ebook-open", workspace: identity.workspaceId,
           book: identity.bookId, annotation: identity.annotationId }) });
       if (existingReader?.plugin === plugin && existingReader._v3BookId === identity.bookId
         && existingReader._v3HostOpening && !existingReader._v3Closing && !existingReader._v3HostClosePromise) {
@@ -9369,6 +9371,7 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
     workspace: reader.app?.workspace, vault: reader.app?.vault,
   };
   const fileIsCurrent = () => !fileRequest || v3SourceFileRequestIsCurrent(fileRequest);
+  const switchIsCurrent = () => switchRequest === reader._v3SwitchRequest && fileIsCurrent();
   const backlinkOpening = reader.leaf?._v3BacklinkOpening;
   const resumingBacklink = canResumeV3Backlink(reader, backlinkOpening);
   if (reader._v3DeferredOpening?.opening === backlinkOpening && backlinkOpening?.request && !resumingBacklink) {
@@ -9463,8 +9466,7 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
       && verifiedRuntime.state?.application === verifiedRuntime.runtime
       && verifiedRuntime.runtime?.readerDataService === verifiedRuntime.service
       && verifiedV3ReaderWorkspaceId(reader.plugin) === expectedWorkspaceId);
-  const canRecordHostStart = () => isCurrentTarget() && reader.plugin.settings?.v3DataEnabled === true;
-  if (canRecordHostStart()) recordV3Diagnostic(reader.plugin, { phase: "reader-load-result", code: "started",
+  if (isCurrentTarget()) recordV3Diagnostic(reader.plugin, { phase: "reader-load-result", code: "started",
     operation: "v3-open-host", bookId });
   try {
   const predecessorSession = reader._v3Session, predecessorBookId = predecessorSession?.currentBookId;
@@ -9483,11 +9485,11 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
     || fileRequest && (predecessorSession.readingStateDraft || reader._v3BufferedPositionCommits?.size)
     || !v3PositionAttemptSettled(reader._v3PositionAttempt))) {
     await reader._v3PendingPositionSaves;
-    if (switchRequest !== reader._v3SwitchRequest || !fileIsCurrent()) { settleLayout(null); return; }
+    if (!switchIsCurrent()) { settleLayout(null); return; }
     const highlightResult = highlightDrain && await highlightDrain;
     const flushed = highlightResult?.ok === false ? highlightResult
       : await predecessorSession.flushReadingState(g2Context("v3-host-switch-flush"));
-    if (switchRequest !== reader._v3SwitchRequest || !fileIsCurrent()) { settleLayout(null); return; }
+    if (!switchIsCurrent()) { settleLayout(null); return; }
     if (!flushed.ok || predecessorSession.hasPendingHighlightActions || predecessorSession.pendingWrites.length
       || predecessorSession.readingStateDraft || hasUnsettledPredecessor()) {
       // Do not dispose the prior handle or replace its visible content on an
@@ -9498,11 +9500,11 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
   // Preserve the existing finite joins, but finish them before dismantling the old UI.
   try { if (reader._v3PendingPositionSaves) await reader._v3PendingPositionSaves; }
   catch (error) { console.error("GlossTrail: pending reading-position capture failed", error); }
-  if (switchRequest !== reader._v3SwitchRequest || !fileIsCurrent()) { settleLayout(null); return; }
+  if (!switchIsCurrent()) { settleLayout(null); return; }
   if (hasUnsettledPredecessor()) { refuseSwitch(); return; }
   try { if (reader._v3SessionDisposal) await reader._v3SessionDisposal; }
   catch (error) { console.error("GlossTrail: previous V3 session disposal failed", error); }
-  if (switchRequest !== reader._v3SwitchRequest || !fileIsCurrent()) { settleLayout(null); return; }
+  if (!switchIsCurrent()) { settleLayout(null); return; }
   if (hasUnsettledPredecessor()) { refuseSwitch(); return; }
   reader._hideHlPopup?.();
   clearFoundIn(reader);
@@ -9536,7 +9538,7 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
   if (reader._v3Session) {
     const previous = reader._v3Session;
     const closed = await disposeV3ReaderSession(reader, previous, "v3-switch");
-    if (switchRequest !== reader._v3SwitchRequest || !fileIsCurrent()) { settleLayout(null); return; }
+    if (!switchIsCurrent()) { settleLayout(null); return; }
     if (!closed.ok) {
       console.error("GlossTrail: V3 close failed", closed.error);
       const draft = previous.readingStateDraft;
@@ -9571,11 +9573,9 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
     backlinkOpening.request = backlinkBinding;
   }
   const isCurrentOpening = (expectedSession) => token === reader._v3Token
-    && fileIsCurrent() && switchRequest === reader._v3SwitchRequest && reader._v3Closing !== true && isCurrentTarget()
+    && switchIsCurrent() && reader._v3Closing !== true && isCurrentTarget()
     && workspaceIsCurrent()
     && (expectedSession === undefined || reader._v3Session === expectedSession);
-  const canRecordOpening = (expectedSession) => isCurrentOpening(expectedSession)
-    && reader.plugin.settings?.v3DataEnabled === true;
   reader.areaEl?.removeClass("obe-v3-closing");
   reader._v3BookTitle = "";
   reader._v3Projection = null;
@@ -9600,7 +9600,7 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
   const startup = reader.plugin._v3Startup;
   try {
     if (startup) {
-      if (canRecordOpening()) recordV3Diagnostic(reader.plugin, { phase: "reader-load-result", code: "started",
+      if (isCurrentOpening()) recordV3Diagnostic(reader.plugin, { phase: "reader-load-result", code: "started",
         operation: "v3-startup", bookId });
       await startup;
     }
@@ -9608,7 +9608,7 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
     recordV3OpeningException(reader, error, failureSite, evidence);
     if (isCurrentOpening()) {
       const diagnostic = { phase: "reader-load-result", code: "failed", operation: "v3-startup", bookId };
-      if (canRecordOpening()) recordV3Diagnostic(reader.plugin, diagnostic);
+      recordV3Diagnostic(reader.plugin, diagnostic);
       console.error("GlossTrail: V3 startup failed", error);
       setV3ReaderStatus(reader, "Reader unavailable");
       settleLayout(null);
@@ -9708,7 +9708,7 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
     recordV3OpeningException(reader, error, failureSite, evidence);
     if (isCurrentOpening()) {
       const diagnostic = { phase: "reader-load-result", code: "failed", operation: "v3-session", bookId };
-      if (canRecordOpening()) recordV3Diagnostic(reader.plugin, diagnostic);
+      recordV3Diagnostic(reader.plugin, diagnostic);
       console.error("GlossTrail: V3 reader session setup failed", diagnostic);
       setV3ReaderStatus(reader, "Could not open book: {0}", "failed");
       settleLayout(null);
@@ -9723,11 +9723,14 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
   const loadStart = { phase: "reader-load-result", code: "started", operation: "v3-open", bookId,
     generation: session.currentGeneration, sessionCurrent: session.isCurrent(session.currentGeneration),
     bookMatch: session.currentBookId === bookId, closing: reader._v3Closing };
-  if (canRecordOpening(session)) recordV3Diagnostic(reader.plugin, loadStart);
+  if (isCurrentOpening(session)) recordV3Diagnostic(reader.plugin, loadStart);
   let opened;
   failureSite = "session-load";
   try {
-    const opening = session.load(bookId, g2Context("v3-open"));
+    const opening = session.load(bookId, g2Context("v3-open"), loading.requestId !== undefined && !loading.showingCover
+      ? { onLoadingCover: src => {
+        if (v3ReaderLoadingIsCurrent(loading)) loading.ui.setCover(src);
+      } } : undefined);
     const backlinkRequest = reader._v3PendingBacklink || reader.leaf?._v3PendingBacklink;
     if (backlinkRequest?.bookId === bookId && backlinkRequest.id === reader.plugin._v3BacklinkRequest) {
       prepareV3BacklinkNavigation(reader, backlinkRequest);
@@ -9739,7 +9742,7 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
       const diagnostic = { phase: "reader-load-result", code: "failed", operation: "v3-open", bookId,
         generation: session.currentGeneration, sessionCurrent: session.isCurrent(session.currentGeneration),
         bookMatch: session.currentBookId === bookId, closing: reader._v3Closing };
-      if (canRecordOpening(session)) recordV3Diagnostic(reader.plugin, diagnostic);
+      if (isCurrentOpening(session)) recordV3Diagnostic(reader.plugin, diagnostic);
       console.error("GlossTrail: V3 EPUB open failed", diagnostic);
       setV3ReaderStatus(reader, "Could not open book: {0}", "failed");
       settleLayout(null);
@@ -9751,7 +9754,7 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
     const diagnostic = { phase: "reader-load-result", code: opened.error.code, operation: "v3-open",
       bookId, generation: session.currentGeneration, sessionCurrent: session.isCurrent(session.currentGeneration),
       bookMatch: session.currentBookId === bookId, closing: reader._v3Closing };
-    if (canRecordOpening(session)) recordV3Diagnostic(reader.plugin, diagnostic);
+    if (isCurrentOpening(session)) recordV3Diagnostic(reader.plugin, diagnostic);
     console.error("GlossTrail: V3 EPUB open failed", diagnostic);
     loading.generation = session.currentGeneration;
     const sourceMissing = opened.error.code === "missing" && await showV3ReaderMissingSource(loading);
@@ -9778,7 +9781,7 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
   const loadDiagnostic = { phase: "reader-load-result", code: "ok", operation: "v3-open",
     bookId, generation: session.currentGeneration, sessionCurrent: session.isCurrent(session.currentGeneration),
     bookMatch: session.currentBookId === bookId, entryCount: opened.value.data.annotations.length, sourceOpen: true };
-  if (canRecordOpening(session)) recordV3Diagnostic(reader.plugin, loadDiagnostic);
+  if (isCurrentOpening(session)) recordV3Diagnostic(reader.plugin, loadDiagnostic);
   failureSite = "publication-content";
   try {
     const sections = opened.value.publication.content?.();
@@ -10079,7 +10082,7 @@ export async function openV3ReaderHost(reader, bookId, expectedWorkspaceId, lega
   } catch (error) {
     recordV3OpeningException(reader, error, failureSite, evidence);
     settleLayout(null);
-    if (switchRequest !== reader._v3SwitchRequest || !fileIsCurrent() || !workspaceIsCurrent()) return;
+    if (!switchIsCurrent() || !workspaceIsCurrent()) return;
     failV3ReaderOpening(reader, error, settleLayout);
   } finally {
     // Typed failures and unavailable/deferred returns end this opening too, not just success.
