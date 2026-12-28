@@ -1,3 +1,4 @@
+import { equalBytes } from "./source-bytes";
 import type { AssetImportArtifactRemoval, AssetImportPublicationRole, AssetImportWitnessRequest, VaultAdapter } from "./adapter-contracts";
 import { ASSET_IMPORT_CLEANUP_FILE, isInternalAssetImportRoot } from "./asset-import-cleanup";
 import { createDomainError, errorResult, isSafeRelativePath, isStableId, okResult, securityRejected,
@@ -17,13 +18,6 @@ export function assetImportArtifactIdentity(root: string): string | undefined {
   return basename.startsWith(rootPrefix)
     ? basename.slice(rootPrefix.length).toLowerCase()
     : undefined;
-}
-
-function readbackMatches(found: Uint8Array, expected: Uint8Array): boolean {
-  return (
-    found.length === expected.length &&
-    found.every((byte, index) => byte === expected[index])
-  );
 }
 
 function reader(vault: VaultAdapter, root: string) {
@@ -386,7 +380,7 @@ export function createAssetImportArtifacts(vault: VaultAdapter) {
 
         const intentReadback = await area.read("intent", context);
         if (!intentReadback.ok) return intentReadback;
-        if (!readbackMatches(intentReadback.value, expected)) return refused(context, "Asset import intent readback failed");
+        if (!equalBytes(intentReadback.value, expected)) return refused(context, "Asset import intent readback failed");
         intentBytes = expected;
         return okResult(context.operationId, undefined);
       };
@@ -431,7 +425,7 @@ export function createAssetImportArtifacts(vault: VaultAdapter) {
 
         const candidateReadback = await area.read(role, context);
         if (!candidateReadback.ok) return candidateReadback;
-        if (!readbackMatches(candidateReadback.value, bytes)) {
+        if (!equalBytes(candidateReadback.value, bytes)) {
           return refused(context, "Asset candidate readback failed");
         }
 
@@ -491,7 +485,7 @@ export function createAssetImportArtifacts(vault: VaultAdapter) {
           const intentReadback = await area.read("intent", verification);
           if (
             !intentReadback.ok ||
-            !readbackMatches(intentReadback.value, intentBytes)
+            !equalBytes(intentReadback.value, intentBytes)
           ) {
             return false;
           }
@@ -507,7 +501,7 @@ export function createAssetImportArtifacts(vault: VaultAdapter) {
         try {
           const resultReadback = await area.read("result", verification);
           return (
-            resultReadback.ok && readbackMatches(resultReadback.value, bytes)
+            resultReadback.ok && equalBytes(resultReadback.value, bytes)
           );
         } catch {
           return false;
@@ -635,7 +629,7 @@ export function createAssetImportArtifacts(vault: VaultAdapter) {
 
               const readback = await area.read(role, verification);
               if (!readback.ok) return readback;
-              if (!readbackMatches(readback.value, bytes)) {
+              if (!equalBytes(readback.value, bytes)) {
                 return refused(operation, "Prepared original candidate readback failed");
               }
 
@@ -669,7 +663,7 @@ export function createAssetImportArtifacts(vault: VaultAdapter) {
                   const readback = await area.read("result", verification);
                   if (!readback.ok) return readback;
 
-                  confirmed = readbackMatches(readback.value, bytes) && (await verify(verification)).ok;
+                  confirmed = equalBytes(readback.value, bytes) && (await verify(verification)).ok;
                 }
               }
 

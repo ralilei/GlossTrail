@@ -52,6 +52,29 @@ describe("P1 workspace artifact transport", () => {
     expect(vault.files.has(book)).toBe(false);
   });
 
+  it("rejects a staged EPUB changed at the end of a subarray before it can be published", async () => {
+    const { vault, manager } = fixture();
+    const targetPath = `${V3_ROOT}/library/portable.epub`;
+    vault.dirs.add(`${V3_ROOT}/library`);
+    const active = value(await manager.openNew(id, [{ role: "source", targetPath }, ...output], context()));
+    value(await active.initialize(bytes));
+    value(await active.ensureCandidate());
+    const source = new Uint8Array(65_539).subarray(1, -2);
+    source[source.length - 1] = 17;
+    vault.hook = (call, phase) => {
+      if (phase === "after" && call.method === "create" && call.path === `${root}/candidate/source.epub`) {
+        vault.files.get(call.path)![source.length - 1] = 18;
+      }
+    };
+    expect(await active.createCandidate("source", source)).toMatchObject({
+      ok: false, error: { code: "conflict", message: "Asset candidate readback failed" },
+    });
+    expect(await active.transfer("source")).toMatchObject({ ok: false });
+    expect(vault.files.has(targetPath)).toBe(false);
+    expect(source[source.length - 1]).toBe(17);
+    active.release();
+  });
+
   it("lets exact result metadata settle after Stop without consuming cleanup authority", async () => {
     const { vault, manager } = fixture(), stop = new AbortController();
     const ctx = { ...context(), signal: stop.signal };

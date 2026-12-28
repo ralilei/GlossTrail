@@ -1,3 +1,4 @@
+import { equalBytes } from "./source-bytes";
 import { isWorkspaceRoot } from "./workspace-location";
 import { workspacePaths } from "./v3-paths";
 import type { VaultAdapter } from "./adapter-contracts";
@@ -40,10 +41,6 @@ function compare(a: string, b: string): number {
 
 function portable(path: string): string {
   return path.normalize("NFC").toUpperCase().toLowerCase().normalize("NFC");
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
 function raw(value: unknown): Uint8Array {
@@ -307,7 +304,7 @@ function decode<T>(bytes: Uint8Array, project: (value: unknown) => T | undefined
   try {
     if (bytes.length > ASSET_IMPORT_RECORD_LIMIT) return undefined;
     const dto = project(json(bytes));
-    if (dto === undefined || !bytesEqual(raw(dto), bytes)) return undefined;
+    if (dto === undefined || !equalBytes(raw(dto), bytes)) return undefined;
     return dto;
   } catch {
     return undefined;
@@ -877,7 +874,7 @@ export class AssetImports {
     const stateRead = await store.readState(bookId, context);
     for (const [path, expected] of targetClaims) {
       const found = await this.optional(path, context);
-      if (found ? !bytesEqual(found, expected) : bookRead.ok) addBoth("target-note-ownership-conflict");
+      if (found ? !equalBytes(found, expected) : bookRead.ok) addBoth("target-note-ownership-conflict");
     }
     if (!bookRead.ok && bookRead.error.code !== "missing") addBoth("target-book-protected");
     if (!stateRead.ok && stateRead.error.code !== "missing") addBoth("target-state-protected");
@@ -1160,7 +1157,7 @@ export class AssetImports {
   private async ownLayout(area: AssetImportArtifactReader, prepared: Prepared, activated: Set<OutputRole>, intentRaw: Uint8Array, context: OperationContext): Promise<void> {
     const { candidateDirectory, path } = area;
     const storedIntent = take(await area.read("intent", context));
-    if (!bytesEqual(storedIntent, intentRaw)) fail("conflict", "Asset import intent changed");
+    if (!equalBytes(storedIntent, intentRaw)) fail("conflict", "Asset import intent changed");
     const rootMembers = take(await area.listRoot(context));
     if (rootMembers.length !== 2 || !rootMembers.some(entry => entry.path === path("intent") && entry.kind === "file")
       || !rootMembers.some(entry => entry.path === candidateDirectory && entry.kind === "folder")) fail("conflict", "Unexpected asset import root members");
@@ -1329,7 +1326,7 @@ export class AssetImports {
         if (savedPosition !== actualSavedPosition) fail("conflict", "Original saved-position fact differs from its fixed state output");
       }
     }
-    if (!bytesEqual(take(await area.read("intent", context)), intentRaw)) fail("stale", "Original intent changed during preview");
+    if (!equalBytes(take(await area.read("intent", context)), intentRaw)) fail("stale", "Original intent changed during preview");
     const fingerprint = await hash(raw([
       await hash(intentRaw), resultRaw ? await hash(resultRaw) : null, slots, observation?.stable ?? null, observation?.slots ?? null,
     ]));
@@ -1417,11 +1414,11 @@ export class AssetImports {
       const check = async (signalContext: OperationContext) => {
         take(await publication.verify(signalContext));
         const latest = await this.continuationState(selected.request, signalContext);
-        if (!bytesEqual(latest.intentRaw, selected.state.intentRaw) || latest.observation?.stable !== stableObservation) {
+        if (!equalBytes(latest.intentRaw, selected.state.intentRaw) || latest.observation?.stable !== stableObservation) {
           fail("conflict", "Original publication dependencies changed");
         }
         const currentState = latest.outputs.get("state");
-        if (!currentState || !bytesEqual(currentState, confirmedState)) {
+        if (!currentState || !equalBytes(currentState, confirmedState)) {
           fail("stale", "Current reading progress changed; obtain a fresh original import preview");
         }
         return latest;
@@ -1573,7 +1570,7 @@ export class AssetImports {
           await this.progress(publication, prepared, activated, intentRaw, scopedContext);
         }
         const candidateBytes = take(await publication.read(output.role, scopedContext));
-        if (!bytesEqual(candidateBytes, prepared.outputs.get(output.role)!)) fail("conflict", "Asset candidate changed before activation");
+        if (!equalBytes(candidateBytes, prepared.outputs.get(output.role)!)) fail("conflict", "Asset candidate changed before activation");
         stop(scopedContext);
         canonicalDispatched = true;
         // Matching bytes cannot convert a failed dispatch into an applied role.
