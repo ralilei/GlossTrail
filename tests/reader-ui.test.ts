@@ -1569,8 +1569,10 @@ describe("createReaderUi", () => {
     for (const button of buttons) { expect(button.parentElement?.hasAttribute("inert")).toBe(true); expect(button.tabIndex).toBe(-1); }
     ui.releaseOverlay(owner!, false); expect(document.activeElement).toBe(input);
     expect(buttons.map((button) => button.tabIndex)).toEqual([0, 2]);
+    const geometry = vi.spyOn(ui.closeButton, "getBoundingClientRect");
     ui.setClosing(true); for (const button of buttons) expect(button.tabIndex).toBe(-1);
     ui.setClosing(false); expect(buttons.map((button) => button.tabIndex)).toEqual([0, 2]);
+    expect(geometry).not.toHaveBeenCalled();
     f.options.isCurrent = () => false; ui.refresh(); for (const button of buttons) expect(button.tabIndex).toBe(-1);
     ui.dispose(); expect(document.activeElement).toBe(input);
   });

@@ -1958,10 +1958,13 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       if (disposed) return;
       if (value && !closing) recordInteraction();
       closing = value;
-      root.classList.toggle("obe-reader-ui-closing", value);
+      // Disabling a focused close button can flush layout. Do it before
+      // invalidating the whole reading area with the closing class.
       closeButton.disabled = value;
       menuButton.disabled = value;
-      updatePositionFeedback();
+      root.classList.toggle("obe-reader-ui-closing", value);
+      // Preserve the measured title spacing while changing interactivity.
+      updatePositionFeedback(false);
     },
     refresh,
     openMenu,
