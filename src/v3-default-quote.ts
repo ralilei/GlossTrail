@@ -1,3 +1,5 @@
+export const DEFAULT_QUOTE_BACKLINK = "↩︎";
+
 /** Assemble already-formatted fields. The editor passes slot names here so its empty-state
  * hint has the same punctuation, line breaks and optional sections as a real default quote. */
 export function layoutDefaultV3Quote(
@@ -7,8 +9,10 @@ export function layoutDefaultV3Quote(
   attribution: string,
   link: string,
 ): string {
+  // Indented code would display the trailing Markdown link literally.
+  if (link) text = text.replace(/^[ \t]+/gm, indent => indent.replace(/ /g, "&#32;").replace(/\t/g, "&#9;"));
   const sections = [
-    text
+    `${text}${link ? ` ${link}` : ''}`
       .split('\n')
       .map((line) => (line ? `> ${line}` : '>'))
       .join('\n'),
@@ -19,9 +23,7 @@ export function layoutDefaultV3Quote(
   }
 
   if (attribution) {
-    sections.push(`— ${attribution}${link ? `\n${link}` : ''}`);
-  } else if (link) {
-    sections.push(link);
+    sections.push(`— ${attribution}`);
   }
 
   return sections.join('\n\n');

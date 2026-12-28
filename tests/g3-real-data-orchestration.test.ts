@@ -1365,7 +1365,7 @@ describe("real Store + BookNotes + G3 typed creation", () => {
     expect(target.excerpt).toBe("New *quotation*"); expect(target.noteMarkdown).toBeNull(); expect(target.spans.noteSlot).toBeNull();
     expect(decoder.decode(raw.subarray(target.spans.quote.start, target.spans.quote.end))).toContain("> New \\*quotation\\*");
     expect(decoder.decode(raw.subarray(target.spans.backlink.start, target.spans.backlink.end)).trimEnd())
-      .toBe(`[返回原文](obsidian://ob-ebook-open?workspace=${workspaceId}&book=${bookId}&annotation=${annotationId})`);
+      .toBe(`[↩︎](obsidian://ob-ebook-open?workspace=${workspaceId}&book=${bookId}&annotation=${annotationId})`);
     expect(target.spans.backlink.start).toBeGreaterThan(target.spans.quote.end);
     const separator = bytes("\n---\n<!-- ob-ebook:annotation:end");
     expectContainsBytes(raw, separator);
@@ -1385,7 +1385,7 @@ describe("real Store + BookNotes + G3 typed creation", () => {
     const target = parsed.value.units.find((unit) => unit.annotationId === annotationId)!;
     const start = target.start; const end = target.end;
     const legacy = decoder.decode(raw.subarray(start, end))
-      .replace(/\[返回原文\]\((obsidian:\/\/[^)]+)\)/, "<$1>");
+      .replace(/\[↩︎\]\((obsidian:\/\/[^)]+)\)/, "<$1>");
     const oldStyle = new Uint8Array(raw.length - (end - start) + bytes(legacy).length);
     oldStyle.set(raw.subarray(0, start)); oldStyle.set(bytes(legacy), start); oldStyle.set(raw.subarray(end), start + bytes(legacy).length);
     f.vault.files.set(notePath, oldStyle);
@@ -1501,7 +1501,7 @@ describe("real Store + BookNotes + G3 typed creation", () => {
       let unit = decoder.decode(raw.subarray(target.start, target.end));
       if (edit === "quote") unit = unit.replace("> New \\*quotation\\*", "> User-edited readable quote");
       if (edit === "formatted-quote") unit = unit.replace("> New \\*quotation\\*", "> **User-formatted readable quote**");
-      if (edit === "backlink-label") unit = unit.replace("[返回原文]", "[User label]");
+      if (edit === "backlink-label") unit = unit.replace("[↩︎]", "[User label]");
       if (edit === "eol") unit = unit.replace(/\n/g, "\r\n");
       f.vault.files.set(notePath, bytes(decoder.decode(raw.subarray(0, target.start)) + unit + decoder.decode(raw.subarray(target.end))));
     }
@@ -1568,7 +1568,8 @@ describe("real Store + BookNotes + G3 typed creation", () => {
     expect(mutations(f.vault).every((call) => !call.path.includes("/notes/"))).toBe(true);
     await expectProtected({ ...f, notes: restarted.notes });
   });
-  it.each(["retry", "reconcile"] as const)("recovers only the new canonical pending unit after restart using %s", async (action) => {
+  it.each([["retry", "↩︎"], ["retry", "返回原文"], ["reconcile", "↩︎"], ["reconcile", "返回原文"]] as const)(
+    "recovers an existing footer backlink on %s with label %s", async (action, label) => {
     const f = await creationFixture(true);
     const patch = vi.spyOn(f.notes, "patch").mockResolvedValueOnce(errorResult(ctx().operationId, failed()));
     expect(await create(f)).toMatchObject({ ok: false, error: { code: "partial" } });
@@ -1577,9 +1578,15 @@ describe("real Store + BookNotes + G3 typed creation", () => {
     const legacy = await patchSemanticBookNoteV3(null, bookId, workspaceId, { bookId, annotationId,
       precondition: { kind: "create" }, payload: { operation: "create-unit", annotationCreatedAt: readDocument(f.vault).annotations.find(item => item.annotationId === annotationId)!.createdAt, excerpt: "New *quotation*", chapterTitle: "Chapter", bookTitle: f.document.metadata.title } });
     if (!legacy.ok) throw new Error(legacy.reason);
-    const legacyHash = legacy.value.receipt.entryHash!;
-    expect(decoder.decode(legacy.value.bytes)).toContain(`[返回原文](obsidian://ob-ebook-open?workspace=${workspaceId}&book=${bookId}&annotation=${annotationId})`);
-    f.vault.files.set(notePath, Uint8Array.from(legacy.value.bytes));
+    const uri = `obsidian://ob-ebook-open?workspace=${workspaceId}&book=${bookId}&annotation=${annotationId}`;
+    const markdownFromPreviousVersion = bytes(decoder.decode(legacy.value.bytes)
+      .replace(` [↩︎](${uri})`, "")
+      .replace("\n\n---\n<!-- ob-ebook:annotation:end", `\n\n[${label}](${uri})\n\n---\n<!-- ob-ebook:annotation:end`));
+    const parsedLegacy = await parseSemanticBookNoteV3(markdownFromPreviousVersion, bookId, workspaceId);
+    if (!parsedLegacy.ok) throw new Error(parsedLegacy.reason);
+    const legacyHash = parsedLegacy.value.units[0].entryHash;
+    expect(legacyHash).not.toBe(legacy.value.receipt.entryHash);
+    f.vault.files.set(notePath, markdownFromPreviousVersion);
     const markdown = Uint8Array.from(f.vault.files.get(notePath)!);
     const restarted = await instances(f.vault, f.pub.publication); f.vault.calls.splice(0);
     const result = action === "retry"
@@ -1600,7 +1607,7 @@ describe("real Store + BookNotes + G3 typed creation", () => {
         precondition: { kind: "create" }, payload: { operation: "create-unit", annotationCreatedAt: readDocument(f.vault).annotations.find(item => item.annotationId === annotationId)!.createdAt, excerpt: "New *quotation*", chapterTitle: "Chapter" } });
       if (!built.ok) throw Error(built.reason);
       let old = decoder.decode(built.value.bytes);
-      if (oldForm === "autolink") old = old.replace(/\[返回原文\]\((obsidian:\/\/[^)]+)\)/, "<$1>");
+      if (oldForm === "autolink") old = old.replace(/\[↩︎\]\((obsidian:\/\/[^)]+)\)/, "<$1>");
       else old = old.replace(/\*Chapter · [^\r\n]+ UTC\*\n\n/, "").replace(`\n---\n<!-- ob-ebook:annotation:end`, `<!-- ob-ebook:annotation:end`);
       f.vault.files.set(notePath, bytes(old));
       const beforeBook = f.vault.files.get(bookPath)!; const beforeNote = f.vault.files.get(notePath)!;
@@ -1621,7 +1628,7 @@ describe("real Store + BookNotes + G3 typed creation", () => {
     let edited = decoder.decode(raw);
     if (edit === "backlink-label") {
       const originalLink = decoder.decode(raw.subarray(target.spans.backlink.start, target.spans.backlink.end));
-      edited = edited.replace(originalLink, originalLink.replace("[返回原文]", "[User label]"));
+      edited = edited.replace(originalLink, originalLink.replace("[↩︎]", "[User label]"));
     }
     if (edit === "quote") edited = edited.replace("> New \\*quotation\\*", "> User quote");
     if (edit === "footer") edited = edited.replace("*Chapter · 2026-10-03 00:00 UTC*", "*User chapter · 2026-10-04 01:23 UTC*");

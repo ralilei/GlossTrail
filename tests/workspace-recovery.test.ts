@@ -93,7 +93,7 @@ async function fixture(withNote = true) {
     } });
     if (!note.ok) throw new Error(note.reason);
     // New creation has a fixed label; a later user edit remains display-only.
-    const edited = decode(note.value.bytes).replace("[返回原文](", "[My custom label](");
+    const edited = decode(note.value.bytes).replace("[↩︎](", "[My custom label](");
     expect(edited).toContain("[My custom label](");
     vault.files.set(notePath, text.encode(edited + "\r\nFree area old-workspace\r\n"));
   }
@@ -426,7 +426,7 @@ describe("CORE recovery byte scope and public guardrails", () => {
     if (!added.ok) throw new Error(added.reason);
     const oldUri = `obsidian://ob-ebook-open?workspace=${marker.workspaceId}&book=${bookId}&annotation=${annotationId}`;
     const reordered = `obsidian://ob-ebook-open?book=${bookId}&workspace=%6Fld-workspace&annotation=${annotationId}`;
-    const edited = decode(added.value.bytes).replace("[返回原文](", "[自定义 \\*\\*display\\*\\*](");
+    const edited = decode(added.value.bytes).replace("[↩︎](", "[自定义 \\*\\*display\\*\\*](");
     expect(edited).toContain("[自定义 \\*\\*display\\*\\*](");
     const source = text.encode(edited.replace(oldUri, reordered));
     const rebound = await rebindBookNoteWorkspaceV3(source, bookId, "target-workspace");

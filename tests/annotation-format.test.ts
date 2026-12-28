@@ -1,3 +1,4 @@
+import MarkdownIt from "markdown-it/browser";
 import { describe, expect, it } from "vitest";
 import {
   appendMarkdownHighlightV2,
@@ -427,6 +428,54 @@ describe("annotation-format", () => {
     expect(parsed.source).not.toContain("obebook:annotation");
   });
 
+  it.each(["> 文字 📚", "> 第一行\n>\n> 末行 📚  "])("retains the quote and ranges before its inline return link (%s)", (excerptMarkdown) => {
+    const entry = { ...markdownEntry(), excerptMarkdown, noteMarkdown: "原札记" };
+    const source = bookNote([entry]).replace(/\n/g, "\r\n");
+    expect(source).toContain(`${excerptMarkdown.replace(/\n/g, "\r\n")} [\u21a9\ufe0e](${entry.sourceLink})\r\n\r\n#### 笔记`);
+    const parsed = parseMarkdownV2(source, entry.bookId);
+    expect(parsed).toMatchObject({ ok: true, entries: [{ excerptMarkdown, sourceLink: entry.sourceLink, noteMarkdown: "原札记" }] });
+    const { sourceRange, sourceRangeUtf16, revision } = parsed.entries[0];
+    const bytes = new TextEncoder().encode(source);
+    const expected = excerptMarkdown.replace(/\n/g, "\r\n");
+    expect(new TextDecoder().decode(bytes.subarray(sourceRange.start, sourceRange.end))).toBe(expected);
+    expect(source.slice(sourceRangeUtf16!.start, sourceRangeUtf16!.end)).toBe(expected);
+    const updated = patchMarkdownHighlightNoteV2(source, entry.annotationId, "新札记", revision, entry.bookId);
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    expect(updated.markdown.split("#### 笔记")[0]).toBe(source.split("#### 笔记")[0]);
+    expect(updated.markdown.slice(updated.markdown.indexOf("## 我的整理"))).toBe(source.slice(source.indexOf("## 我的整理")));
+    expect(parseMarkdownV2(updated.markdown, entry.bookId)).toMatchObject({ ok: true, entries: [{ excerptMarkdown, noteMarkdown: "新札记" }] });
+  });
+
+  it.each([">     indented", "> ```js\n> code\n> ```"])("keeps a backlink clickable and preserves code in an older excerpt (%s)", excerptMarkdown => {
+    const entry = { ...markdownEntry(), excerptMarkdown };
+    const source = bookNote([entry]);
+    expect(parseMarkdownV2(source, entry.bookId)).toMatchObject({ ok: true, entries: [{ excerptMarkdown, sourceLink: entry.sourceLink }] });
+    const html = new MarkdownIt("commonmark").render(source);
+    expect(html).toContain("<pre><code");
+    expect(html).toContain(`href="${entry.sourceLink.replaceAll("&", "&amp;")}">↩︎</a>`);
+  });
+
+  it.each([
+    ["> [example][ref]\n>\n> [ref]: https://example.test/", '<a href="https://example.test/">example</a>'],
+    ["> title\n> ---", "<h2>title</h2>"],
+  ])("keeps older quotation block structure (%s)", (excerptMarkdown, preservedHtml) => {
+    const entry = { ...markdownEntry(), excerptMarkdown };
+    const source = bookNote([entry]);
+    const html = new MarkdownIt("commonmark").render(source);
+    expect(html).toContain(preservedHtml);
+    expect(html).toContain(`href="${entry.sourceLink.replaceAll("&", "&amp;")}">↩︎</a>`);
+    expect(parseMarkdownV2(source, entry.bookId)).toMatchObject({ ok: true, entries: [{ excerptMarkdown, sourceLink: entry.sourceLink }] });
+  });
+
+  it("rejects text after an inline return link as an ambiguous edit", () => {
+    const entry = markdownEntry();
+    const source = bookNote([entry]).replace(`(${entry.sourceLink})`, `(${entry.sourceLink}) other text`);
+    expect(patchMarkdownHighlightNoteV2(source, entry.annotationId, "新札记")).toMatchObject({
+      ok: false, code: "ambiguous-structure", readOnly: true,
+    });
+  });
+
   it("scans fences, preserves CRLF, and patches only the target note", () => {
     const base = bookNote([markdownEntry("ann-v2", "旧想法"), markdownEntry("ann-two", "另一条")]);
     const crlf = base.replace(/\n/g, "\r\n").replace("保留这段自由编辑", "```markdown\r\n### not-an-entry\r\n[link](obsidian://ob-ebook-open?book=bad&annotation=bad)\r\n```\r\n\r\n保留这段自由编辑");
@@ -445,14 +494,14 @@ describe("annotation-format", () => {
 
   it("rejects missing, duplicate, multiple, and mismatched source links as read-only", () => {
     const valid = bookNote([markdownEntry()]);
-    const missing = valid.replace("[返回原文](obsidian://ob-ebook-open?vault=Vault&book=book-v2&annotation=ann-v2)", "[普通链接](https://example.test)");
+    const missing = valid.replace("[↩︎](obsidian://ob-ebook-open?vault=Vault&book=book-v2&annotation=ann-v2)", "[普通链接](https://example.test)");
     expect(parseMarkdownV2(missing, "book-v2")).toMatchObject({ ok: false, readOnly: true });
     expect(parseMarkdownV2(missing, "book-v2").issues.some((issue) => issue.code === "missing-link")).toBe(true);
 
-    const duplicate = valid.replace("## 我的整理", "### 第二章\n\n> duplicate\n\n[返回原文](obsidian://ob-ebook-open?vault=Vault&book=book-v2&annotation=ann-v2)\n\n## 我的整理");
+    const duplicate = valid.replace("## 我的整理", "### 第二章\n\n> duplicate\n\n[↩︎](obsidian://ob-ebook-open?vault=Vault&book=book-v2&annotation=ann-v2)\n\n## 我的整理");
     expect(parseMarkdownV2(duplicate, "book-v2").issues.some((issue) => issue.code === "duplicate-id")).toBe(true);
 
-    const multiple = valid.replace("[返回原文](obsidian://ob-ebook-open?vault=Vault&book=book-v2&annotation=ann-v2)", "[返回原文](obsidian://ob-ebook-open?vault=Vault&book=book-v2&annotation=ann-v2) [再次返回](obsidian://ob-ebook-open?vault=Vault&book=book-v2&annotation=ann-other)");
+    const multiple = valid.replace("[↩︎](obsidian://ob-ebook-open?vault=Vault&book=book-v2&annotation=ann-v2)", "[↩︎](obsidian://ob-ebook-open?vault=Vault&book=book-v2&annotation=ann-v2) [再次返回](obsidian://ob-ebook-open?vault=Vault&book=book-v2&annotation=ann-other)");
     expect(parseMarkdownV2(multiple, "book-v2").issues.some((issue) => issue.code === "multiple-links")).toBe(true);
 
     const mismatch = valid.replace("book=book-v2", "book=book-other");
@@ -472,7 +521,7 @@ describe("annotation-format", () => {
   });
 
   it("creates, removes a note exactly, and then removes only the target entry", () => {
-    const initial = bookNote([markdownEntry()]);
+    const initial = bookNote([markdownEntry()]).replace(" [↩︎]", "\n\n[返回原文]");
     const withNote = patchMarkdownHighlightNoteV2(initial, "ann-v2", "可选笔记", undefined, "book-v2");
     expect(withNote.ok).toBe(true);
     if (!withNote.ok) return;

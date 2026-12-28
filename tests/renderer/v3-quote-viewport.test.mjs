@@ -258,7 +258,7 @@ for (const mobile of [false, true]) it(mobile ? 'quote actions and draft survive
         Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
       }
       const pref = { language: 'en', languagePicked: true, quoteTemplate: '', quoteBacklinks: true, quoteBacklinkLabel: '', translateEnabled: false, translateTo: 'en' };
-      const fullPreview = '> Sample excerpt.\n\nNote:\nExample note\n\n— “Example book”\n[Return to text](...)';
+      const fullPreview = '> Sample excerpt. [↩︎](...)\n\nNote:\nExample note\n\n— “Example book”';
       let failSave = !mobile;
       window.settingsUi.mountV3PluginSettingsUi({ root: document.querySelector('main'), mobile, app: {}, version: 'test', blocked: false,
         isCurrent: () => true, getPreferences: () => pref, savePreferences: async patch => {

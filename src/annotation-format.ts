@@ -1035,6 +1035,7 @@ interface InternalEntryLocation {
 }
 
 interface SourceLinkInfo {
+  lineIndex: number;
   rawUrl: string;
   markdownStart: number;
   markdownEnd: number;
@@ -1212,9 +1213,7 @@ function parseSourceLinkUrl(url: string): { bookId: BookId; annotationId: Annota
   return { bookId: books[0], annotationId: annotations[0] };
 }
 
-function sourceLinksInLine(line: SourceLine, flags: boolean[]): SourceLinkInfo[] {
-  if (flags[0]) return [];
-  const links: SourceLinkInfo[] = [];
+function collectSourceLinks(line: SourceLine, lineIndex: number, links: SourceLinkInfo[]): void {
   const linkPattern = /\[[^\]\r\n]*\]\((<[^>\r\n]+>|[^)\r\n]+)\)/g;
   let match: RegExpExecArray | null;
   while ((match = linkPattern.exec(line.text)) !== null) {
@@ -1224,9 +1223,8 @@ function sourceLinksInLine(line: SourceLine, flags: boolean[]): SourceLinkInfo[]
     const start = line.start + match.index;
     const end = line.start + match.index + match[0].length;
     const identity = parseSourceLinkUrl(rawUrl);
-    links.push({ rawUrl, markdownStart: start, markdownEnd: end, bookId: identity?.bookId, annotationId: identity?.annotationId });
+    links.push({ lineIndex, rawUrl, markdownStart: start, markdownEnd: end, bookId: identity?.bookId, annotationId: identity?.annotationId });
   }
-  return links;
 }
 
 function validateFrontmatter(values: Record<string, string>, offset: number): { issues: MarkdownV2Issue[]; bookId?: BookId; schemaVersion?: number } {
@@ -1268,7 +1266,7 @@ function makeEntryFromLocation(
   const links: SourceLinkInfo[] = [];
   for (let index = location.headingIndex + 1; index < location.endIndex; index += 1) {
     if (flags[index]) continue;
-    links.push(...sourceLinksInLine(lines[index], [flags[index]]));
+    collectSourceLinks(lines[index], index, links);
   }
   if (links.length === 0) {
     issues.push(markdownIssue("missing-link", location.start, "each managed entry must contain exactly one ob-ebook-open link"));
@@ -1291,24 +1289,35 @@ function makeEntryFromLocation(
   }
   seenIds.add(link.annotationId);
 
-  const linkLineIndex = lines.findIndex((line, index) => index > location.headingIndex && link.markdownStart >= line.start && link.markdownStart < line.end);
-  const quoteIndexes: number[] = [];
-  if (linkLineIndex >= 0) {
-    for (let index = location.headingIndex + 1; index < linkLineIndex; index += 1) {
-      if (flags[index]) continue;
-      if (quoteLine(lines[index].text)) quoteIndexes.push(index);
-      else if (!isBlankLine(lines[index].text) && quoteIndexes.length > 0) quoteIndexes.length = 0;
+  const linkLineIndex = link.lineIndex;
+  const linkLine = lines[linkLineIndex];
+  const quoteLines: SourceLine[] = [];
+  for (let index = location.headingIndex + 1; index < linkLineIndex; index += 1) {
+    if (flags[index]) continue;
+    const row = lines[index];
+    if (quoteLine(row.text)) quoteLines.push(row);
+    else if (!isBlankLine(row.text)) quoteLines.length = 0;
+  }
+  if (quoteLine(linkLine.text)) {
+    const offset = link.markdownStart - linkLine.start;
+    const tail = linkLine.text.slice(offset - 1);
+    if (!/^[ \t]/.test(tail) || linkLine.text.slice(link.markdownEnd - linkLine.start).trim() !== "") {
+      issues.push(markdownIssue("ambiguous-structure", link.markdownStart, "an inline return link must end the quotation row", link.annotationId));
+      return undefined;
+    }
+    // Strip the separator only. Whitespace in the excerpt is persisted verbatim.
+    const text = linkLine.text.slice(0, offset - 1);
+    if (quoteLines.length > 0 || !/^ {0,3}>[ \t]*$/.test(text)) {
+      quoteLines.push({ ...linkLine, text, end: link.markdownStart - 1 });
     }
   }
-  if (quoteIndexes.length === 0) {
+  if (quoteLines.length === 0) {
     issues.push(markdownIssue("missing-excerpt", link.markdownStart, "each managed entry must contain a blockquote excerpt before its source link", link.annotationId));
     return undefined;
   }
-  const firstQuote = quoteIndexes[0];
-  const lastQuote = quoteIndexes[quoteIndexes.length - 1];
-  const sourceRangeUtf16: MarkdownRangeV2 = { start: lines[firstQuote].start, end: lines[lastQuote].end };
+  const sourceRangeUtf16: MarkdownRangeV2 = { start: quoteLines[0].start, end: quoteLines[quoteLines.length - 1].end };
   location.sourceRangeUtf16 = sourceRangeUtf16;
-  const excerptMarkdown = quoteIndexes.map((index) => lines[index].text).join("\n");
+  const excerptMarkdown = quoteLines.map((row) => row.text).join("\n");
 
   const noteHeadings: number[] = [];
   for (let index = location.headingIndex + 1; index < location.endIndex; index += 1) {
@@ -1514,7 +1523,7 @@ function validateNoteMarkdownForRender(noteMarkdown: string): void {
   }
 }
 
-function renderExcerptMarkdown(excerptMarkdown: string, eol: string): string[] {
+function renderExcerptMarkdown(excerptMarkdown: string): string[] {
   const inputLines = normalizeMarkdownLines(excerptMarkdown);
   const alreadyQuoted = inputLines.some((line) => line.trim() !== "") && inputLines.every((line) => isBlankLine(line) || quoteLine(line));
   if (alreadyQuoted) return inputLines.map((line) => line.replace(/\r$/, ""));
@@ -1536,13 +1545,17 @@ export function renderMarkdownHighlightEntryV2(
   if (typeof entry.chapterLabel !== "string" || entry.chapterLabel.trim() === "") throw new Error("Invalid chapterLabel");
   if (typeof entry.excerptMarkdown !== "string" || entry.excerptMarkdown.trim() === "") throw new Error("Invalid excerptMarkdown");
   const uri = sourceUriForEntry(entry);
-  const lines = [
-    `### ${entry.chapterLabel.trim()}`,
-    "",
-    ...renderExcerptMarkdown(entry.excerptMarkdown, eol),
-    "",
-    `[返回原文](${uri})`,
-  ];
+  const excerpt = renderExcerptMarkdown(entry.excerptMarkdown);
+  const link = `[↩︎](${uri})`;
+  // Keep a standalone link when a retained excerpt may contain Markdown
+  // block syntax. Inserting text into such a row can change its meaning.
+  const blockSyntax = /^ {0,3}> ?(?: {4}|\t|[ \t]*(?:[^\p{L}\p{M}\p{N}\p{Extended_Pictographic}\s]|[0-9]{1,9}[.)](?:[ \t]|$)))/u;
+  if (excerpt.some(row => blockSyntax.test(row))) {
+    excerpt.push("", link);
+  } else {
+    excerpt[excerpt.map(quoteLine).lastIndexOf(true)] += " " + link;
+  }
+  const lines = [`### ${entry.chapterLabel.trim()}`, "", ...excerpt];
   if (entry.noteMarkdown !== undefined) lines.push("", ...renderNoteSection(entry.noteMarkdown, eol).split(eol));
   return lines.join(eol);
 }

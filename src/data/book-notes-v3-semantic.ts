@@ -1,4 +1,5 @@
 import { isStableId, type JsonObject } from "./contracts";
+import { sha256Hex } from "./source-bytes";
 import { createBookNoteBacklinkV3, inspectBookNoteBacklinkV3, parseBookNoteBacklinkV3 } from "./book-note-backlink-v3";
 import { createBookNoteV3PatchParser, parseBookNoteV3Document, type NoteUnitV3, type ParsedBookNoteV3Document } from "./book-notes-v3";
 import {
@@ -7,17 +8,20 @@ import {
 } from "./book-notes-v3-markdown";
 import {
   captureSemanticMarkdownCreateCohort, validateSemanticMarkdownPatchCommand, isAnnotationCreatedAtV3,
-  type CreateMarkdownUnitPayload, type MarkdownAggregate, type MarkdownPatchCommand,
+  type CreateMarkdownUnitCommand, type CreateMarkdownUnitPayload, type MarkdownAggregate, type MarkdownPatchCommand,
   type MarkdownPatchReceipt, type NoteEolV3, type NoteHeadingV3, type BookNotePlacementV3,
 } from "./reader-data-contracts";
 
 const encoder = new TextEncoder();
+const NOTE_BACKLINK_LABEL = "↩︎";
+const LEGACY_NOTE_BACKLINK_LABEL = "返回原文";
+const BACKLINK_LABELS = [NOTE_BACKLINK_LABEL, LEGACY_NOTE_BACKLINK_LABEL];
 const NOTE_MARKER = /^<!-- ob-ebook:note:(start|end) annotationId="([0-9a-f-]+)" -->$/;
 const NOTE_PREFIX = /^\s*<!--\s*ob-ebook:note\b/;
 const BLANK = /^[ \t]*$/;
 const QUOTE_ROW = /^ {0,3}>[ \t]?/;
 /** A single canonical paragraph whose characters cannot introduce Markdown syntax. */
-const PLAIN_QUOTE = /^> ([\p{L}\p{Extended_Pictographic}][\p{L}\p{M}\p{N}\p{Extended_Pictographic}\u200d.,:，。！？；：、… ]*)$/u;
+const PLAIN_QUOTE = /^> (?!.* $)([\p{L}\p{Extended_Pictographic}][\p{L}\p{M}\p{N}\p{Extended_Pictographic}\u200d.,:，。！？；：、… ]*)$/u;
 
 export interface NoteByteSpanV3 { start: number; end: number }
 export interface NoteSlotSpansV3 extends NoteByteSpanV3 {
@@ -57,19 +61,50 @@ function isBlankLine(line: NotePhysicalLine): boolean {
   return BLANK.test(line.text);
 }
 
+function firstContentLine(lines: readonly NotePhysicalLine[], index: number, limit: number, step = 1): number {
+  while (index !== limit && isBlankLine(lines[index])) index += step;
+  return index;
+}
+
 const allowedQuoteBlocks = new Set(["blockquote_open", "blockquote_close", "paragraph_open", "paragraph_close", "inline"]);
 const allowedQuoteChildren = new Set(["text", "softbreak", "hardbreak"]);
 const allowedBacklinkLabelTokens = new Set(["text", "code_inline", "em_open", "em_close", "strong_open", "strong_close"]);
 
+type MarkdownToken = ReturnType<typeof noteMarkdownParser.parse>[number];
+
+function inspectBacklink(
+  tokens: readonly MarkdownToken[],
+  expected: Parameters<typeof parseBookNoteBacklinkV3>[1],
+) {
+  // An actual terminal link may contain formatted labels, but cannot have a
+  // title, images, nested links, or any trailing text in the label tokens.
+  const first = tokens[0];
+  if (first?.type !== "link_open" || first.attrs?.length !== 1 || tokens[tokens.length - 1].type !== "link_close"
+    || tokens.slice(1, -1).some(token => !allowedBacklinkLabelTokens.has(token.type))) {
+    return invalidNote("backlink requires one inline return link");
+  }
+  return parseBookNoteBacklinkV3(String(first.attrGet("href")), expected);
+}
+
+function trailingBacklinkSeparator(row: string): number {
+  // Keep source offsets from the Markdown tokenizer. Searching for a literal
+  // bracket can select part of the quotation or a nested bracket in a label.
+  const parser = noteMarkdownParser.inline;
+  const state = new parser.State(row.trimEnd(), noteMarkdownParser, {}, []);
+  let start = 0;
+  while (state.pos < state.posMax) {
+    start = state.pos;
+    parser.skipToken(state);
+  }
+  return state.src.startsWith(" [", start - 1) ? start - 1 : -1;
+}
+
 function provenExcerpt(
   lines: readonly NotePhysicalLine[],
-  quoteStart: number,
-  quoteEnd: number,
   tokens: ReturnType<typeof noteMarkdownParser.parse>,
   documentEnvironment: Record<string, unknown>,
 ): string | undefined {
-  const blockquoteOpens = tokens.filter((token) => token.type === "blockquote_open");
-  if (blockquoteOpens.length !== 1 || tokens.some((token) => !allowedQuoteBlocks.has(token.type))) {
+  if (tokens.some(token => !allowedQuoteBlocks.has(token.type) || token.type === "blockquote_open" && token.level !== 0)) {
     return undefined;
   }
 
@@ -84,22 +119,19 @@ function provenExcerpt(
 
   const parts: string[] = [];
   let inlineIndex = 0;
-  for (let absoluteIndex = quoteStart; absoluteIndex < quoteEnd; absoluteIndex += 1) {
-    const line = lines[absoluteIndex];
+  for (const [relative, line] of lines.entries()) {
     const row = line.text.replace(QUOTE_ROW, "");
     if (row.trim().length > 0) {
-      const relative = absoluteIndex - quoteStart;
       for (; inlineIndex < inlineTokens.length; inlineIndex++) {
-        const map = inlineTokens[inlineIndex].map;
-        if (map && relative < map[1]) break;
+        // These MarkdownIt block rules assign a line map to every inline token.
+        if (relative < inlineTokens[inlineIndex].map![1]) break;
       }
-      const map = inlineTokens[inlineIndex]?.map;
-      if (!map || relative < map[0]) return undefined;
+      if (inlineIndex === inlineTokens.length || relative < inlineTokens[inlineIndex].map![0]) return undefined;
     }
     if (/^ {0,3}>\t/.test(line.text) || row.includes("\u0000")) return undefined;
 
     const plain = PLAIN_QUOTE.exec(line.text)?.[1];
-    if (row === "" || plain && !plain.endsWith(" ")) {
+    if (row === "" || plain) {
       parts.push(row);
     } else {
       const rowTokens = noteMarkdownParser.parseInline(row, documentEnvironment);
@@ -107,7 +139,7 @@ function provenExcerpt(
       if (!children || children.some((token) => token.type !== "text")) return undefined;
       for (const child of children) parts.push(child.content);
     }
-    if (absoluteIndex + 1 < quoteEnd) parts.push(line.eol);
+    if (relative + 1 < lines.length) parts.push(line.eol);
   }
   return parts.join("");
 }
@@ -212,64 +244,55 @@ function parseSemanticDocument(
       return invalidNote("unit requires its own blank-separated trailing divider");
     }
 
-    let backlinkIndex = dividerIndex - 2;
-    while (backlinkIndex > startIndex && isBlankLine(lines[backlinkIndex])) {
-      backlinkIndex -= 1;
+    const backlinkIndex = firstContentLine(lines, dividerIndex - 2, startIndex, -1);
+
+    // Older units place the return link between the UTC footer and the divider.
+    let footerIndex = backlinkIndex;
+    const inline = !lines[backlinkIndex].text.startsWith("[");
+    if (!inline) {
+      if (backlinkIndex - 1 <= startIndex || !isBlankLine(lines[backlinkIndex - 1])) {
+        return invalidNote("footer and backlink need a blank separator");
+      }
+      footerIndex = firstContentLine(lines, backlinkIndex - 1, startIndex, -1);
     }
 
-    const backlinkLine = lines[backlinkIndex];
+    const quoteStart = firstContentLine(lines, Math.min(startIndex + 1, footerIndex), footerIndex);
+    let quoteEnd = quoteStart;
+    while (quoteEnd < footerIndex && QUOTE_ROW.test(lines[quoteEnd].text)) {
+      quoteEnd += 1;
+    }
+    if (quoteEnd === quoteStart) return invalidNote("unit is missing its readable blockquote");
+
     const expectedBacklink = { workspaceId, bookId, annotationId: unit.annotationId };
     const canonicalBacklink = createBookNoteBacklinkV3(expectedBacklink);
     if (!canonicalBacklink.ok) return canonicalBacklink;
-    // The canonical serializer uses stable ASCII IDs and no Markdown escapes.
-    // User-edited labels or destinations still go through the full grammar.
-    if (backlinkLine.text !== `[返回原文](${canonicalBacklink.value})`) {
-      const backlinkTokens = noteMarkdownParser.parse(backlinkLine.text, {});
-      if (
-        backlinkTokens.length !== 3 ||
-        backlinkTokens[0].type !== "paragraph_open" ||
-        backlinkTokens[1].type !== "inline" ||
-        backlinkTokens[2].type !== "paragraph_close"
-      ) {
-        return invalidNote("backlink is not one paragraph");
-      }
-
-      const backlinkInline = backlinkTokens[1];
-      const backlinkChildren = backlinkInline.children ?? [];
-      const linkOpen = backlinkChildren[0];
-      const linkClose = backlinkChildren[backlinkChildren.length - 1];
-      if (
-        !backlinkLine.text.startsWith("[") ||
-        !linkOpen ||
-        linkOpen.type !== "link_open" ||
-        !linkClose ||
-        linkClose.type !== "link_close" ||
-        backlinkChildren.slice(1, -1).some((token) => !allowedBacklinkLabelTokens.has(token.type)) ||
-        linkOpen.attrs?.some(([key]) => key !== "href")
-      ) {
-        return invalidNote("backlink requires one inline return link");
-      }
-
-      const href = linkOpen.attrGet("href");
-      if (typeof href !== "string") return invalidNote("backlink has no string URI");
-      const backlinkResult = parseBookNoteBacklinkV3(href, expectedBacklink);
-      if (!backlinkResult.ok) return backlinkResult;
+    const canonicalLink = `[${NOTE_BACKLINK_LABEL}](${canonicalBacklink.value})`;
+    const last = lines[quoteEnd - 1];
+    let quoteTail = last;
+    let backlinkLine = lines[backlinkIndex];
+    if (inline) {
+      // Generated brackets in the excerpt are escaped. Use the exact suffix
+      // first so edits to the leading excerpt can keep their literal brackets.
+      const split = last.text.endsWith(" " + canonicalLink)
+        ? last.text.length - canonicalLink.length - 1
+        : trailingBacklinkSeparator(last.text);
+      if (split < 1) return invalidNote("quote requires a trailing return link");
+      const text = last.text.slice(split + 1);
+      const start = last.textEnd - encoder.encode(text).byteLength;
+      backlinkLine = { ...last, text, start };
+      quoteTail = { ...last, text: last.text.slice(0, split), textEnd: start - 1, end: start - 1 };
     }
-
-    if (backlinkIndex - 1 <= startIndex || !isBlankLine(lines[backlinkIndex - 1])) {
-      return invalidNote("footer and backlink need a blank separator");
-    }
-    let footerIndex = backlinkIndex - 1;
-    while (footerIndex > startIndex && isBlankLine(lines[footerIndex])) {
-      footerIndex -= 1;
+    if (backlinkLine.text !== canonicalLink && backlinkLine.text !== `[${LEGACY_NOTE_BACKLINK_LABEL}](${canonicalBacklink.value})`) {
+      const children = noteMarkdownParser.parseInline(backlinkLine.text, {})[0]?.children ?? [];
+      const checked = inspectBacklink(children, expectedBacklink);
+      if (!checked.ok) return checked;
     }
 
     const footerLine = lines[footerIndex];
     if (!knownFooters.has(footerLine.text)) {
       const footerMatch = footerLine.text.match(/^\*(.+) · (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC\*$/);
       const footerTokens = noteMarkdownParser.parse(footerLine.text, {});
-      const footerInline = footerTokens.length === 3 ? footerTokens[1] : undefined;
-      const footerChildren = footerInline?.children;
+      const footerChildren = footerTokens[1]?.children;
       if (
         !footerMatch ||
         !isAnnotationCreatedAtV3(`${footerMatch[2]}T${footerMatch[3]}:00Z`) ||
@@ -283,21 +306,10 @@ function parseSemanticDocument(
       if (knownFooters.size < 64) knownFooters.add(footerLine.text);
     }
 
-    let quoteStart = startIndex + 1;
-    while (quoteStart < footerIndex && isBlankLine(lines[quoteStart])) {
-      quoteStart += 1;
-    }
-    let quoteEnd = quoteStart;
-    while (quoteEnd < footerIndex && QUOTE_ROW.test(lines[quoteEnd].text)) {
-      quoteEnd += 1;
-    }
-    if (quoteEnd === quoteStart) return invalidNote("unit is missing its readable blockquote");
-
-    const plainQuote = quoteEnd === quoteStart + 1 && PLAIN_QUOTE.exec(lines[quoteStart].text)?.[1];
-    let quoteTokens: ReturnType<typeof noteMarkdownParser.parse> | undefined;
-    if (!plainQuote || plainQuote.endsWith(" ")) {
-      const quoteMarkdown = lines
-        .slice(quoteStart, quoteEnd)
+    const plainQuote = quoteEnd === quoteStart + 1 && PLAIN_QUOTE.exec(quoteTail.text)?.[1];
+    let quoteTokens: MarkdownToken[] | undefined;
+    if (!plainQuote || inline && backlinkLine.text !== canonicalLink) {
+      const quoteMarkdown = lines.slice(quoteStart, quoteEnd)
         .map((line) => line.text + line.eol)
         .join("");
       quoteTokens = noteMarkdownParser.parse(quoteMarkdown, documentEnvironment);
@@ -308,6 +320,21 @@ function parseSemanticDocument(
       ) {
         return invalidNote("quotation is not a single readable blockquote");
       }
+      if (inline) {
+        // Verify the Markdown output, including the position of the link.
+        // A suffix inside an indented block, fence, or code span is not a link.
+        const tail = quoteTokens.filter(token => token.type === "inline").at(-1);
+        if (tail?.map?.[1] !== quoteEnd - quoteStart) return invalidNote("quotation does not end with a visible return link");
+        const children = tail.children ?? [];
+        let linkIndex = children.length - 1;
+        while (linkIndex >= 0 && children[linkIndex].type !== "link_open") linkIndex--;
+        const checked = inspectBacklink(children.slice(linkIndex), expectedBacklink);
+        if (!checked.ok) return checked;
+        children.length = linkIndex;
+        const duplicate = quoteTokens.some(token => token.children?.some(child =>
+          child.type === "link_open" && String(child.attrGet("href")).startsWith("obsidian://ob-ebook-open?")));
+        if (duplicate) return invalidNote("duplicate return link in quotation");
+      }
     }
 
     if (
@@ -316,13 +343,7 @@ function parseSemanticDocument(
     ) {
       return invalidNote("quote and note/footer need a blank separator");
     }
-    let firstRemainingNonblank = quoteEnd;
-    while (
-      firstRemainingNonblank < footerIndex &&
-      isBlankLine(lines[firstRemainingNonblank])
-    ) {
-      firstRemainingNonblank += 1;
-    }
+    const firstRemainingNonblank = firstContentLine(lines, quoteEnd, footerIndex);
 
     let noteMarkdown: string | null = null;
     let noteSlot: NoteSlotSpansV3 | null = null;
@@ -339,7 +360,6 @@ function parseSemanticDocument(
       const closingMarker = NOTE_MARKER.exec(closingMarkerLine.text);
       if (
         openingMarker?.[1] !== "start" || closingMarker?.[1] !== "end"
-        || openingMarker[2] !== unit.annotationId || closingMarker[2] !== unit.annotationId
         || openingIndex !== firstRemainingNonblank || closingIndex <= openingIndex + 2
         || closingIndex + 1 >= footerIndex
       ) return invalidNote("unpaired, misplaced, or foreign note marker");
@@ -366,7 +386,7 @@ function parseSemanticDocument(
       }
 
       const eol = openingMarkerLine.eol;
-      if (eol !== "\n" && eol !== "\r" && eol !== "\r\n") return invalidNote("note marker has no framing EOL");
+      if (!eol) return invalidNote("note marker has no framing EOL");
       const userStart = ownedBlankLine.end;
       const framingEol = encoder.encode(eol);
       const userEnd = closingMarkerLine.start - framingEol.byteLength;
@@ -392,14 +412,11 @@ function parseSemanticDocument(
     }
 
     const excerpt = quoteTokens ? provenExcerpt(
-      lines,
-      quoteStart,
-      quoteEnd,
+      [...lines.slice(quoteStart, quoteEnd - 1), quoteTail],
       quoteTokens,
       documentEnvironment,
     ) : plainQuote || undefined;
     const quoteFirstLine = lines[quoteStart];
-    const quoteLastLine = lines[quoteEnd - 1];
     const semanticUnit: SemanticNoteUnitV3 = {
       ...unit,
       ...(excerpt === undefined ? {} : { excerpt }),
@@ -416,7 +433,7 @@ function parseSemanticDocument(
         },
         quote: {
           start: quoteFirstLine.start,
-          end: quoteLastLine.end,
+          end: quoteTail.end,
         },
         backlink: { start: backlinkLine.start, end: backlinkLine.end },
         noteSlot,
@@ -481,21 +498,13 @@ type ClosureNoteByteSpliceV3 = {
 };
 
 function closureNoteLiteralMatchesV3(text: string): ClosureNoteLiteralMatchV3[] {
-  const matches: ClosureNoteLiteralMatchV3[] = [];
-  const expression = /obsidian:\/\/ob-ebook-open\?[^\s<>()]+/g;
-  let match: RegExpExecArray | null;
-  while ((match = expression.exec(text)) !== null) {
-    matches.push({ literal: match[0], index: match.index });
-  }
-  return matches;
+  return Array.from(text.matchAll(/obsidian:\/\/ob-ebook-open\?[^\s<>()]+/g),
+    match => ({ literal: match[0], index: match.index }));
 }
 
 function closureNoteIsInlineDestinationV3(spanText: string, literal: string): boolean {
   const trimmed = spanText.trim();
-  return trimmed === literal
-    || trimmed === `<${literal}>`
-    || (trimmed.startsWith("[")
-      && (trimmed.endsWith(`](${literal})`) || trimmed.endsWith(`](<${literal}>)`)));
+  return trimmed.startsWith("[") && (trimmed.endsWith(`](${literal})`) || trimmed.endsWith(`](<${literal}>)`));
 }
 
 function closureNoteUtf16PrefixBytesV3(text: string, offset: number): number {
@@ -538,6 +547,26 @@ function closureNoteManagedContentPreservedV3(
   return true;
 }
 
+function inspectManagedBacklink(
+  bytes: Uint8Array,
+  unit: SemanticNoteUnitV3,
+  expected: { workspaceId: string; bookId: string },
+) {
+  const span = unit.spans.backlink;
+  const text = noteUtf8Decoder.decode(bytes.subarray(span.start, span.end));
+  const matches = closureNoteLiteralMatchesV3(text);
+  if (matches.length !== 1) return invalidNote("backlink destination has no unique literal byte span");
+  const { literal, index } = matches[0];
+  if (!closureNoteIsInlineDestinationV3(text, literal)) return invalidNote("backlink is not a proven inline destination");
+  const parsed = inspectBookNoteBacklinkV3(literal);
+  if (!parsed.ok || parsed.value.workspaceId !== expected.workspaceId
+    || parsed.value.bookId !== expected.bookId || parsed.value.annotationId !== unit.annotationId) {
+    return invalidNote("recovery backlink identity changed");
+  }
+  const before = text.slice(0, index);
+  return { ok: true as const, value: { ...parsed.value, literal, start: span.start + encoder.encode(before).length } };
+}
+
 /** Historical IDs are not authority; rewrite only the proven workspace bytes. */
 export async function rebindBookNoteWorkspaceV3(
   bytes: Uint8Array,
@@ -571,8 +600,7 @@ export async function rebindBookNoteWorkspaceV3(
     };
   }
 
-  const candidateWorkspaceIds: string[] = [];
-  const seenWorkspaceIds = new Set<string>();
+  const candidateWorkspaceIds = new Set<string>();
   for (const wireUnit of document.parsed.units) {
     const unitText = noteUtf8Decoder.decode(capturedBytes.subarray(wireUnit.start, wireUnit.end));
     for (const { literal } of closureNoteLiteralMatchesV3(unitText)) {
@@ -582,57 +610,34 @@ export async function rebindBookNoteWorkspaceV3(
         || inspected.value.annotationId !== wireUnit.annotationId) {
         continue;
       }
-      const candidateWorkspaceId = inspected.value.workspaceId;
-      if (!seenWorkspaceIds.has(candidateWorkspaceId)) {
-        seenWorkspaceIds.add(candidateWorkspaceId);
-        candidateWorkspaceIds.push(candidateWorkspaceId);
-      }
+      candidateWorkspaceIds.add(inspected.value.workspaceId);
     }
   }
 
-  let sourceWorkspaceId: string | undefined;
-  let sourceSemantic: ParsedSemanticBookNoteV3 | undefined;
+  let source: { workspaceId: string; semantic: ParsedSemanticBookNoteV3 } | undefined;
   for (const candidateWorkspaceId of candidateWorkspaceIds) {
     const candidateSemantic = parseSemanticDocument(document, bookId, candidateWorkspaceId, structuredClone(documentEnvironment));
     if (!candidateSemantic.ok) continue;
-    if (sourceSemantic) return invalidNote("ambiguous recovery backlink scope");
-    sourceWorkspaceId = candidateWorkspaceId;
-    sourceSemantic = candidateSemantic.value;
+    if (source) return invalidNote("ambiguous recovery backlink scope");
+    source = { workspaceId: candidateWorkspaceId, semantic: candidateSemantic.value };
   }
-  if (!sourceSemantic || !sourceWorkspaceId) {
-    return invalidNote("unproved recovery backlink scope");
-  }
+  if (!source) return invalidNote("unproved recovery backlink scope");
+  const { workspaceId: sourceWorkspaceId, semantic: sourceSemantic } = source;
 
+  const destination = encoder.encode(targetWorkspaceId);
   const splices: ClosureNoteByteSpliceV3[] = [];
   const changedAnnotationIds: string[] = [];
   for (const unit of sourceSemantic.units) {
-    const backlinkSpan = unit.spans.backlink;
-    const backlinkText = noteUtf8Decoder.decode(capturedBytes.subarray(backlinkSpan.start, backlinkSpan.end));
-    const matches = closureNoteLiteralMatchesV3(backlinkText);
-    if (matches.length !== 1) {
-      return invalidNote("backlink destination has no unique literal byte span");
-    }
-
-    const { literal, index } = matches[0];
-    if (!closureNoteIsInlineDestinationV3(backlinkText, literal)) {
-      return invalidNote("backlink is not a proven inline destination");
-    }
-
-    const inspected = inspectBookNoteBacklinkV3(literal);
-    if (!inspected.ok
-      || inspected.value.workspaceId !== sourceWorkspaceId
-      || inspected.value.bookId !== bookId
-      || inspected.value.annotationId !== unit.annotationId) {
-      return invalidNote("recovery backlink identity changed");
-    }
-
-    if (inspected.value.workspaceId !== targetWorkspaceId) {
-      const workspaceByteStart = backlinkSpan.start + closureNoteUtf16PrefixBytesV3(backlinkText, index + inspected.value.workspaceStart);
-      const workspaceByteEnd = backlinkSpan.start + closureNoteUtf16PrefixBytesV3(backlinkText, index + inspected.value.workspaceEnd);
+    const inspected = inspectManagedBacklink(capturedBytes, unit, { workspaceId: sourceWorkspaceId, bookId });
+    if (!inspected.ok) return inspected;
+    const link = inspected.value;
+    if (link.workspaceId !== targetWorkspaceId) {
+      const workspaceByteStart = link.start + closureNoteUtf16PrefixBytesV3(link.literal, link.workspaceStart);
+      const workspaceByteEnd = link.start + closureNoteUtf16PrefixBytesV3(link.literal, link.workspaceEnd);
       splices.push({
         start: workspaceByteStart,
         end: workspaceByteEnd,
-        replacement: encoder.encode(encodeURIComponent(targetWorkspaceId)),
+        replacement: destination,
       });
       changedAnnotationIds.push(unit.annotationId);
     }
@@ -683,28 +688,14 @@ export async function rebindImportedBookNoteV3(
   }
 
   for (const unit of sourceSemantic.value.units) {
-    const backlinkSpan = unit.spans.backlink;
-    const backlinkText = noteUtf8Decoder.decode(capturedBytes.subarray(backlinkSpan.start, backlinkSpan.end));
-    const matches = closureNoteLiteralMatchesV3(backlinkText);
-    if (matches.length !== 1) {
-      return invalidNote("import backlink is not a unique literal destination");
-    }
-
-    const { literal, index } = matches[0];
-    if (!closureNoteIsInlineDestinationV3(backlinkText, literal)) {
-      return invalidNote("unproved imported backlink span");
-    }
-
-    const checked = parseBookNoteBacklinkV3(literal, { ...from, annotationId: unit.annotationId });
+    const inspected = inspectManagedBacklink(capturedBytes, unit, from);
+    if (!inspected.ok) return inspected;
     const canonical = createBookNoteBacklinkV3({ ...to, annotationId: unit.annotationId });
-    if (!checked.ok || !canonical.ok) {
-      return invalidNote("invalid imported backlink identity");
-    }
-
-    const literalByteStart = backlinkSpan.start + closureNoteUtf16PrefixBytesV3(backlinkText, index);
+    if (!canonical.ok) return canonical;
+    const { start, literal } = inspected.value;
     splices.push({
-      start: literalByteStart,
-      end: literalByteStart + encoder.encode(literal).length,
+      start,
+      end: start + encoder.encode(literal).length,
       replacement: encoder.encode(canonical.value),
     });
   }
@@ -804,7 +795,7 @@ export function createEmptyBookNoteV3(
   );
 }
 
-function quoteSemanticMarkdownExcerptV3(excerpt: string, eol: NoteEolV3): string {
+function quoteSemanticMarkdownExcerptV3(excerpt: string): string {
   const rows = excerpt.split(/(\r\n|\r|\n)/);
   let quoted = '';
 
@@ -813,7 +804,7 @@ function quoteSemanticMarkdownExcerptV3(excerpt: string, eol: NoteEolV3): string
     const escapedRow = escapeSemanticMarkdownPlaintextV3(row).replace(/^[\t ]+/, (leading) =>
       Array.from(leading, (character) => (character === ' ' ? '&#32;' : '&#9;')).join(''),
     );
-    quoted += `> ${escapedRow}${rows[index + 1] ?? eol}`;
+    quoted += `> ${escapedRow}${rows[index + 1] ?? ""}`;
   }
 
   return quoted;
@@ -836,17 +827,19 @@ function serializeSemanticBookNoteUnitV3(
   workspaceId: string,
   annotationId: string,
   payload: CreateMarkdownUnitPayload,
+  legacyFooterLabel?: string,
 ): NoteOutcome<Uint8Array> {
   const backlink = createBookNoteBacklinkV3({ workspaceId, bookId, annotationId });
   if (!backlink.ok) return backlink;
 
   const eol = payload.eol ?? '\n';
+  const link = `[${legacyFooterLabel ?? NOTE_BACKLINK_LABEL}](${backlink.value})`;
   const noteMarkdown = payload.noteMarkdown;
   const chapterTitle = payload.chapterTitle ?? '未识别章节';
   const annotationCreatedAt = payload.annotationCreatedAt;
   let unit =
     `<!-- ob-ebook:annotation:start annotationId="${annotationId}" -->${eol}` +
-    quoteSemanticMarkdownExcerptV3(payload.excerpt, eol) + eol;
+    quoteSemanticMarkdownExcerptV3(payload.excerpt) + (legacyFooterLabel ? '' : ' ' + link) + eol + eol;
 
   if (noteMarkdown?.trim()) {
     unit += serializeSemanticBookNoteSlotV3(annotationId, noteMarkdown, payload.noteHeading ?? 'Note', eol);
@@ -855,11 +848,20 @@ function serializeSemanticBookNoteUnitV3(
   unit +=
     `*${escapeSemanticMarkdownPlaintextV3(chapterTitle)} · ` +
     `${annotationCreatedAt.slice(0, 10)} ${annotationCreatedAt.slice(11, 16)} UTC*${eol}${eol}` +
-    `[返回原文](${backlink.value})${eol}${eol}` +
+    (legacyFooterLabel ? link + eol + eol : '') +
     `---${eol}` +
     `<!-- ob-ebook:annotation:end annotationId="${annotationId}" -->${eol}`;
 
   return { ok: true, value: encoder.encode(unit) };
+}
+
+/** Pending creations may have used either historical footer label. */
+export function legacyBookNoteCreationHashesV3(workspaceId: string, command: CreateMarkdownUnitCommand) {
+  return Promise.all(BACKLINK_LABELS.map(async label => {
+    const unit = serializeSemanticBookNoteUnitV3(command.bookId, workspaceId, command.annotationId, command.payload, label);
+    if (!unit.ok) throw new Error(unit.reason);
+    return "sha256:" + await sha256Hex(unit.value);
+  }));
 }
 
 function compareSemanticBookNoteSourcePositionV3(

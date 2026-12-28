@@ -1,3 +1,4 @@
+import MarkdownIt from "markdown-it";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setUiLocale, type UiLocale } from "../src/i18n";
 import { ZH_CN_UI_CATALOG } from "../src/i18n/locales/zh-cn";
@@ -55,9 +56,29 @@ function installClipboard(writeText: ReturnType<typeof vi.fn>, exec = vi.fn(() =
 }
 
 describe("G4 quote copy formatting", () => {
-  it("preserves paragraph blockquotes and separates note, reliable source and stable return link", () => {
+  it("uses a current unambiguous selection and canonical edition hash for a quote link", () => {
+    const { view } = viewFixture(), r = runtime();
+    view._v3BookDocument.source = { sha256: "A".repeat(64) };
+    const payload = { href: "chapter.xhtml", sourceId: bookId, generation: 1, purpose: "highlight",
+      range: { unit: "utf16", start: 0, end: 5 } };
+    const capture = () => r.capture(view, { text: "First" }, { v3Snapshot: { payload } });
+    expect(capture().markdown).toContain("&position=" + "a".repeat(64) + ".0.0.5)");
+    payload.generation = 0;
+    expect(capture().missingBacklink).toBe(true);
+    payload.generation = 1;
+    view._v3Sections.push({ sourceHref: payload.href });
+    expect(capture().missingBacklink).toBe(true);
+  });
+
+  it("appends the return link to the last quoted paragraph before the note and attribution", () => {
     const r = runtime(), { highlight } = viewFixture();
-    expect(r.format(highlight, r.sourceContext)).toBe(`> First paragraph.\n>\n> Second paragraph.\n\nNote:\n**A note**\n\n— “Book” · Alice · Chapter 2\n[Return to text](${uri})`);
+    expect(r.format(highlight, r.sourceContext)).toBe(`> First paragraph.\n>\n> Second paragraph. [Return to text](${uri})\n\nNote:\n**A note**\n\n— “Book” · Alice · Chapter 2`);
+  });
+  it("keeps the final return link clickable after an indented paragraph", () => {
+    const r = runtime();
+    const formatted = r.format({ text: "Intro\n\n    indented" }, r.sourceContext);
+    const rendered = new MarkdownIt("commonmark").render(formatted);
+    expect(rendered).toContain(`    indented <a href="${uri.replaceAll("&", "&amp;")}">Return to text</a>`);
   });
   it("omits missing source and note sections without placeholder labels or separators", () => {
     const r = runtime();
@@ -81,6 +102,8 @@ describe("G4 quote copy formatting", () => {
   });
   it.each([
     { label: "blockquote", template: "> {text}\n\n— {book}", expected: "> First\n>\n> Second\n\n— Book" },
+    { label: "joined link", template: "> {text}{link}", expected: `> First\n>\n> Second [Return to text](${uri})` },
+    { label: "spaced link", template: "> {text} {link}", expected: `> First\n>\n> Second [Return to text](${uri})` },
     { label: "nested blockquote", template: "> > {text}\n\n— {book}", expected: "> > First\n> >\n> > Second\n\n— Book" },
     { label: "plain", template: "BEGIN {text} END", expected: "BEGIN First\n\nSecond END" },
   ])("preserves paragraphs in a custom $label layout", ({ template, expected }) => {
@@ -100,13 +123,13 @@ describe("G4 quote copy context and feedback", () => {
     plugin.settings.quoteBacklinkLabel = "↪ to this spot in the book";
     expect(r.capture(view, highlight).markdown).toContain(`[↪ to this spot in the book](${uri})`);
     plugin.settings.quoteBacklinkLabel = " ";
-    expect(r.capture(view, highlight).markdown).toContain(`[返回原文](${uri})`);
+    expect(r.capture(view, highlight).markdown).toContain(`[↩︎](${uri})`);
   });
 
   it("freezes source metadata and stable link before popup cleanup without reading or writing data", () => {
     const r = runtime(), { view, highlight } = viewFixture();
     expect(r.capture).toBeTypeOf("function"); const snapshot = r.capture(view, highlight);
-    expect(snapshot.markdown).toContain(`[Return to text](${uri})`);
+    expect(snapshot.markdown).toContain(`[↩︎](${uri})`);
     view._v3BookDocument.metadata.title = "Later title"; view._v3BookDocument.metadata.authors[0] = "Later author";
     view._v3ControlsRequest = 9; view._pendingSel = null; view._editHlId = null;
     expect(snapshot.markdown).toContain("— “Book” · Alice · Chapter 2"); expect(snapshot.isCurrent()).toBe(true);
@@ -145,14 +168,14 @@ describe("G4 quote copy context and feedback", () => {
     const r = runtime(), { view, highlight } = viewFixture();
     view.pager.flow.innerHTML = `<section data-section-index="0"><p>prefix <span class="obe-hl" data-hl-id="${annotationId}" data-obe-v3-highlight="${annotationId}">First</span></p><p><span class="obe-hl" data-hl-id="${annotationId}" data-obe-v3-highlight="${annotationId}">Second</span> suffix</p></section>`;
     const snapshot = r.capture(view, { ...highlight, text: "FirstSecond", comment: undefined });
-    expect(snapshot.markdown).toBe(`> First\n>\n> Second\n\n— “Book” · Alice · Chapter 2\n[Return to text](${uri})`);
+    expect(snapshot.markdown).toBe(`> First\n>\n> Second [↩︎](${uri})\n\n— “Book” · Alice · Chapter 2`);
     expect(snapshot.markdown).not.toContain("prefix"); expect(snapshot.markdown).not.toContain("suffix");
   });
   it("keeps the known excerpt instead of broadening a mismatched marked range", () => {
     const r = runtime(), { view, highlight } = viewFixture();
     view.pager.flow.innerHTML = `<p><span class="obe-hl" data-hl-id="${annotationId}" data-obe-v3-highlight="${annotationId}">Different text</span></p>`;
     const snapshot = r.capture(view, { ...highlight, text: "Known excerpt", comment: undefined });
-    expect(snapshot.markdown).toMatch(/^> Known excerpt\n/); expect(snapshot.markdown).not.toContain("Different text");
+    expect(snapshot.markdown).toMatch(/^> Known excerpt \[↩︎\]\(/); expect(snapshot.markdown).not.toContain("Different text");
   });
   it("ignores a Range belonging to another reading flow", () => {
     const r = runtime(), { view } = viewFixture(), outside = document.createElement("p"); outside.textContent = "Known quote"; document.body.append(outside);
@@ -170,7 +193,7 @@ describe("G4 quote copy context and feedback", () => {
     const r = runtime("zh-CN"), { view, highlight } = viewFixture();
     let release!: () => void; const write = vi.fn(() => new Promise<void>(resolve => { release = resolve; })); installClipboard(write);
     expect(r.capture).toBeTypeOf("function"); const snapshot = r.capture(view, highlight);
-    expect(snapshot.markdown).toContain("札记："); expect(snapshot.markdown).toContain("— 《Book》"); expect(snapshot.markdown).toContain(`[返回原文](${uri})`);
+    expect(snapshot.markdown).toContain("札记："); expect(snapshot.markdown).toContain("— 《Book》"); expect(snapshot.markdown).toContain(`[↩︎](${uri})`);
     const copying = r.copy(snapshot); expect(r.notices).toEqual([]); release(); await expect(copying).resolves.toBe(true);
     expect(r.notices.at(-1)).toBe(ZH_CN_UI_CATALOG["Quote copied for notes"]);
   });

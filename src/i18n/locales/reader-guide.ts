@@ -27,7 +27,7 @@ export const readerGuideCopy: Readonly<Record<UiLocale, ReaderGuideCopy>> = {
         title: "Read and annotate",
         body: [
           "Open a book from its Library card. Use the reader menu for the table of contents, search, bookmarks, highlights and Theme and settings. Choose paging or scrolling in the reading settings. In paging mode, tap the sides of the text to turn pages.",
-          "Select text to highlight it, add a note or copy an excerpt. The reader saves positions and reading records in the active workspace. Its managed Markdown notes can contain “Return to text” links back to the corresponding book location.",
+          "Select text to highlight it, add a note or copy a quote. The reader saves positions and reading records in the active workspace. Its managed Markdown notes can contain “↩︎” links back to the corresponding book location.",
         ],
       },
       {
@@ -75,7 +75,7 @@ export const readerGuideCopy: Readonly<Record<UiLocale, ReaderGuideCopy>> = {
         title: "阅读与批注",
         body: [
           "从书库卡片打开书籍。阅读器菜单提供目录、搜索、书签、高亮和“主题与设置”。在阅读设置中选择分页或滚动模式。分页时可点按正文两侧翻页。",
-          "选中正文后可以高亮、添加札记或复制摘录。阅读位置和阅读记录保存在当前工作区。受管理的 Markdown 读书笔记可含“返回正文”链接，打开书中的对应位置。",
+          "选中正文后可以高亮、添加札记或复制引文。阅读位置和阅读记录保存在当前工作区。受管理的 Markdown 读书笔记可含“↩︎”链接，打开书中的对应位置。",
         ],
       },
       {
@@ -123,7 +123,7 @@ export const readerGuideCopy: Readonly<Record<UiLocale, ReaderGuideCopy>> = {
         title: "Чтение и заметки",
         body: [
           "Откройте книгу по её карточке. В меню читалки доступны оглавление, поиск, закладки, выделения и настройки оформления. В настройках чтения выберите страницы или прокрутку. В постраничном режиме нажимайте по бокам текста для перелистывания.",
-          "Выделите отрывок, чтобы добавить выделение или заметку либо скопировать цитату. Позиции и записи чтения сохраняются в рабочей области. В управляемых Markdown-заметках могут быть ссылки «Вернуться к тексту», которые открывают нужное место книги.",
+          "Выделите отрывок, чтобы добавить выделение или заметку либо скопировать цитату. Позиции и записи чтения сохраняются в рабочей области. В управляемых Markdown-заметках могут быть ссылки «↩︎», которые открывают нужное место книги.",
         ],
       },
       {

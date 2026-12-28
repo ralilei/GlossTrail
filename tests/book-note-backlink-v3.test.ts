@@ -9,6 +9,19 @@ const uri = `obsidian://ob-ebook-open?workspace=${encodeURIComponent(identity.wo
 const params = { action: "ob-ebook-open", workspace: identity.workspaceId, book: identity.bookId, annotation: identity.annotationId };
 
 describe("V3 protocol callback identity", () => {
+  it("keeps selection positions scoped, unambiguous and separate from managed Note links", () => {
+    const hash = "a".repeat(64), position = hash + ".0.6.10";
+    const target = { action: params.action, workspace: params.workspace, book: params.book, position };
+    const parse = (value: unknown) => parseBookNoteBacklinkParamsV3(value, identity.workspaceId);
+    expect(parse(target)).toMatchObject({ ok: true, value: { position: { sha256: hash, section: 0, start: 6, end: 10 } } });
+    for (const suffix of [".-1.6.10", ".01.6.10", ".1.10.10", ".1.11.10", ".0.1.2/3", ".0.1.2000000000"]) {
+      expect(parse({ ...target, position: hash + suffix }).ok).toBe(false);
+    }
+    expect(parse({ ...params, position }).ok).toBe(false);
+    expect(parse({ ...target, workspace: "other" }).ok).toBe(false);
+    expect(parseBookNoteBacklinkV3(uri.replace(/annotation=.*/, "position=" + position), identity).ok).toBe(false);
+  });
+
   it("accepts exactly the decoded callback identities in the active workspace", () => {
     expect(parseBookNoteBacklinkParamsV3(params, identity.workspaceId)).toEqual({ ok: true, value: identity });
     const result = parseBookNoteBacklinkParamsV3(params, identity.workspaceId);

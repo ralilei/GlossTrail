@@ -4781,8 +4781,8 @@ export const V3WorkspaceRecoveryModal = class extends Modal {
 export function previewV3SettingsQuote(preferences, stored) {
   // The preview is plain text, not a navigable link. Only the example destination is abbreviated.
   return formatV3ReaderQuote({ text: uiText("This is an example passage."), comment: stored ? uiText("Example note") : "" }, {
-    title: uiText("Example book"), authors: [], chapter: "", uri: stored && preferences.quoteBacklinks ? "..." : "",
-    template: preferences.quoteTemplate, backlinkLabel: preferences.quoteBacklinkLabel.trim() || uiText("Return to text"),
+    title: uiText("Example book"), authors: [], chapter: "", uri: preferences.quoteBacklinks ? "..." : "",
+    template: preferences.quoteTemplate, backlinkLabel: preferences.quoteBacklinkLabel,
     noteLabel: uiText("Note:"), bookLabel: uiText("“{0}”"),
   });
 }

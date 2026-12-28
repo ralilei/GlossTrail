@@ -5,7 +5,7 @@ import { UI_LOCALES, onUiLocaleChange, uiText } from "./i18n";
 import { mountMobileSettingSwitch } from "./mobile-setting-switch";
 import { applyLibraryDialogChrome } from "./library-dialog-chrome";
 import { mountLibraryOverlayViewport } from "./library-overlay-viewport";
-import { layoutDefaultV3Quote } from "./v3-default-quote";
+import { DEFAULT_QUOTE_BACKLINK, layoutDefaultV3Quote } from "./v3-default-quote";
 import { V3_TRANSLATION_TARGETS, isV3TranslationTarget, type V3PluginPreferences, type V3PluginPreferencePatch, type V3QuotePreferences } from "./v3-plugin-preferences";
 
 export interface MountV3PluginSettingsUiOptions {
@@ -336,6 +336,7 @@ export function mountV3PluginSettingsUi(options: MountV3PluginSettingsUiOptions)
     setText(linkHint, "Leave blank to use the default link text.");
     const linkText = make(doc, "input", "", linkLabel);
     linkText.type = "text";
+    linkText.placeholder = DEFAULT_QUOTE_BACKLINK;
     linkText.value = initial.quoteBacklinkLabel;
 
     const previewLabel = make(doc, "label", "obe-g2-dialog-label", previewGroup);
@@ -379,7 +380,7 @@ export function mountV3PluginSettingsUi(options: MountV3PluginSettingsUiOptions)
     const refreshPreview = () => {
       if (!editor.isConnected) return;
       const hint = layoutDefaultV3Quote("{text}", previewStored ? "{comment}" : "", text("Note:"),
-        text("“{0}”", "{book}"), previewStored && backlinks.checked ? "{link}" : "");
+        text("“{0}”", "{book}"), backlinks.checked ? "{link}" : "");
       if (template.placeholder !== hint) {
         template.placeholder = hint;
         template.rows = Math.max(options.mobile ? 3 : 5, hint.split("\n").length);

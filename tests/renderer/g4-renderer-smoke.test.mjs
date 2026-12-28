@@ -1022,7 +1022,7 @@ async function exerciseHighlightQuoteInteractions(page, marker, mobile) {
     + `&book=${encodeURIComponent(identity.bookId)}&annotation=${encodeURIComponent(identity.annotationId)}`;
   // Underscores remain literal Markdown text; this EPUB has no navigation document.
   const quotedMarker = marker.replace(/_/g, "\\_");
-  const expected = `> ${quotedMarker}\n\n— “G4 Renderer Smoke Book” · Renderer Fixture · Section 1 (no chapter title in this book)\n[Return to text](${returnUri})`;
+  const expected = `> ${quotedMarker} [↩︎](${returnUri})\n\n— “G4 Renderer Smoke Book” · Renderer Fixture · Section 1 (no chapter title in this book)`;
   await page.waitForFunction(({ message, previousCount }) => window.__g4Host.notices.filter((notice) => notice === message).length > previousCount,
     { message: copiedNotice, previousCount: copyNoticeCount }, { timeout: 8000 });
   const clipboardText = await page.evaluate(() => navigator.clipboard.readText());

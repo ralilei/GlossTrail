@@ -360,7 +360,9 @@ describe("V3 pure document creation and safe append", () => {
     expect(await apply(null, create(" \n"))).toMatchObject({ ok: false });
     expect(await apply(null, update(`sha256:${"a".repeat(64)}`, "remove-unit"))).toMatchObject({ ok: false, code: "conflict" });
     const result = value(await apply(null, create()));
-    expect(text(result.bytes)).toBe(header() + "\n# Untitled\n\n" + unit().replace("> editable quotation 📚", "> source quotation"));
+    expect(text(result.bytes)).toBe(header() + "\n# Untitled\n\n" + unit()
+      .replace("> editable quotation 📚", `> source quotation [↩︎](${uri()})`)
+      .replace(`[返回原文](${uri()})\n\n`, ""));
     expect(result.receipt).toMatchObject({ operation: "create-unit", previousEntryHash: null, removed: false });
     expect(validateMarkdownPatchReceipt(result.receipt)).toBeNull();
   });
@@ -425,7 +427,7 @@ describe("V3 pure document creation and safe append", () => {
     expect(appended.excerpt).toBe("new");
   });
 
-  it("writes a readable fixed label without mixing it into the quoted excerpt or note body", async () => {
+  it("writes the text presentation arrow label without mixing it into the quoted excerpt or note body", async () => {
     const command = create("source quotation");
     command.payload = { ...command.payload, chapterTitle: "Chapter" };
     const result = value(await apply(null, command));
@@ -433,9 +435,58 @@ describe("V3 pure document creation and safe append", () => {
     const target = parsed.units[0];
     expect(text(result.bytes.subarray(target.spans.quote.start, target.spans.quote.end))).toContain("> source quotation");
     expect(text(result.bytes.subarray(target.spans.backlink.start, target.spans.backlink.end)))
-      .toBe(`[返回原文](${uri()})\n`);
+      .toBe(`[\u21a9\ufe0e](${uri()})\n`);
     expect(target.excerpt).toBe("source quotation");
     expect(target.noteMarkdown).toBeNull();
+  });
+
+  it.each(["\n", "\r\n", "\r"] as const)("keeps byte-exact quote and inline link spans when editing and rebinding %j", async eol => {
+    const excerpt = "多行 📚\n\n末行 [内容]  ";
+    const built = value(await apply(null, create(excerpt, "札记", first, eol)));
+    const target = value(await parse(built.bytes)).units[0];
+    const link = `[↩︎](${uri()})`;
+    expect(text(built.bytes.subarray(target.spans.quote.start, target.spans.quote.end))).toBe("> 多行 📚\n> \n> 末行 \\[内容\\]  ");
+    expect(text(built.bytes.subarray(target.spans.quote.end, target.spans.backlink.start))).toBe(" ");
+    expect(text(built.bytes.subarray(target.spans.backlink.start, target.spans.backlink.end))).toBe(link + eol);
+    expect(target.excerpt).toBe(excerpt);
+    const raw = text(built.bytes).replace("[↩︎]", "[回到 **书中** 📚]");
+    const edited = utf8(raw);
+    const entry = value(await parse(edited)).units[0];
+    const saved = value(await apply(edited, update(entry.entryHash, "set-note", "新札记")));
+    expect(text(saved.bytes)).toBe(raw.replace("札记", "新札记"));
+    const rebound = value(await rebindBookNoteWorkspaceV3(edited, bookId, "other-workspace"));
+    expect(text(rebound.bytes)).toBe(raw.replace(uri(), uri().replace(workspaceId, "other-workspace")));
+    for (const invalid of ["", `${link} ${link}`, `<${uri()}>`, `[↩︎](${uri(second)})`]) {
+      expect(await parse(utf8(text(built.bytes).replace(link, invalid)))).toMatchObject({ ok: false });
+    }
+  });
+
+  it("recognizes displayed return links and preserves code literals in older quotations", async () => {
+    const raw = text(value(await apply(null, create("word"))).bytes);
+    const link = `[↩︎](${uri()})`;
+    const nested = raw.replace("[↩︎]", "[Open [Book]]");
+    expect(value(await parse(utf8(nested))).units[0].excerpt).toBe("word");
+    for (const quote of ["> ```md\n> code\n> ```", ">     code", `> word ${link}\n> other`]) {
+      expect(await parse(utf8(raw.replace("> word", quote)))).toMatchObject({ ok: false });
+    }
+    const legacy = unit().replace("editable quotation 📚", "`](obsidian://ob-ebook-open?`");
+    expect(await parse(utf8(header() + legacy))).toMatchObject({ ok: true });
+  });
+
+  it("finds the final custom return link after literal brackets or an earlier ordinary link", async () => {
+    const raw = text(value(await apply(null, create("word"))).bytes);
+    for (const label of ["**返回**", "Open [Book] `[`"]) {
+      const link = `[${label}](${uri()})`;
+      for (const [before, excerpt] of [
+        ["sample [middle]", "sample [middle]"],
+        ["sample [example](https://example.test/)", undefined],
+      ] as const) {
+        const input = utf8(raw.replace("> word", `> ${before}`).replace(`[↩︎](${uri()})`, link));
+        const [entry] = value(await parse(input)).units;
+        expect(entry.excerpt).toBe(excerpt);
+        expect(text(input.subarray(entry.spans.backlink.start, entry.spans.backlink.end))).toBe(link + "\n");
+      }
+    }
   });
 
   it("rejects append after a managed EOF marker without EOL, even though prefix bytes could be retained", async () => {
@@ -631,10 +682,10 @@ describe("V3 new presentation and insertion invariants", () => {
     const raw = text(built.bytes);
     expect(raw).toContain("# Book \\[title\\] \\<tag\\>\n\n");
     expect(text(built.bytes.subarray(unit.spans.footer.start, unit.spans.footer.end))).toBe("*Chapter \\*\\*one\\*\\* \\<html\\> · 2026-10-24 12:34 UTC*\n");
-    expect(raw.indexOf("[返回原文]")).toBeGreaterThan(raw.indexOf("> three"));
-    expect(raw.indexOf("[返回原文]")).toBeGreaterThan(raw.indexOf("ob-ebook:note:end"));
+    expect(raw.indexOf("[↩︎]")).toBeGreaterThan(raw.indexOf("> three"));
+    expect(raw).toContain(`> one\n> \n> three [↩︎](${uri()})\n\n${marker("note", "start")}`);
     expect(raw.indexOf("ob-ebook:note:end")).toBeLessThan(raw.indexOf("*Chapter"));
-    expect(raw.match(/\[返回原文\]/g)).toHaveLength(1);
+    expect(raw.match(/\[↩︎\]/g)).toHaveLength(1);
     expect(unit.noteMarkdown).toBe("[[knowledge]]\r\n#tag\n");
     expect(text(built.bytes.subarray(unit.spans.divider.start, unit.spans.divider.end))).toBe("\n---\n");
     const changed = create("second quote", undefined, second);
@@ -741,7 +792,7 @@ describe("G4 content-first Markdown footer", () => {
     if (mode === "slot-after-backlink") source = source.replace(`[返回原文](${uri()})\n\n`, `[返回原文](${uri()})\n\n${slot}\n`);
     expect(await parse(utf8(source))).toMatchObject({ ok: false });
   });
-  it("writes note content before retained-createdAt footer and backlink", async () => {
+  it("keeps the backlink with the excerpt before the note and retained-createdAt footer", async () => {
     const command: MarkdownPatchCommand = { bookId, annotationId: first, precondition: { kind: "create" }, payload: {
       operation: "create-unit", excerpt: "content first", noteMarkdown: "user note\n", noteHeading: "笔记",
       chapterTitle: "第一章 › 小节", annotationCreatedAt: createdAt,
@@ -749,7 +800,7 @@ describe("G4 content-first Markdown footer", () => {
     const built = value(await apply(null, command)), raw = text(built.bytes);
     expect(raw).not.toContain("## 第一章");
     expect(raw.indexOf("user note")).toBeLessThan(raw.indexOf("*第一章 › 小节 · 2026-10-24 12:34 UTC*"));
-    expect(raw.indexOf("*第一章")).toBeLessThan(raw.indexOf("[返回原文]"));
+    expect(raw.indexOf("[↩︎]")).toBeLessThan(raw.indexOf("user note"));
   });
   it.each(["\n", "\r\n", "\r"] as const)("owns only the inserted slot separator and roundtrips %j raw bytes", async eol => {
     const source = utf8(header(eol) + "# Free prefix" + eol + footerUnit(eol) + eol + "Free tail\r\n");

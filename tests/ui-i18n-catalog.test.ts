@@ -514,6 +514,7 @@ describe("production Russian catalogs", () => {
     for (const catalog of [uiCatalog, zhCatalog]) for (const key of keys) {
       expect(own(catalog, key)).toBe(true); expect(catalog[key]).not.toBe(key);
     }
+    expect(zhCatalog["Copy as quote"]).toBe("复制为引文");
     expect(zhCatalog["Note:"]).toBe("札记："); expect(zhCatalog["Return to text"]).toBe("返回原文");
     expect(zhCatalog["“{0}”"]).toBe("《{0}》");
     expect(zhCatalog[keys[0]]).not.toBe(zhCatalog["Could not copy"]);

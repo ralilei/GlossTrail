@@ -7,7 +7,7 @@ export interface NotePhysicalLine {
   start: number;
   textEnd: number;
   end: number;
-  eol: string;
+  eol: "" | "\n" | "\r" | "\r\n";
 }
 
 /** Parse only: HTML participates in CommonMark block grammar, but is never rendered. */

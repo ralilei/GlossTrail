@@ -7,7 +7,7 @@ import { committedHighlightStatus, mobileSelectionCurrent, reflowDestination } f
 import { beginClipboardWrite } from "./clipboard-write";
 import { ConfirmModal, GoToPageModal, hlColors, pendingSelectionMatches, renderSvgIcon, resolveHighlightCss } from "./reader-actions";
 import { buildTocPanelFor, captureV3Translation, clearFoundIn, copyToClipboard, followFootnote, hideFootnoteReturn, markFoundIn, positionHighlightPopup, showFootnoteReturn } from "./reader-actions/v3-bridge";
-import { EPUB_TEXT_NORMALIZATION, epubImagePointFromLocator, epubImagePointHints, isJsonObject, isStableId } from "./data/contracts";
+import { EPUB_TEXT_NORMALIZATION, epubImagePointFromLocator, epubImagePointHints, isStableId } from "./data/contracts";
 import { clearPaintedSelection, isMobileHost, resolveReaderTheme, veil } from "./reader-layout";
 import { Menu, Modal, Notice, Platform, Scope, TFile, setIcon } from "obsidian";
 import { ObsidianVaultAdapter } from "./data/obsidian-vault-adapter";
@@ -17,9 +17,9 @@ import { V3NoteEditor } from "./reader-host/v3-hosts";
 import { V3ReaderSession, bindRepeatedScrollPoint } from "./data/reader-session";
 import { activeTocItemIndex, normalizeSpineHref } from "./epub-toc";
 import { beginV3OpeningEvidence, recordV3Diagnostic, recordV3OpeningException, v3WorkspacePaths } from "./v3-plugin-orchestration.js";
-import { buildSectionTextMap, epubTextFragments, locateEpubTextLocator, rangeForEpubTextLocation, rawTextLength } from "./anchor";
+import { captureEpubTextLocatorAt, indexProjectedEpubText, buildSectionTextMap, epubTextFragments, locateEpubTextLocator, rangeForEpubTextLocation, rawTextLength } from "./anchor";
 import { captureV3Selection } from "./data/g2-content-renderer";
-import { createBookNoteBacklinkV3, parseBookNoteBacklinkParamsV3 } from "./data/book-note-backlink-v3";
+import { createBookNoteBacklinkV3, createQuoteBacklinkV3, parseBookNoteBacklinkParamsV3 } from "./data/book-note-backlink-v3";
 import { createEpubImageViewer } from "./epub-image-viewer";
 import { createEpubNotePreviewUi } from "./epub-presentation-note-ui";
 import { createMobileReaderSystemBarsOwner } from "./mobile-reader-system-bars";
@@ -32,7 +32,7 @@ import { g2Context, offerG2LibraryNoteSummary } from "./v3-library-orchestration
 import { getIntlLocale, onUiLocaleChange, uiText } from "./i18n";
 import { hitPagedPlate, observeVisibleEpubPlates } from "./reader-plate-paint";
 import { isProjectionCoverageV1, readerDataCommandForIntent, readingStateCopyProtectionDetail, sameProjectionCoverage, validateReaderBookProjection } from "./data/reader-data-contracts";
-import { layoutDefaultV3Quote } from "./v3-default-quote";
+import { DEFAULT_QUOTE_BACKLINK, layoutDefaultV3Quote } from "./v3-default-quote";
 import { measureEpubTargetSpreads } from "./reader-viewport";
 import { projectionBookHash } from "./data/projection-coverage-v1";
 import { validateReaderSelection } from "./selection-highlight";
@@ -979,13 +979,14 @@ export function formatV3ReaderQuote(hl, source) {
   if (!text) return "";
   const field = value => escapeReaderQuoteText(String(value || "").replace(/\s+/g, " ").trim());
   const note = String(hl?.comment || "").replace(/\r\n?/g, "\n");
-  const link = source.uri ? `[${field(source.backlinkLabel)}](${source.uri})` : "";
+  const link = source.uri ? `[${field(source.backlinkLabel) || DEFAULT_QUOTE_BACKLINK}](${source.uri})` : "";
   if (source.template) {
     const values = { text: escapeReaderQuoteText(text), book: field(source.title), page: "",
       link: link ? ` ${link}` : "", comment: note.trim() ? `— ${note.replace(/\n/g, "\n> ")}` : "" };
     // Substitute only the template. Continue its existing quote prefix across
     // text paragraphs without interpreting placeholders in the inserted values.
     return source.template.replace(/\{(text|book|page|link|comment)\}/g, (_, key, offset) => {
+      if (key === "link" && /[ \t]/.test(source.template.charAt(offset - 1))) return link;
       if (key !== "text") return values[key];
       const beginning = source.template.slice(source.template.lastIndexOf("\n", offset - 1) + 1, offset);
       const prefix = beginning.match(/^[ \t]*(?:>[ \t]*)+/)?.[0] || "";
@@ -1043,8 +1044,9 @@ export function v3ReaderQuoteText(view, hl, pending) {
 export function captureV3ReaderQuote(view, hl, pending = view._pendingSel) {
   const plugin = view.plugin, session = view._v3Session, bookId = view._v3BookId;
   const hostToken = view._v3Token, generation = session?.currentGeneration;
-  const owner = view.areaEl?.ownerDocument || view.contentEl?.ownerDocument;
-  const isCurrent = () => (view.areaEl?.ownerDocument || view.contentEl?.ownerDocument) === owner
+  const readerDocument = () => view.areaEl?.ownerDocument || view.contentEl?.ownerDocument;
+  const owner = readerDocument();
+  const isCurrent = () => readerDocument() === owner
     && view.plugin === plugin && !plugin?._dataDisposed && !view._v3Closing
     && !view._v3HostClosePromise && !view._readerUiCloseRequest && view._v3BookId === bookId
     && v3HostIsCurrent(view, hostToken, session, generation);
@@ -1052,16 +1054,25 @@ export function captureV3ReaderQuote(view, hl, pending = view._pendingSel) {
   const metadata = view._v3BookDocument?.metadata || {};
   const template = String(plugin.settings.quoteTemplate || "");
   const linkExpected = plugin.settings.quoteBacklinks !== false && (!template || template.includes("{link}"));
-  const checked = linkExpected && hl.id ? createBookNoteBacklinkV3({ workspaceId: plugin._v3WorkspaceId,
-    bookId, annotationId: hl.id }) : null;
-  const href = pending?.v3Snapshot?.payload?.href;
-  const sectionIndex = href ? view._v3Sections?.findIndex(section => section.sourceHref === href) : -1;
+  const payload = pending?.v3Snapshot?.payload;
+  const sectionIndex = payload?.href ? view._v3Sections?.findIndex(section => section.sourceHref === payload.href) : -1;
+  let checked;
+  if (linkExpected) {
+    const book = { workspaceId: plugin._v3WorkspaceId, bookId };
+    if (hl.id) checked = createBookNoteBacklinkV3({ ...book, annotationId: hl.id });
+    else if (sectionIndex >= 0 && payload.sourceId === bookId && payload.generation === generation
+      && payload.purpose === "highlight" && payload.range?.unit === "utf16"
+      && !view._v3Sections.some((section, index) => index !== sectionIndex && section.sourceHref === payload.href)) {
+      checked = createQuoteBacklinkV3({ ...book, position: { sha256: view._v3BookDocument?.source?.sha256?.toLowerCase(),
+        section: sectionIndex, start: payload.range.start, end: payload.range.end } });
+    }
+  }
   const chapter = sectionIndex >= 0 ? view._v3NavigationEntries?.find(item => item.sectionIndex === sectionIndex
     && item.availability === "available" && !item.isSectionFallback)?.label : "";
   const source = { title: metadata.title || hl.bookTitle || view._v3BookTitle || "",
     authors: Array.isArray(metadata.authors) ? metadata.authors.filter(author => typeof author === "string") : [],
     chapter: hl.chapter || chapter || "", uri: checked?.ok ? checked.value : "", template,
-    backlinkLabel: configuredBacklinkLabel(plugin) || uiText("Return to text"),
+    backlinkLabel: configuredBacklinkLabel(plugin),
     noteLabel: uiText("Note:"), bookLabel: uiText("“{0}”") };
   return { markdown: formatV3ReaderQuote({ text: v3ReaderQuoteText(view, hl, pending), comment: hl.comment }, source), isCurrent,
     missingBacklink: linkExpected && !source.uri, document: owner };
@@ -4513,8 +4524,7 @@ export async function openV3BookNoteBacklink(plugin, params) {
   };
   try {
     // Obsidian already decodes callback values; capture identities before startup or other awaits.
-    if (!isJsonObject(params)) return fail("invalid-input");
-    const parsed = parseBookNoteBacklinkParamsV3(params, typeof params.workspace === "string" ? params.workspace : "");
+    const parsed = parseBookNoteBacklinkParamsV3(params);
     if (!parsed.ok) return fail("invalid-input");
     identity = parsed.value;
     requestId = (plugin._v3BacklinkRequest || 0) + 1;
@@ -4524,28 +4534,39 @@ export async function openV3BookNoteBacklink(plugin, params) {
     if (plugin._dataDisposed || plugin.settings.v3DataEnabled !== true) return fail("v3-unavailable");
     const existingReader = isMobileHost(plugin.app) ? plugin._openReaderModal
       : plugin.app.workspace.getLeavesOfType(V3_VIEW_TYPE).find((leaf) => leaf.view._v3BookId === identity.bookId)?.view;
-    const existingReady = existingReader?._v3PresentationReady;
-    const reuseReady = !!existingReady && !!existingReady.session && existingReader.plugin === plugin
-      && existingReader?._v3BookId === identity.bookId && !existingReader._v3Closing
-      && existingReady.session === existingReader._v3Session && existingReady.hostToken === existingReader._v3Token
-      && existingReady.session.isCurrent(existingReady.generation);
+    const predecessor = () => existingReader?.plugin === plugin && existingReader._v3BookId === identity.bookId
+      && !existingReader._v3Closing && !existingReader._v3HostClosePromise ? existingReader : null;
+    const ownsReadySession = (host, ready) => ready?.session && ready.session === host._v3Session
+      && ready.hostToken === host._v3Token && ready.session.isCurrent(ready.generation);
+    const existing = predecessor();
+    const reuseReady = ownsReadySession(existing, existing?._v3PresentationReady);
     if (!reuseReady) {
       const coverLeaf = plugin.app.workspace.getLeavesOfType(LIBRARY_VIEW_TYPE)
         .find(leaf => leaf.view?.plugin === plugin && leaf.view._getG2ReaderCover?.(identity.bookId));
       loading = beginV3ReaderLoading(plugin, identity.bookId,
         uiSource?.leaf?.containerEl || uiSource?.view?.containerEl || plugin.app.workspace.containerEl,
-        { source: uiSource, coverSource: coverLeaf ? { leaf: coverLeaf, view: coverLeaf.view } : uiSource, requestId, params: Object.freeze({ action: "ob-ebook-open", workspace: identity.workspaceId,
-          book: identity.bookId, annotation: identity.annotationId }) });
-      if (existingReader?.plugin === plugin && existingReader._v3BookId === identity.bookId
-        && existingReader._v3HostOpening && !existingReader._v3Closing && !existingReader._v3HostClosePromise) {
-        loading.predecessor = existingReader;
-      }
+        { source: uiSource, coverSource: coverLeaf ? { leaf: coverLeaf, view: coverLeaf.view } : uiSource, requestId, params: Object.freeze({ ...params }) });
+      if (existing?._v3HostOpening) loading.predecessor = existing;
     }
     if (plugin._v3Startup) await plugin._v3Startup;
     if (plugin._v3BacklinkRequest !== requestId) return { status: "stale" };
     const application = plugin._v3RuntimeState?.enabled && plugin._v3RuntimeState.application;
     if (plugin._dataDisposed || plugin.settings.v3DataEnabled !== true || !application?.readerDataService.queryBook) return fail("v3-unavailable");
     if (identity.workspaceId !== plugin._v3WorkspaceId) return fail("foreign-workspace");
+    const position = identity.position;
+    let locator;
+    const checkTarget = (projection) => {
+      if (position) {
+        const issue = projection.diagnostics.find(item => item.kind === "source-missing" || item.kind === "source-changed");
+        if (issue || projection.book.source.sha256.toLowerCase() !== position.sha256) return fail(issue?.kind || "source-changed", "locator-unavailable");
+        return;
+      }
+      const entry = projection.entries.find(item => item.annotationId === identity.annotationId);
+      if (entry?.state !== "consistent" || !entry.locator) {
+        return fail("annotation-unavailable", !entry || entry.state === "tombstoned" ? "highlight-missing" : undefined);
+      }
+      locator = entry.locator;
+    };
     const request = Object.freeze({ id: requestId, ...identity });
     let reader = reuseReady ? existingReader : null;
     if (reader) {
@@ -4565,36 +4586,29 @@ export async function openV3BookNoteBacklink(plugin, params) {
         // Store.queryBook reports `missing` only for the BookDocument; a missing BookNotes file is projected as `markdownStatus: missing`.
         return fail(preflight.error.code, preflight.error.code === "missing" ? "book-missing" : undefined);
       }
-      const entry = preflight.value.entries.find((item) => item.annotationId === identity.annotationId);
-      if (entry?.state !== "consistent" || !entry.locator) {
-        return fail("annotation-unavailable", !entry || entry.state === "tombstoned" ? "highlight-missing" : undefined);
-      }
+      const failure = checkTarget(preflight.value);
+      if (failure) return failure;
       // Another URI must not turn an unresolved same-book core task into a concurrent retry.
       // The host never waits for backlink completion, so joining this task cannot form that cycle.
-      const predecessor = existingReader?.plugin === plugin && existingReader._v3BookId === identity.bookId
-        && !existingReader._v3Closing && !existingReader._v3HostClosePromise ? existingReader : null;
-      if (predecessor) {
-        predecessor._v3PendingBacklink = request;
-        if (predecessor.leaf) predecessor.leaf._v3PendingBacklink = request;
-        returnReader = predecessor;
-        returnBinding = prepareV3BacklinkNavigation(predecessor, request);
+      const prior = predecessor();
+      if (prior) {
+        prior._v3PendingBacklink = request;
+        if (prior.leaf) prior.leaf._v3PendingBacklink = request;
+        returnReader = prior;
+        returnBinding = prepareV3BacklinkNavigation(prior, request);
+        if (prior._v3HostOpening) await prior._v3HostOpening;
       }
-      if (predecessor?._v3HostOpening) await predecessor._v3HostOpening;
       if (plugin._v3BacklinkRequest !== requestId) return { status: "stale" };
-      const completed = predecessor?._v3PresentationReady;
-      if (completed?.session && completed.session === predecessor._v3Session
-        && completed.hostToken === predecessor._v3Token && completed.session.isCurrent(completed.generation)) {
-        reader = predecessor;
-        loading = adoptV3ReaderLoading(reader, identity.bookId, reader._v3SwitchRequest);
-        if (!loading) return { status: "stale" };
-        loading.session = completed.session; loading.generation = completed.generation;
-        loading.hostReady = true; loading.hostSettled = true; loading.task = predecessor._v3HostOpening;
-      } else if (predecessor?._v3Session) {
+      const completed = prior?._v3PresentationReady;
+      if (prior?._v3Session) {
         // A settled failed host still owes its safe cleanup before any new source load.
-        loading = adoptV3ReaderLoading(predecessor, identity.bookId, predecessor._v3SwitchRequest);
+        loading = adoptV3ReaderLoading(prior, identity.bookId, prior._v3SwitchRequest);
         if (!loading) return { status: "stale" };
-        loading.hostSettled = true; loading.task = predecessor._v3HostOpening;
-        return fail("reader-unavailable");
+        loading.hostSettled = true; loading.task = prior._v3HostOpening;
+        if (!ownsReadySession(prior, completed)) return fail("reader-unavailable");
+        reader = prior;
+        loading.session = completed.session; loading.generation = completed.generation;
+        loading.hostReady = true;
       } else {
         const target = plugin.openReaderForBook(identity.bookId, request, uiSource);
         if (!target) return fail("reader-unavailable");
@@ -4605,8 +4619,7 @@ export async function openV3BookNoteBacklink(plugin, params) {
     if (!reader) return fail("reader-unavailable");
     const ready = await reader._v3LayoutReady;
     if (plugin._v3BacklinkRequest !== requestId) return { status: "stale" };
-    if (!ready || ready.bookId !== identity.bookId || ready.hostToken !== reader._v3Token
-      || ready.session !== reader._v3Session || !ready.session.isCurrent(ready.generation) || reader._v3Closing) return fail("reader-unavailable");
+    if (!ownsReadySession(reader, ready) || ready.bookId !== identity.bookId || reader._v3Closing) return fail("reader-unavailable");
     const binding = prepareV3BacklinkNavigation(reader, request);
     returnReader = reader;
     returnBinding = binding;
@@ -4621,10 +4634,8 @@ export async function openV3BookNoteBacklink(plugin, params) {
     if (!projected.ok) {
       return fail(projected.error.code, projected.error.code === "missing" ? "reader-unavailable" : undefined);
     }
-    const entry = projected.value.entries.find((item) => item.annotationId === identity.annotationId);
-    if (entry?.state !== "consistent" || !entry.locator) {
-      return fail("annotation-unavailable", !entry || entry.state === "tombstoned" ? "highlight-missing" : undefined);
-    }
+    const failure = checkTarget(projected.value);
+    if (failure) return failure;
     const latestBook = await application.readerDataService.loadBook(identity.bookId, {
       ...g2Context("v3-backlink-source-check"), bookId: identity.bookId,
     });
@@ -4634,11 +4645,19 @@ export async function openV3BookNoteBacklink(plugin, params) {
     if (latestBook.value.bookId !== identity.bookId || latestBook.value.revision !== projected.value.book.revision
       || latestBook.value.source.path !== source.path || latestBook.value.source.sha256 !== source.sha256
       || latestBook.value.source.byteSize !== source.byteSize || latestBook.value.note.path !== projected.value.book.note.path) return fail("conflict");
-    const target = latestBook.value.annotations.find((annotation) => annotation.annotationId === identity.annotationId);
-    if (!target || target.projectionState !== "consistent"
-      || latestBook.value.tombstones?.some((tombstone) => tombstone.annotationId === identity.annotationId)
-      || !v3SameSelector({ kind: target.locator.kind, payload: target.locator }, entry.locator)) return fail("conflict");
-    const located = await navigateV3ReaderLocator(reader, entry.locator, { reason: "backlink", navigationBinding: binding });
+    if (position) {
+      const section = reader._v3Sections?.[position.section];
+      if (reader._v3BookDocument?.source?.sha256?.toLowerCase() !== position.sha256 || !section) return fail("missing", "locator-unavailable");
+      locator = captureEpubTextLocatorAt(indexProjectedEpubText(section.nodes, section.sourceHref), position.start, position.end);
+      if (!locator) return fail("missing", "locator-unavailable");
+    } else {
+      const target = latestBook.value.annotations.find((annotation) => annotation.annotationId === identity.annotationId);
+      if (!target || target.projectionState !== "consistent"
+        || latestBook.value.tombstones?.some((tombstone) => tombstone.annotationId === identity.annotationId)
+        || !v3SameSelector({ kind: target.locator.kind, payload: target.locator }, locator)) return fail("conflict");
+    }
+    const located = await navigateV3ReaderLocator(reader, locator, { reason: "backlink", navigationBinding: binding,
+      captureSource: position ? { sha256: position.sha256, byteSize: source.byteSize } : undefined });
     if (plugin._v3BacklinkRequest !== requestId) return { status: "stale" };
     if (!located.ok) return located.reason === "stale" ? { status: "stale" }
       : fail(located.reason, located.resolution

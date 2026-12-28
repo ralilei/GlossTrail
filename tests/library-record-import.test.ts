@@ -916,7 +916,7 @@ it("classifies Note formatting separately when free and managed prose are identi
     f.disk.removeFile(`${V3_ROOT}/${f.target.expectedSource.path}`);
     f.disk.write(f.statePath, f.from.vault.files.get(f.statePath)!);
     const note = new TextDecoder().decode(f.disk.read(f.notePath));
-    f.disk.write(f.notePath, new TextEncoder().encode(note.replace(/\r\n?|\n/g, "\r\n").replace("[返回原文]", "[查看原文]")));
+    f.disk.write(f.notePath, new TextEncoder().encode(note.replace(/\r\n?|\n/g, "\r\n").replace("[↩︎]", "[查看原文]")));
     const [choice] = take(await f.service.previewBookRecordImport!(f.target, f.selection, f.ctx));
     expect(choice.replacement?.differences).toEqual(["note-document"]);
   } finally { f.service.dispose?.(); f.close(); }

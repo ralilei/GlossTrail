@@ -24,7 +24,7 @@ import {
 } from "./reader-data-contracts";
 import { captureEpubImportInput, createReaderDataService, type ReaderDataDependencies } from "./reader-data-service";
 import { decodeEpubLocatorV3, encodeEpubLocatorV3, validateBookDocumentV3, validateReadingStateV3, type AnnotationV3, type BookDocumentV3, type TombstoneV3 } from "./v3-models";
-import { patchSemanticBookNoteV3 } from "./book-notes-v3-semantic";
+import { legacyBookNoteCreationHashesV3, patchSemanticBookNoteV3 } from "./book-notes-v3-semantic";
 import type { OrdinaryHighlightChange } from "./highlight-transaction";
 import { bookArtifactFollowThrough } from "./book-artifact-scopes";
 
@@ -126,7 +126,7 @@ type AggregateView = { aggregate: MarkdownAggregate; duplicateIds: ReadonlySet<s
 type MutationView = { book: BookDocumentV3; markdown: AggregateView };
 type MutationObserver = (context: OperationContext) => Promise<Result<MutationView | null>>;
 type UnitLookup = { unit?: MarkdownUnit; count: number };
-type CreationHashProof = { currentEntryHash: string };
+type CreationHashProof = { currentEntryHash: string; acceptedEntryHashes: readonly string[] };
 type KnowledgeSettlement = BufferedReaderWriteOutcome | ReconcileReport
   | { kind: "book-reference-updated"; document: BookDocumentV3 };
 
@@ -713,16 +713,19 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
     document: BookDocumentV3,
     annotation: AnnotationV3,
     binding: BookNoteBinding,
+    recovering: boolean,
   ): Promise<Result<CreationHashProof>> {
     try {
-      const result = await patchSemanticBookNoteV3(
-        null, document.bookId, binding.workspaceId, creationCommand(document, annotation),
-      );
+      const command = creationCommand(document, annotation);
+      const result = await patchSemanticBookNoteV3(null, document.bookId, binding.workspaceId, command);
       if (!result.ok || !result.value.receipt.entryHash) {
         return errorResult('g3-creation-proof', securityRejected('creation cannot prove its canonical Markdown unit', result));
       }
       return okResult('g3-creation-proof', {
         currentEntryHash: result.value.receipt.entryHash,
+        acceptedEntryHashes: recovering
+          ? [result.value.receipt.entryHash, ...await legacyBookNoteCreationHashesV3(binding.workspaceId, command)]
+          : [result.value.receipt.entryHash],
       });
     } catch (cause) {
       return errorResult('g3-creation-proof', createDomainError('failed', { message: 'creation Markdown hash proof threw', cause }));
@@ -842,7 +845,7 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
       ? mutationObserver(intent.bookId, binding.value)
       : undefined;
     // Prepare the hash before entering the joint pre-write gate; its Result is consumed later.
-    const preparedHash = observe ? await creationHash(document, annotation, binding.value) : undefined;
+    const preparedHash = observe ? await creationHash(document, annotation, binding.value, reused) : undefined;
     const initial = await observe?.(context);
     if (initial && !initial.ok) return preparationFailure(initial.error);
     const beforePending = initial?.value;
@@ -904,12 +907,12 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
         revision: finalBook.value.revision, entryHash: checkedLookup.unit.entryHash, reused: true
       });
     }
-    const hash = preparedHash ?? await creationHash(document, annotation, binding.value);
+    const hash = preparedHash ?? await creationHash(document, annotation, binding.value, reused);
     if (!hash.ok) return preparationFailure(hash.error);
     const proof = (view: AggregateView) => {
       const found = lookupUnit(view, id);
       const unit = found.unit;
-      if (view.duplicateIds.size || found.count !== 1 || !unit || unit.entryHash !== hash.value.currentEntryHash ||
+      if (view.duplicateIds.size || found.count !== 1 || !unit || !hash.value.acceptedEntryHashes.includes(unit.entryHash) ||
           unit.excerpt !== annotation.excerpt || noteValue(unit) !== null) return undefined;
       return unit;
     };
@@ -1645,7 +1648,7 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
 
     const hashes = new Map<string, string>();
     for (const annotation of annotations) {
-      const hash = await creationHash(original, annotation, binding.value);
+      const hash = await creationHash(original, annotation, binding.value, false);
       if (!hash.ok) return hash;
       hashes.set(annotation.annotationId, hash.value.currentEntryHash);
     }
@@ -3904,12 +3907,12 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
             diagnostics.push({ kind: "projection-conflict", annotationId });
             continue;
           }
-          // Only the original canonical create proof authorizes recovery, not a historic layout.
+          // Recovery requires the exact unit from a supported canonical serializer.
           const binding = await creationBinding(document, context);
           if (!binding.ok) return stop(binding.error);
-          const hash = await creationHash(document, annotation, binding.value);
+          const hash = await creationHash(document, annotation, binding.value, true);
           if (!hash.ok) return stop(hash.error);
-          if (unit.entryHash !== hash.value.currentEntryHash || noteValue(unit) !== null ||
+          if (!hash.value.acceptedEntryHashes.includes(unit.entryHash) || noteValue(unit) !== null ||
               annotation.excerpt !== locator.value.payload.quote.exact) {
             diagnostics.push({ kind: "projection-conflict", annotationId });
             continue;

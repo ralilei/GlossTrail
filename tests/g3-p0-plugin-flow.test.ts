@@ -8820,7 +8820,7 @@ describe("G4 contents highlight and note management", () => {
       if (!parsed.ok) throw new Error(parsed.reason);
       const unit = parsed.value.units.find((item: any) => item.annotationId === secondId)!;
       const link = decoder.decode(raw.subarray(unit.spans.backlink.start, unit.spans.backlink.end));
-      edited = decoder.decode(raw).replace(link, link.replace("[返回原文]", "[External backlink must survive]"));
+      edited = decoder.decode(raw).replace(link, link.replace("[↩︎]", "[External backlink must survive]"));
       f.vault.bytes.set(notePath, encoder.encode(edited));
       return result;
     });
@@ -24097,7 +24097,7 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
         if (mode === "duplicate") edited += decoder.decode(raw.subarray(unit.start, unit.end));
         else {
           const link = decoder.decode(raw.subarray(unit.spans.backlink.start, unit.spans.backlink.end));
-          expect(link).toContain("[返回原文]"); edited = edited.replace(link, link.replace("[返回原文]", "[U7 foreign backlink label]"));
+          expect(link).toContain("[↩︎]"); edited = edited.replace(link, link.replace("[↩︎]", "[U7 foreign backlink label]"));
         }
         f.vault.bytes.set(notePath, encoder.encode(edited));
       }
@@ -28251,7 +28251,19 @@ describe("G4 reader menu and layout", () => {
   });
 });
 
+function expectedSelectionQuote(f: Awaited<ReturnType<typeof start>>, reader: any) {
+  const uri = `obsidian://ob-ebook-open?workspace=${f.plugin._v3WorkspaceId}&book=${reader._v3BookId}`
+    + `&position=${reader._v3BookDocument.source.sha256}.0.6.10`;
+  return `> Beta [↩︎](${uri})\n\n— “Full plugin fixture”`;
+}
+
 describe("G4 quote copy through original UI", () => {
+  function copiedQuoteParams(quote: string) {
+    const uri = new URL(quote.match(/obsidian:[^)]+/)![0]);
+    const params: Record<string, string> = { action: uri.hostname };
+    uri.searchParams.forEach((value, key) => { params[key] = value; });
+    return params;
+  }
   function clipboardPort(fail = false) {
     const write = vi.fn(async (_text: string) => { if (fail) throw Error("controlled clipboard rejection"); });
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: write } });
@@ -28313,7 +28325,7 @@ describe("G4 quote copy through original UI", () => {
     const owner = popout.window.document, input = owner.querySelector("input")!;
     const content = reader.contentEl as HTMLElement, parent = content.parentNode!, sibling = content.nextSibling;
     const main = clipboardPort(), mainFocus = document.createElement("input");
-    const expected = label === "Copy text" ? "Beta" : "> Beta\n\n— “Full plugin fixture”";
+    const expected = label === "Copy text" ? "Beta" : expectedSelectionQuote(f, reader);
     const primary = vi.fn(async (_text: string) => { throw Error("rejected in the reader"); });
     const fallback = vi.fn((command: string) => command === "copy"
       && (owner.activeElement as HTMLTextAreaElement).value === expected);
@@ -28331,7 +28343,7 @@ describe("G4 quote copy through original UI", () => {
       expect(main).not.toHaveBeenCalled();
       expect(primary).toHaveBeenCalledExactlyOnceWith(expected);
       await vi.waitFor(() => expect(fallback).toHaveBeenCalledExactlyOnceWith("copy"));
-      await vi.waitFor(() => expect(notices.at(-1)).toBe(label === "Copy text" ? "Copied" : "Quote copied ✓ — no return link is available"));
+      await vi.waitFor(() => expect(notices.at(-1)).toBe(label === "Copy text" ? "Copied" : "Quote copied for notes"));
       expect(document.activeElement === mainFocus).toBe(true); expect(owner.activeElement === input).toBe(true);
       expect(input.value).toBe("window draft");
       expect(document.querySelector(".obe-clipboard-fallback")).toBeNull();
@@ -28341,14 +28353,45 @@ describe("G4 quote copy through original UI", () => {
       parent.insertBefore(content, sibling); popout.window.close(); mainFocus.remove();
     }
   });
-  it.each([false, true])("G4 quote copy exports an unsaved selection from More without writes or a fabricated return link (mobile=%s)", async mobile => {
+  it.each([false, true])("G4 quote copy exports an unsaved selection from More with a working position link and no writes (mobile=%s)", async mobile => {
     const f = await start(mobile), reader = await importAndOpen(f), write = clipboardPort();
     await selectPassage(reader); await reader._v3PendingPositionSaves;
     const before = g4Bytes(f.vault); (await quoteAction(reader)).click();
     await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
-    expect(write.mock.calls[0][0]).toBe("> Beta\n\n— “Full plugin fixture”");
-    await vi.waitFor(() => expect(notices.at(-1)).toBe("Quote copied ✓ — no return link is available"));
+    expect(write.mock.calls[0][0]).toBe(expectedSelectionQuote(f, reader));
+    await vi.waitFor(() => expect(notices.at(-1)).toBe("Quote copied for notes"));
     expect(f.vault.books()[0].annotations).toHaveLength(0); expect(g4Bytes(f.vault)).toEqual(before); assertNoLegacy(f);
+    const params = copiedQuoteParams(write.mock.calls[0][0]);
+    const resolve = vi.spyOn(reader._v3Session, "resolveLocator");
+    f.plugin.protocolHandlers.get("ob-ebook-open")!(params);
+    await vi.waitFor(() => expect(reader._v3LayoutNavigation?.resolution?.status).toBe("exact"));
+    expect(resolve.mock.calls[0]?.[0]).toMatchObject({ kind: "epub-text", payload: {
+      range: { unit: "utf16", start: 6, end: 10 }, quote: { exact: "Beta" },
+    } });
+  });
+  it("G4 quote copy opens a closed book and rejects changed editions and invalid ranges", async () => {
+    const f = await start(false), reader = await importAndOpen(f), write = clipboardPort();
+    await selectPassage(reader); (await quoteAction(reader)).click();
+    await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
+    const params = copiedQuoteParams(write.mock.calls[0][0]);
+    const { openV3BookNoteBacklink } = await import("../src/v3-reader-orchestration.js");
+    const hash = reader._v3BookDocument.source.sha256;
+    const resolve = vi.spyOn(reader._v3Session, "resolveLocator");
+    await expect(openV3BookNoteBacklink(f.plugin, { ...params, position: "0".repeat(64) + ".0.6.10" }))
+      .resolves.toMatchObject({ status: "failed", reason: "source-changed" });
+    await expect(openV3BookNoteBacklink(f.plugin, { ...params, position: hash + ".0.6.99999" }))
+      .resolves.toMatchObject({ status: "failed", reason: "missing" });
+    expect(resolve).not.toHaveBeenCalled();
+    await reader.leaf.detach();
+    await expect(openV3BookNoteBacklink(f.plugin, params)).resolves.toMatchObject({ status: "exact",
+      resolution: { payload: { sectionIndex: 0, start: 6, end: 10 } } });
+    expect(f.vault.books()[0].annotations).toHaveLength(0);
+  });
+  it("G4 quote copy respects disabled backlinks for ordinary selections", async () => {
+    const f = await start(false), reader = await importAndOpen(f), write = clipboardPort();
+    f.plugin.settings.quoteBacklinks = false;
+    await selectPassage(reader); (await quoteAction(reader)).click();
+    await vi.waitFor(() => expect(write).toHaveBeenCalledExactlyOnceWith("> Beta\n\n— “Full plugin fixture”"));
   });
   it.each([false, true])("G4 quote copy preserves paragraphs through an existing custom template (mobile=%s)", async mobile => {
     const f = await start(mobile), reader = await importAndOpen(f,
@@ -28359,11 +28402,12 @@ describe("G4 quote copy through original UI", () => {
     const draft = quote.contentEl.querySelector<HTMLTextAreaElement>("textarea")!;
     const preview = quote.contentEl.querySelector('pre')!, source = quote.contentEl.querySelector('select')!;
     const linkLabel = quote.contentEl.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(linkLabel.placeholder).toBe("\u21a9\ufe0e");
     // With no draft, only the placeholder carries slot names, and each line maps to the actual preview.
     expect(draft.value).toBe("");
-    expect(draft.placeholder).toBe("> {text}\n\nNote:\n{comment}\n\n— “{book}”\n{link}");
+    expect(draft.placeholder).toBe("> {text} {link}\n\nNote:\n{comment}\n\n— “{book}”");
     const expand = (hint: string) => hint.replace("{text}", "This is an example passage.").replace("{comment}", "Example note")
-      .replace("{book}", "Example book").replace("{link}", "[Return to text](...)");
+      .replace("{book}", "Example book").replace("{link}", "[↩︎](...)");
     expect(preview.textContent).toBe(expand(draft.placeholder));
     const attach = quote.contentEl.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     attach.click(); expect(draft.placeholder).not.toContain("{link}"); expect(preview.textContent).toBe(expand(draft.placeholder));
@@ -28379,7 +28423,7 @@ describe("G4 quote copy through original UI", () => {
     linkLabel.value = "Example backlink"; linkLabel.dispatchEvent(new Event("input", { bubbles: true }));
     expect(preview.textContent).toBe("[Example backlink](...)");
     source.value = "temporary"; source.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(preview.textContent).toBe("");
+    expect(preview.textContent).toBe("[Example backlink](...)");
     draft.focus(); draft.value = "> {text}\n\n— {book}";
     draft.dispatchEvent(new Event("compositionend", { bubbles: true }));
     expect(quote.contentEl.querySelector('pre')?.textContent).toContain("— Example book");
@@ -28405,7 +28449,7 @@ describe("G4 quote copy through original UI", () => {
     const before = g4Bytes(f.vault), target = reader.pager.flow.querySelector("strong") as HTMLElement;
     target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 180, clientY: 70 }));
     const menu = menus.at(-1); expect(menu).toBeDefined(); action(menu!.element, "Copy as quote", false).click();
-    await vi.waitFor(() => expect(write).toHaveBeenCalledOnce()); expect(write.mock.calls[0][0]).toBe("> Beta\n\n— “Full plugin fixture”");
+    await vi.waitFor(() => expect(write).toHaveBeenCalledOnce()); expect(write.mock.calls[0][0]).toBe(expectedSelectionQuote(f, reader));
     expect(f.vault.books()[0].annotations).toHaveLength(0); expect(g4Bytes(f.vault)).toEqual(before); assertNoLegacy(f);
   });
   it.each([false, true])("G4 quote copy includes the existing note once and its exact stable return link (mobile=%s)", async mobile => {
@@ -28422,7 +28466,7 @@ describe("G4 quote copy through original UI", () => {
     expect(link.ok).toBe(true); if (!link.ok) throw Error(link.reason);
     const chapter = entry.sectionPath.join(" / "), before = g4Bytes(f.vault); (await quoteAction(reader)).click();
     await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
-    expect(write.mock.calls[0][0]).toBe(`> Beta\n\nNote:\n${note}\n\n— “Full plugin fixture”${chapter ? ` · ${chapter}` : ""}\n[Return to text](${link.value})`);
+    expect(write.mock.calls[0][0]).toBe(`> Beta [↩︎](${link.value})\n\nNote:\n${note}\n\n— “Full plugin fixture”${chapter ? ` · ${chapter}` : ""}`);
     await vi.waitFor(() => expect(notices.at(-1)).toBe("Quote copied for notes"));
     expect(f.vault.books()[0].annotations).toHaveLength(1); expect(g4Bytes(f.vault)).toEqual(before); assertNoLegacy(f);
   });
@@ -33019,18 +33063,18 @@ describe("P0 BookNotes new Markdown format", () => {
       expect(note.parsed.units).toHaveLength(1); expect(unit.annotationId).toBe(id); expect(unit.noteMarkdown).toBe(body);
       expect(f.vault.books()[0].annotations[0].sectionPath).toEqual([chapter]);
       const raw = decoder.decode(note.bytes.subarray(unit.start, unit.end));
-      expect(raw).toMatch(/^<!-- ob-ebook:annotation:start[^\n]+-->\n> Beta\n/);
+      expect(raw).toMatch(/^<!-- ob-ebook:annotation:start[^\n]+-->\n> Beta \[↩︎\]\([^\n]+\)\n\n/);
       expect(raw).toContain(`\n### ${heading}\n\n${body}`);
-      const link = raw.indexOf("\n[返回原文](obsidian://ob-ebook-open?"), slot = raw.indexOf("<!-- ob-ebook:note:start");
+      const link = raw.indexOf(" [↩︎](obsidian://ob-ebook-open?"), slot = raw.indexOf("<!-- ob-ebook:note:start");
       const footer = decoder.decode(note.bytes.subarray(unit.spans.footer.start, unit.spans.footer.end));
       const stamp = new Date(f.vault.books()[0].annotations[0].createdAt).toISOString().slice(0, 16).replace("T", " ") + " UTC";
       expect(footer.replace(/\\/g, "")).toBe(`*${chapter} · ${stamp}*\n`);
       const initialUnit = initial.parsed.units[0];
       expect(footer).toBe(decoder.decode(initial.bytes.subarray(initialUnit.spans.footer.start, initialUnit.spans.footer.end)));
-      expect(slot).toBeGreaterThan(raw.indexOf("> Beta")); expect(link).toBeGreaterThan(raw.indexOf(footer));
+      expect(link).toBeGreaterThan(raw.indexOf("> Beta")); expect(slot).toBeGreaterThan(link);
       expect(raw.indexOf(footer)).toBeGreaterThan(raw.indexOf("<!-- ob-ebook:note:end"));
       expect(raw.match(/obsidian:\/\/ob-ebook-open\?/g)).toHaveLength(1);
-      expect(raw).toMatch(/\n\n\[返回原文\]\([^\n]+\)\n\n---\n<!-- ob-ebook:annotation:end/);
+      expect(raw).toContain(`${footer}\n---\n<!-- ob-ebook:annotation:end`);
       expect(note.text).toContain("\n# Full plugin fixture\n");
       expect(note.text.match(/^---$/gm)).toHaveLength(3);
       assetCopies.assert(); assertNoLegacy(f);
@@ -33132,7 +33176,7 @@ describe("P0 BookNotes new Markdown format", () => {
     await vi.waitFor(() => expect(f.vault.markdown()[0]).not.toContain("Keep this note until an explicit decision."));
     const withoutNote = await parsedNote(f, reader);
     expect(withoutNote.parsed.units).toHaveLength(1); expect(withoutNote.parsed.units[0].noteMarkdown).toBeNull();
-    expect(withoutNote.text).toContain("[返回原文]"); expect(withoutNote.text).toContain(free);
+    expect(withoutNote.text).toContain("[↩︎]"); expect(withoutNote.text).toContain(free);
     expect(withoutNote.text.match(/^---$/gm)).toHaveLength(3); expect(f.vault.books()[0].annotations).toHaveLength(1);
     await writeEnglishNote(reader, "Explicit combined removal only.");
     await openStoredControls(reader); chooseRemoval(reader, "Remove highlight and note");
@@ -33175,7 +33219,7 @@ describe("P0 BookNotes new Markdown format", () => {
     expect(editedUnit.noteMarkdown).toBe(editedBody);
     expect(edited.bytes.subarray(edited.bytes.length - free.length)).toEqual(free);
     const rawUnit = decoder.decode(edited.bytes.subarray(editedUnit.start, editedUnit.end));
-    const backlink = rawUnit.match(/\[返回原文\]\((obsidian:\/\/ob-ebook-open\?[^\s)]+)\)/)?.[1];
+    const backlink = rawUnit.match(/\[↩︎\]\((obsidian:\/\/ob-ebook-open\?[^\s)]+)\)/)?.[1];
     expect(backlink).toBeDefined();
     if (!backlink) throw new Error("The managed Markdown unit did not produce its same-workspace backlink");
     const query = new URLSearchParams(backlink.slice(backlink.indexOf("?") + 1));
@@ -40687,7 +40731,7 @@ describe("S3 registered contracts", () => {
     const fallback = vi.fn(() => {
       const field = document.activeElement as HTMLTextAreaElement;
       expect(field).toBeInstanceOf(HTMLTextAreaElement);
-      expect(field.value).toBe("> Beta\n\n— “Full plugin fixture”");
+      expect(field.value).toBe(expectedSelectionQuote(f, reader));
       expect(field.getAttribute("aria-hidden")).toBe("true");
       return true;
     });
@@ -40697,8 +40741,8 @@ describe("S3 registered contracts", () => {
     const before = g4Bytes(f.vault);
     try {
       copy.click();
-      await vi.waitFor(() => expect(notices.at(-1)).toBe("Quote copied ✓ — no return link is available"));
-      expect(write).toHaveBeenCalledExactlyOnceWith("> Beta\n\n— “Full plugin fixture”");
+      await vi.waitFor(() => expect(notices.at(-1)).toBe("Quote copied for notes"));
+      expect(write).toHaveBeenCalledExactlyOnceWith(expectedSelectionQuote(f, reader));
       expect(fallback).toHaveBeenCalledExactlyOnceWith("copy");
       expect(document.querySelector("textarea.obe-offscreen, textarea.obe-clipboard-fallback")).toBeNull();
       expect(document.activeElement).toBe(input);

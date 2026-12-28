@@ -18,7 +18,8 @@ import { setSdkIcon } from "./helpers/obsidian-icons";
 import { validateReaderSelection } from "../src/selection-highlight";
 import { captureV3Selection, renderG2Content } from "../src/data/g2-content-renderer";
 import { applyEpubPresentation } from "../src/epub-presentation";
-import { layoutDefaultV3Quote } from "../src/v3-default-quote";
+import { createQuoteBacklinkV3 } from "../src/data/book-note-backlink-v3";
+import { DEFAULT_QUOTE_BACKLINK, layoutDefaultV3Quote } from "../src/v3-default-quote";
 import { readReaderPreferences } from "../src/reader-settings";
 import { createV3CompositionInput } from "../src/data/v3-composition-input";
 import { V3ReaderSession } from "../src/data/reader-session";
@@ -327,7 +328,7 @@ function uiFunctions(realModal = false, mobile = false, android = false) {
     requestV3ReaderClose: vi.fn(async () => false),
     closeOwnedV3ReaderHost: vi.fn(),
     openV3ReaderHost: vi.fn(async () => undefined),
-    layoutDefaultV3Quote, createBookNoteBacklinkV3: () => ({ ok: false }), V3_VIEW_TYPE: "ob-ebook-reader", Modal: noteImplementations.Modal,
+    DEFAULT_QUOTE_BACKLINK, layoutDefaultV3Quote, createQuoteBacklinkV3, createBookNoteBacklinkV3: () => ({ ok: false }), V3_VIEW_TYPE: "ob-ebook-reader", Modal: noteImplementations.Modal,
     V3ReaderNoteSheet: noteImplementations.NoteSheet, TranslateModal: class { open() {} },
     setIcon: setSdkIcon, CSS: { escape: (s: string) => s }, clearNativeReaderSelection: (r: any) => r.areaEl.ownerDocument.getSelection().removeAllRanges(), captureV3Selection, readingStateCopyProtectionDetail, readerDataCommandForIntent, EPUB_TEXT_NORMALIZATION, buildSectionTextMap, epubTextFragments: anchor.epubTextFragments,
     scheduleV3ReadingPositionSave: vi.fn(), clearFoundIn: vi.fn(), markFoundIn: vi.fn(), buildV3ReaderTocPanel: vi.fn(), updateV3ReaderPageUI: vi.fn(), jumpV3ReaderSection: vi.fn(), validateReaderSelection, paintSelectionOnView: vi.fn(), clearHighlightPointerGuard: vi.fn(),
