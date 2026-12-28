@@ -1823,7 +1823,7 @@ describe("V3 verified source-order insertion", () => {
       expect([...f.vault.files.keys()].some(key => key.endsWith("/notes/previous.md"))).toBe(true);
     } finally { end(); }
   });
-  it.each(["bad-capability", "count", "operation", "bytes", "source", "locator", "context", "failed", "throw", "unsupported", "cancelled"])("G4 batch proof does not fallback or mutate assets for %s", async mode => {
+  it.each(["bad-capability", "count", "operation", "bytes", "source", "locator", "nested-range", "context", "failed", "throw", "unsupported", "cancelled"])("G4 batch proof does not fallback or mutate assets for %s", async mode => {
     const f = await batchFixture(), before = f.vault.files.get(notePath)!, original = f.batch.getMockImplementation()!;
     if (mode === "bad-capability") f.publication.resolveSourceLocators = true as never;
     f.batch.mockImplementationOnce(async (request, ctx) => {
@@ -1834,11 +1834,18 @@ describe("V3 verified source-order insertion", () => {
       if (mode === "operation") return { ...result, operationId: "foreign-operation" };
       if (mode === "bytes") request.bytes.fill(0);
       if (mode === "source") request.source.sourceId = "foreign-source";
+      if (mode === "nested-range") {
+        const checked = validateEpubTextLocator(request.locators[0]);
+        if (!checked.ok) throw Error("invalid fixture locator");
+        checked.value.payload.range.end++;
+      }
       if (mode === "locator") request.locators[0].payload = { ...request.locators[0].payload, href: "foreign.xhtml" };
       if (mode === "context") ctx.generation++;
       return result;
     });
-    expect(await f.notes.patch(createCommand(otherAnnotationId), context())).toMatchObject({ ok: false });
+    const patched = await f.notes.patch(createCommand(otherAnnotationId), context());
+    expect(patched).toMatchObject({ ok: false });
+    if (mode === "nested-range") expect(patched).toMatchObject({ error: { code: "security-rejected" } });
     expect(f.publication.open).not.toHaveBeenCalled(); expectBytes(f.vault.files.get(notePath), before);
     expect(f.vault.calls.some(call => call.method === "activate" || call.method === "rename")).toBe(false);
   });

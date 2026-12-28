@@ -1,14 +1,7 @@
 import type { VaultAdapter, VaultChange } from "./adapter-contracts";
 import { createDomainError, errorResult, isResult, okResult, securityRejected, type OperationContext, type Result } from "./contracts";
 import { workspacePaths } from "./v3-paths";
-import { equalBytes } from "./source-bytes";
-
-// The SDK can supply bytes from a different Window. Use the intrinsic brand
-// check without consulting a foreign value's own toStringTag getter.
-const typedArrayPrototype: object = Object.getPrototypeOf(Uint8Array.prototype) as object;
-function isByteView(value: unknown) {
-  return ArrayBuffer.isView(value) && Reflect.get(typedArrayPrototype, Symbol.toStringTag, value) === "Uint8Array";
-}
+import { equalBytes, isByteView } from "./source-bytes";
 
 export interface WorkspaceWriteScope {
   readonly current: () => boolean;

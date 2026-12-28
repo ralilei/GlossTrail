@@ -315,6 +315,26 @@ describe("G4 one-shot PublicationService boundary", () => {
     else expect(result).toMatchObject({ ok: false, operationId: context.operationId, error: { code: "cancelled" } });
     expect(open).not.toHaveBeenCalled();
   });
+  it.each(["same", "tail", "wide"])("checks the complete EPUB view after source resolution (%s)", async mode => {
+    const input = request();
+    const archive = new Uint8Array(1024 * 1024 + 5);
+    input.bytes = archive.subarray(3, -1);
+    input.bytes[input.bytes.length - 1] = 9;
+    input.expectedByteSize = input.bytes.length;
+    const epub = adapter("epub", []);
+    epub.resolveSourceLocators = async (proof, ctx) => {
+      expect(proof.bytes.buffer).not.toBe(archive.buffer);
+      expect(proof.bytes.at(-1)).toBe(9);
+      if (mode === "tail") proof.bytes[proof.bytes.length - 1] = 0;
+      if (mode === "wide") proof.bytes = new Uint16Array(proof.bytes) as unknown as Uint8Array;
+      return okResult(ctx.operationId, [{ status: "missing", reason: "not-found" }]);
+    };
+    const service = createPublicationService("op", { adapters: [epub] });
+    if (!service.ok) throw Error("create failed");
+    const result = await service.value.resolveSourceLocators!(input, context);
+    expect(result).toMatchObject(mode === "same" ? { ok: true } : { ok: false, error: { code: "security-rejected" } });
+    expect(input.bytes.at(-1)).toBe(9);
+  });
   it("captures caller bytes, source, locators and context before an adapter await", async () => {
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; }), input = request(), ctx = { ...context };

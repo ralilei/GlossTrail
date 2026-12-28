@@ -17,6 +17,7 @@ import type {
   PublicationService,
 } from "./publication-contracts";
 import type { OperationContext, PublicationSourceRef } from "./contracts";
+import { equalBytes, isByteView } from "./source-bytes";
 
 export interface PublicationServiceOptions {
   adapters: readonly PublicationAdapter[];
@@ -102,8 +103,7 @@ export function createPublicationService(
     if (context.signal.aborted) return errorResult(context.operationId, createDomainError("cancelled"));
     const sourceError = validatePublicationSourceRef(request?.source);
     if (sourceError) return errorResult(context.operationId, sourceError);
-    if (request.source.format !== "epub" || !ArrayBuffer.isView(request.bytes)
-      || Object.prototype.toString.call(request.bytes) !== "[object Uint8Array]" || !request.bytes.length
+    if (request.source.format !== "epub" || !isByteView(request.bytes) || !request.bytes.length
       || !Number.isSafeInteger(request.expectedByteSize) || request.expectedByteSize < 1
       || typeof request.expectedSha256 !== "string" || !/^[a-fA-F0-9]{64}$/.test(request.expectedSha256)
       || !Array.isArray(request.locators)) {
@@ -115,17 +115,17 @@ export function createPublicationService(
         return errorResult(context.operationId, invalidInput("invalid one-shot EPUB proof locator"));
       }
     }
-    const captured = { source: { ...request.source }, bytes: Uint8Array.from(request.bytes),
+    const captured = { source: { ...request.source }, bytes: new Uint8Array(request.bytes),
       expectedSha256: request.expectedSha256, expectedByteSize: request.expectedByteSize,
       locators: structuredClone(request.locators) };
-    const input = { ...captured, source: { ...captured.source }, bytes: Uint8Array.from(captured.bytes), locators: structuredClone(captured.locators) };
+    const input = { ...captured, source: { ...captured.source }, bytes: captured.bytes.slice(), locators: structuredClone(captured.locators) };
     const callContext = { ...context };
     try {
       const result = await resolveSource(input, callContext);
       if (!isResult(result) || result.operationId !== context.operationId || callContext.operationId !== context.operationId
         || callContext.bookId !== context.bookId || callContext.generation !== context.generation || callContext.signal !== context.signal
         || JSON.stringify({ ...input, bytes: null }) !== JSON.stringify({ ...captured, bytes: null })
-        || input.bytes.length !== captured.bytes.length || input.bytes.some((byte, index) => byte !== captured.bytes[index])) {
+        || !isByteView(input.bytes) || !equalBytes(captured.bytes, input.bytes)) {
         return errorResult(context.operationId, securityRejected("one-shot EPUB adapter changed proof inputs or returned an invalid Result"));
       }
       // Cleanup failures remain failures even if the original view has since cancelled.

@@ -640,7 +640,8 @@ export function createV3BookNotes(dependencies: V3BookNotesDependencies): BookNo
       for (const annotation of orderedAnnotations) {
         const decoded = decodeEpubLocatorV3(annotation.locator);
         if (!decoded.ok) { unproved = true; break; }
-        locators.push(structuredClone(decoded.value));
+        // The decoder owns its payload. Only the request crosses the adapter boundary.
+        locators.push(decoded.value);
       }
       const request = {
         source: { sourceId: document.bookId, format: "epub" as const, relativePath: document.source.path },

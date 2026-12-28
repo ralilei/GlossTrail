@@ -1,7 +1,12 @@
 // source-bytes.ts
-const viewLength = Object.getOwnPropertyDescriptor(
-  Object.getPrototypeOf(Uint8Array.prototype), "length",
-);
+// The SDK can supply bytes from a different Window. Use the intrinsic brand
+// check without consulting a foreign value's own toStringTag getter.
+const typedArrayPrototype: object = Object.getPrototypeOf(Uint8Array.prototype) as object;
+const viewLength = Object.getOwnPropertyDescriptor(typedArrayPrototype, "length");
+
+export function isByteView(value: unknown) {
+  return ArrayBuffer.isView(value) && Reflect.get(typedArrayPrototype, Symbol.toStringTag, value) === "Uint8Array";
+}
 
 /** Compare complete views in place, including the last byte of a subarray. */
 export function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
