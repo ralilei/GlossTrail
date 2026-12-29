@@ -2709,6 +2709,13 @@ body .modal-container.obe-fullscreen-container,
 .obe-reader-v2 .obe-reader-menu-item:disabled { opacity:.4; cursor:default; }
 /* Keep the focus indicator inside the button. Limit focus paint to the
    hit box so a theme's outer glow cannot mark a neighbouring action. */
+.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action,
+.obe-reader-v2 .obe-reader-menu button,
+.obe-reader-v2 .obe-reader-menu-button {
+  /* Keep the stacking context stable when the focus mask changes. */
+  isolation: isolate;
+}
+
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:focus,
 .obe-reader-v2 .obe-reader-menu button:focus,
 .obe-reader-v2 .obe-reader-menu-button:focus {

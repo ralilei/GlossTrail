@@ -234,6 +234,22 @@ test("host focus shadows and forced backgrounds stay outside the reader's painte
       assert.equal(shot.glow, 0, selector);
       assert.ok(shot.ring > 80, selector + " must show a keyboard focus indicator");
     }
+    // Force style resolution after every change, without timing the machine.
+    // Moving focus between two stationary buttons must not relayout the page.
+    const session = await page.context().newCDPSession(page);
+    await session.send("Performance.enable");
+    const layouts = async () => (await session.send("Performance.getMetrics")).metrics
+      .find(metric => metric.name === "LayoutCount").value;
+    const before = await layouts();
+    await page.evaluate(() => {
+      for (let n = 0; n < 6; n++) {
+        const target = document.getElementById(n % 2 ? "trigger" : "action");
+        target.focus({ preventScroll: true });
+        if (document.activeElement !== target || !target.offsetHeight) throw new Error("Focus lost");
+      }
+    });
+    assert.equal(await layouts(), before);
+    await session.detach();
     // Prove this fixture actually exposes the conflicting theme without the mask.
     await page.addStyleTag({ content: "#trigger { mask-image:none; }" });
     assert.ok((await inspect()).glow > 100);
