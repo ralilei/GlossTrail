@@ -67,6 +67,30 @@ async function assertTouchable(node) {
   assert.equal(hit.match, true, "the rendered center must hit the control, not an occluder");
   assert.ok(hit.width >= 44 && hit.height >= 44, `${hit.width}x${hit.height} is smaller than 44px`);
 }
+it("distinguishes a focused vault search from its clear button on a tight, unclipped screen", async t => {
+  if (launchError) { t.skip("Chromium runtime unavailable"); return; }
+  const page = await mount();
+  try {
+    await control(page, "library-actions").tap();
+    await control(page, "import-from-vault").tap();
+    await page.setViewportSize({ width: 760, height: 205 });
+    await page.evaluate(() => window.changeVv(0, 205));
+    const panel = page.locator('.obe-library-native-host[data-library-panel="vault"][data-viewport-tight]:not([data-viewport-visual-clipped])');
+    await panel.waitFor({ timeout: 3000 });
+    const footer = panel.locator(".obe-home-library-vault-footer");
+    const search = control(page, "vault-search");
+    assert.equal(await footer.isVisible(), true);
+    await search.fill("Fixture");
+    assert.equal(await footer.isVisible(), false);
+    await control(page, "vault-clear-search").focus();
+    assert.equal(await footer.isVisible(), true);
+    await control(page, "vault-clear-search").press("Enter");
+    assert.equal(await footer.isVisible(), false);
+    await search.press("Enter");
+    assert.equal(await footer.isVisible(), true);
+  } finally { await page.close(); }
+});
+
 it("keeps landscape keyboard controls and list touchable whether or not the host already resized", async t => {
   if (launchError) { t.skip(String(launchError).split("\n").find(line => line.includes("error while loading")) || "Chromium runtime unavailable"); return; }
   const page = await mount();

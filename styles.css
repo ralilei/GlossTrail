@@ -284,9 +284,6 @@
   min-height: 100%;
   margin: 0;
   padding: 1.25rem var(--obe-reader-reading-inset);
-  columns: var(--obe-column-width, auto) var(--obe-columns, 1);
-  column-gap: var(--obe-reader-body-gap);
-  column-fill: auto;
   color: var(--obe-text);
   font-family: var(--obe-reader-font, Georgia, serif);
   font-size: var(--obe-reader-font-size, 1rem);
@@ -316,7 +313,6 @@
   width: min(100%, var(--obe-epub-content-width));
   height: auto;
   min-height: 100%;
-  columns: 1;
 }
 
 .obe-flow blockquote,
@@ -1495,12 +1491,10 @@
   display: block;
   overflow: visible;
   contain: none;
-  break-inside: auto;
 }
 
 .obe-flow p,
 .obe-flow li {
-  break-inside: auto;
   orphans: 1;
   widows: 1;
 }
@@ -3257,7 +3251,7 @@
 .obe-home-library-continue-card { flex:0 0 280px; min-block-size:6.25rem; }
 .obe-home-library-history-card { flex:0 0 248px; }
 :is(.obe-home-library-continue-card,.obe-home-library-history-card) {
-  display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; column-gap:2px;
+  display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; gap:0 2px;
   padding:4px; border-radius:10px; background:var(--obe-ui);
 }
 :is(.obe-home-library-continue-card,.obe-home-library-history-card) > button.obe-home-library-read-target {
@@ -3299,7 +3293,7 @@
 .obe-home-library-result-count { color:var(--obe-muted); font-size:12px; margin:8px 0; }
 .obe-home-library-candidate-intro { margin:0 0 12px; color:var(--obe-muted); font-size:13px; line-height:1.5; }
 .obe-home-library-candidates { border-block-start:1px solid var(--obe-border); }
-.obe-home-library-candidate { --candidate-indent:48px; position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; column-gap:8px; row-gap:2px; min-width:0; padding:12px 0; border-block-end:1px solid var(--obe-border); }
+.obe-home-library-candidate { --candidate-indent:48px; position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:2px 8px; min-width:0; padding:12px 0; border-block-end:1px solid var(--obe-border); }
 .obe-home-library-candidate-heading { display:flex; align-items:center; gap:10px; grid-column:1; min-width:0; }
 .obe-home-library-candidate-heading h2 { min-width:0; margin:0; font:600 15px/1.45 system-ui,sans-serif; overflow-wrap:anywhere; }
 .obe-home-library-candidate-mark { display:grid; place-items:center; flex:0 0 38px; align-self:flex-start; height:44px; border-radius:8px; background:var(--obe-ui); color:var(--obe-muted); }
@@ -3494,7 +3488,7 @@
 .obe-reader-v2 .obe-epub-presentation [data-obe-epub-align="justify"] { text-align:justify; }
 .obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image] { width:auto; height:auto; max-width:min(100%,var(--obe-epub-content-width)); object-fit:contain; }
 .obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="decorative"] { cursor:inherit; }
-.obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="inline"],.obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="decorative"],.obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="marker"] { display:inline; max-height:none; margin:0; vertical-align:baseline; break-inside:auto; page-break-inside:auto; -webkit-column-break-inside:auto; }
+.obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="inline"],.obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="decorative"],.obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="marker"] { display:inline; max-height:none; margin:0; vertical-align:baseline; }
 .obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="illustration"] { display:block; margin:8px auto; max-height:var(--obe-epub-captioned-page-height,var(--obe-epub-page-height)); }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="left"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="left"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="left"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="start"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="start"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="start"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"] { margin-inline-start:0; margin-inline-end:auto; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="right"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="right"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="right"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="end"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="end"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="end"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"] { margin-inline-start:auto; margin-inline-end:0; }
@@ -4249,7 +4243,8 @@
 .obe-home-library-surface[data-mobile="true"] .obe-home-library-vault-checkbox { min-height:44px; }
 .obe-home-library-surface[data-mobile="true"] .obe-home-library-vault-footer { padding-block-end:12px; }
 .obe-library-native-host[data-viewport-tight] .obe-home-library-vault-description,
-.obe-library-native-host[data-viewport-tight]:is([data-viewport-visual-clipped],:has(.obe-home-library-vault-search-input:focus)) .obe-home-library-vault-footer { display:none; }
+.obe-library-native-host[data-viewport-tight][data-viewport-visual-clipped] .obe-home-library-vault-footer,
+.obe-library-native-host[data-viewport-tight] .obe-home-library-vault-footer[data-search-focused] { display:none; }
 .obe-library-native-host[data-viewport-tight] .obe-home-library-vault-header { padding-block:4px; }
 .obe-library-native-host[data-viewport-tight] .obe-home-library-vault-search { margin-block:0 4px; }
 .obe-library-native-host[data-viewport-tight] .obe-home-library-search-panel { padding-block:4px; }
