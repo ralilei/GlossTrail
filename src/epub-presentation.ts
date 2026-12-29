@@ -510,6 +510,7 @@ export function renderEpubNodePresentation(
   element: HTMLElement,
   node: PublicationContentNode,
   inheritedLanguage = '',
+  parent?: HTMLElement,
 ): string {
   const presentation = readEpubNodePresentation(node);
   if (presentation === undefined) return inheritedLanguage;
@@ -540,6 +541,10 @@ export function renderEpubNodePresentation(
   if (kind !== undefined) {
     element.classList.add(`obe-epub-${kind}`);
     element.dataset.obeEpubKind = kind;
+    // Only a direct caption reserves space on the figure's page.
+    if (kind === 'caption' && parent?.classList.contains('obe-epub-figure')) {
+      parent.classList.add('obe-epub-captioned');
+    }
     if (element.localName === 'pre' || element.localName === 'table') {
       element.dataset.readerUiInteractive = '';
     }

@@ -17070,6 +17070,7 @@ async function confirmG4LegacyLibrary(reader: any, bookId: string, checkBeforeCl
   expect(reader._v3Status.textContent).toContain(bookId);
   const approve = reader.contentEl.querySelector("button.obe-reader-confirm-library");
   expect(approve?.textContent).toBe("Open in this library");
+  expect(approve.parentElement.classList.contains("obe-reader-library-prompt")).toBe(true);
   checkBeforeClick?.();
   approve.click();
 }
@@ -17179,6 +17180,7 @@ describe("V04 V3 saved Reader scopes", () => {
       await expectG4LayoutOwner(reader, fixture.bookId);
       await vi.waitFor(() => expect(saveLayout).toHaveBeenCalledOnce());
       const approved = { ...state, workspaceId: data.v3WorkspaceBinding.workspaceId };
+      expect(reader.contentEl.querySelector(".obe-reader-library-prompt")).toBeNull();
       expect(saveLayout.mock.results[0]?.value).toEqual(approved);
       expect(reader.getState()).toEqual(approved);
       await leaf.detach(); await vault.drainEvents();

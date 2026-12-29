@@ -2430,7 +2430,7 @@
   background:var(--obe-ui); color:var(--obe-text); box-shadow:0 4px 18px rgba(0,0,0,.2);
   font:13px/1.5 'Inter',system-ui,sans-serif; pointer-events:none; }
 .obe-reader-status[hidden] { display:none; }
-.obe-reader-status:has(> .obe-reader-confirm-library) {
+.obe-reader-status.obe-reader-library-prompt {
   pointer-events:auto; max-height:calc(100% - 84px - env(safe-area-inset-top, 0px)); overflow:auto;
 }
 .obe-reader-status .obe-reader-confirm-library {
@@ -3499,7 +3499,7 @@
 .obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="left"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="left"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="left"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="start"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="start"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="start"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"] { margin-inline-start:0; margin-inline-end:auto; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="right"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="right"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="right"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="end"] > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="end"] > a > img[data-obe-epub-image="illustration"],.obe-reader-v2 .obe-epub-presentation .obe-epub-figure[data-obe-epub-align="end"] > span[data-obe-ref] > img[data-obe-epub-image="illustration"] { margin-inline-start:auto; margin-inline-end:0; }
 .obe-reader-v2 .obe-epub-presentation[data-obe-epub-mode="pages"] { --obe-epub-image-height-budget:var(--obe-epub-page-height); }
-.obe-reader-v2 .obe-epub-presentation[data-obe-epub-mode="pages"] .obe-epub-figure:has(> .obe-epub-caption) {
+.obe-reader-v2 .obe-epub-presentation[data-obe-epub-mode="pages"] .obe-epub-figure.obe-epub-captioned {
   --obe-epub-captioned-page-height:max(1px,calc(var(--obe-epub-page-height) - 3em));
   --obe-epub-image-height-budget:var(--obe-epub-captioned-page-height);
 }

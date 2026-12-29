@@ -4372,6 +4372,7 @@ export function confirmV3SavedReaderLibrary(reader, bookId, workspaceId) {
   reader._v3StatusArgs = [];
   reader._v3StatusUntil = Infinity;
   status.empty();
+  status.classList.add("obe-reader-library-prompt");
   status.hidden = false;
   const message = status.createDiv();
   const confirm = status.createEl("button", { cls: "obe-reader-confirm-library" });
@@ -4734,6 +4735,7 @@ export function setV3ReaderStatus(reader, key, ...args) {
   const bufferedFailureKey = "Could not save changes; pending changes were kept";
   // A later ticket's ordinary progress must not erase an earlier recoverable failure.
   if (silentProgress && reader._v3StatusKey === bufferedFailureKey) return;
+  if (reader._v3LibraryPrompt) reader._v3Status.classList.remove("obe-reader-library-prompt");
   reader._v3LibraryPrompt = null;
   reader._v3StatusKey = key;
   reader._v3StatusArgs = args;
