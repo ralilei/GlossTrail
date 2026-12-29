@@ -9,7 +9,7 @@ import type { PublicationContentNode, PublicationContentSection } from "../src/d
 import { renderG2Content } from "../src/data/g2-content-renderer";
 import { EpubPublicationAdapter } from "../src/publication/epub-publication-adapter";
 import {
-  applyEpubPresentation, copyEpubNoteContent, epubElementLanguage, findEpubImageViewerTarget, findEpubNotePreviewTarget,
+  applyEpubPresentation, copyEpubNoteContent, epubElementLanguage, epubNoteRole, findEpubImageViewerTarget, findEpubNotePreviewTarget,
   isPrimaryEpubSpineItem, projectEpubPresentation, readEpubNodePresentation, renderEpubNodePresentation, safeEpubLanguage,
 } from "../src/epub-presentation";
 import { readReaderPreferences } from "../src/reader-settings";
@@ -35,6 +35,14 @@ async function addTestImage(zip: JSZip) {
 afterEach(() => { document.body.replaceChildren(); });
 
 describe("EPUB presentation metadata", () => {
+  it.each([
+    ["rearnote", "endnote"], ["rearnotes", "endnotes"], ["doc-endnote doc-endnotes", "endnotes"],
+    ["doc-endnotes footnote", "footnote"], ["footnote doc-noteref", "noteref"], ["commentary", undefined],
+  ])("preserves the precedence of publisher note roles for %s", (role, expected) => {
+    const el = document.createElement("span");
+    el.setAttribute("role", role!);
+    expect(epubNoteRole(el)).toBe(expected);
+  });
   it("recognizes real parser booleans and raw OPF linear values without removing auxiliary entries", () => {
     expect([true, "yes", undefined].map(isPrimaryEpubSpineItem)).toEqual([true, true, true]);
     expect([false, "no"].map(isPrimaryEpubSpineItem)).toEqual([false, false]);

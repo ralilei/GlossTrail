@@ -71,7 +71,7 @@ function renderNode(parent: HTMLElement, node: PublicationContentNode, session: 
       if (!isValidRasterUrl(node.src, session) || typeof node.alt !== "string") break;
       const hasWidth = node.width !== undefined, hasHeight = node.height !== undefined;
       if (hasWidth !== hasHeight || (hasWidth && !isTrustedRasterImageDimensions(node.width, node.height))) throw new Error("unsafe EPUB image dimensions");
-      const presentation = readEpubNodePresentation(node), image = createEl(session.doc, "img");
+      const presentation = readEpubNodePresentation(node), image = parent.appendChild(createEl(session.doc, "img"));
       if (hasWidth && hasHeight && presentation?.image === "illustration") {
         image.dataset.obeImageSize = "hinted";
         image.style.setProperty("--obe-epub-image-source-width", `${node.width}px`);
@@ -80,25 +80,23 @@ function renderNode(parent: HTMLElement, node: PublicationContentNode, session: 
       image.alt = node.alt;
       image.src = node.src;
       applyRuntimeTarget(image, node.targetToken, scope, session);
-      renderEpubNodePresentation(image, node, "", parent);
+      renderEpubNodePresentation(image, node);
       if (node.imageCfiPath !== undefined) {
-        const role = readEpubNodePresentation(node)?.image;
+        const role = presentation?.image;
         if (!isEpubImageCfiPath(node.imageCfiPath) || (role !== "inline" && role !== "illustration")) throw new Error("unsafe EPUB image position metadata");
         images.push({ element: image, cfiPath: node.imageCfiPath, src: node.src });
       }
-      parent.appendChild(image);
       return;
     }
     case "element": {
       if (!TAGS.has(node.tag) || !Array.isArray(node.children)) break;
-      const element: HTMLElement = createEl(session.doc, node.tag);
+      const element = parent.appendChild(createEl(session.doc, node.tag));
       applyRuntimeTarget(element, node.targetToken, scope, session);
-      const language = renderEpubNodePresentation(element, node, inheritedLanguage, parent);
+      const language = renderEpubNodePresentation(element, node, inheritedLanguage);
       applyContentReference(element, node.refToken, scope, session);
       for (const child of node.children as readonly PublicationContentNode[]) {
         renderNode(element, child, session, images, scope, depth + 1, language);
       }
-      parent.appendChild(element);
       return;
     }
   }

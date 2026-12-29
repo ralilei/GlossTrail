@@ -21,7 +21,15 @@ export interface EpubSectionPresentation {
 type PresentedNode = PublicationContentNode & { epubPresentation?: EpubNodePresentation };
 type PresentedSection = PublicationContentSection & { epubPresentation?: EpubSectionPresentation };
 const KINDS = ["figure", "caption", "verse", "code", "table", "deleted", "chapter-lead", "epigraph", "note-marker"];
-const NOTES = ["noteref", "footnote", "endnote", "endnotes"];
+// First match wins if a publisher supplies conflicting epub:type and role values.
+const NOTE_TOKENS = [
+  ['noteref', 'doc-noteref'],
+  ['footnote', 'doc-footnote'],
+  ['endnotes', 'rearnotes', 'doc-endnotes'],
+  ['endnote', 'rearnote', 'doc-endnote'],
+] as const;
+const NOTES = NOTE_TOKENS.map(group => group[0]);
+const EPUB_PRESENTATION_SPANS = new Set(['figure', 'figcaption', 's', 'del']);
 const IMAGES = ["inline", "illustration", "marker", "decorative"];
 const ALIGNMENTS = ["left", "center", "right", "start", "end", "justify"];
 const IMAGE_ALIGNMENTS = ["left", "center", "right", "start", "end"];
@@ -86,13 +94,9 @@ function epubSemanticTokens(element: Element): readonly string[] {
 }
 
 function epubNoteFromTokens(tokens: readonly string[]): EpubNodePresentation['note'] {
-  if (tokens.includes('noteref') || tokens.includes('doc-noteref')) return 'noteref';
-  if (tokens.includes('footnote') || tokens.includes('doc-footnote')) return 'footnote';
-  if (tokens.includes('endnotes') || tokens.includes('rearnotes') || tokens.includes('doc-endnotes')) {
-    return 'endnotes';
-  }
-  if (tokens.includes('endnote') || tokens.includes('rearnote') || tokens.includes('doc-endnote')) {
-    return 'endnote';
+  if (!tokens.length) return undefined;
+  for (const group of NOTE_TOKENS) {
+    for (const token of group) if (tokens.includes(token)) return group[0];
   }
   return undefined;
 }
@@ -115,7 +119,7 @@ function epubTag(element: Element): string {
 
 export function needsEpubPresentationSpan(element: Element): boolean {
   const tag = epubTag(element);
-  if (tag === 'figure' || tag === 'figcaption' || tag === 's' || tag === 'del') return true;
+  if (EPUB_PRESENTATION_SPANS.has(tag)) return true;
   const tokens = epubSemanticTokens(element);
   return epubNoteFromTokens(tokens) !== undefined || isEpubVerse(tokens) || isEpubEpigraph(tokens);
 }
@@ -510,7 +514,6 @@ export function renderEpubNodePresentation(
   element: HTMLElement,
   node: PublicationContentNode,
   inheritedLanguage = '',
-  parent?: HTMLElement,
 ): string {
   const presentation = readEpubNodePresentation(node);
   if (presentation === undefined) return inheritedLanguage;
@@ -542,8 +545,8 @@ export function renderEpubNodePresentation(
     element.classList.add(`obe-epub-${kind}`);
     element.dataset.obeEpubKind = kind;
     // Only a direct caption reserves space on the figure's page.
-    if (kind === 'caption' && parent?.classList.contains('obe-epub-figure')) {
-      parent.classList.add('obe-epub-captioned');
+    if (kind === 'caption' && element.parentElement?.classList.contains('obe-epub-figure')) {
+      element.parentElement.classList.add('obe-epub-captioned');
     }
     if (element.localName === 'pre' || element.localName === 'table') {
       element.dataset.readerUiInteractive = '';
