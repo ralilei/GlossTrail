@@ -223,7 +223,7 @@ export function retirementDiskVault(options: RetirementDiskVaultOptions = {}) {
   const view = { require(id: string) {
     state.moduleLoads.push(id);
     if (id === "node:path") return nodePath;
-    if (id === "node:fs/promises") return { ...fsPromises, lstat: async (path: string, options: { bigint: true }) => {
+    if (id === "node:fs") return { promises: { ...fsPromises, lstat: async (path: string, options: { bigint: true }) => {
       await state.beforeDirectoryStat?.(nodePath.relative(base, path));
       return fsPromises.lstat(path, options);
     }, rmdir: async (path: string, ...args: unknown[]) => {
@@ -234,7 +234,7 @@ export function retirementDiskVault(options: RetirementDiskVaultOptions = {}) {
       if (state.nativeRmdirError !== undefined) throw state.nativeRmdirError;
       await fsPromises.rmdir(path);
       state.afterNativeRmdir?.(relative);
-    } };
+    } } };
     throw new Error(`unexpected native module: ${id}`);
   } } as unknown as Window;
   const adapter = new ObsidianVaultAdapter(host as unknown as Vault,

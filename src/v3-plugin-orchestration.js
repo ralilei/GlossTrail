@@ -1,4 +1,4 @@
-import { createEl } from "./document-elements";
+import { createEl, createFragment } from "./document-elements";
 import { isComposingKey } from "./keyboard-composition";
 import { setModalTitle } from "./modal-title";
 import { sameMarkerBytes, sameStagingEntries, folderIndexGap } from "./data/workspace-index-comparison";
@@ -4844,7 +4844,7 @@ export function mountV3SettingsLibrary(tab, root, isCurrent) {
         if (usable) {
           const path = createEl(position.ownerDocument, "span"); path.className = "obe-v3-settings-workspace-path";
           path.textContent = binding.root;
-          const description = position.ownerDocument.createDocumentFragment(); description.append(path);
+          const description = createFragment(position.ownerDocument); description.append(path);
           location.setDesc(description);
         } else location.setDesc(uiText("No reading library is associated yet."));
         location.addButton(button => {

@@ -18,9 +18,9 @@ function skipIfBrowserUnavailable(testContext) {
   return true;
 }
 
-function shell(screen, rowCount = 1, mobile = true, busy = false) {
+function shell(screen, rowCount = 1, mobile = true, busy = false, noteInSecondRow = false) {
   const rows = Array.from({ length: rowCount }, (_, index) => `<p>Review item ${index + 1}: a long enough detail to exercise the bounded panel body.</p>`).join('');
-  const catalogRows = Array.from({ length: rowCount }, (_, index) => `<div class="obe-v3-asset-import-book"><label class="obe-v3-preserve-choice obe-v3-asset-import-book-label"><input type="checkbox"><span>Book ${index + 1}</span></label><div class="obe-v3-asset-import-book-status">Available to restore</div></div>`).join('');
+  const catalogRows = Array.from({ length: rowCount }, (_, index) => `<div class="obe-v3-asset-import-book${noteInSecondRow && index === 1 ? "" : " obe-v3-asset-import-book-without-note"}"><label class="obe-v3-preserve-choice obe-v3-asset-import-book-label"><input type="checkbox"><span>Book ${index + 1}</span></label><div class="obe-v3-asset-import-book-status">Available to restore</div>${noteInSecondRow && index === 1 ? '<button class="obe-v3-asset-import-note-action">Open note</button>' : ''}</div>`).join('');
   const confirmRows = ['Source', 'Backup contents', 'Target folder', 'Workspace association'].map(label => `<div class="obe-v3-restore-confirm-row"><dt>${label}</dt><dd>Verified restore information</dd></div>`).join('');
   const catalog = `<section class="obe-v3-restore-card"><details class="obe-v3-backup-source-picker"><summary>Selected backup source</summary></details>
     <div class="obe-v3-backup-catalog-summary"><div class="obe-v3-restore-selection"><div class="obe-v3-backup-catalog-line"><strong>test-library.zip</strong><span>Full backup · ${rowCount} books</span></div><details class="obe-v3-backup-technical-details"><summary>Technical details</summary></details></div></div>
@@ -69,12 +69,24 @@ function shell(screen, rowCount = 1, mobile = true, busy = false) {
     </div>`;
 }
 
-async function open(width, height, screen, rows = 1, busy = false) {
+async function open(width, height, screen, rows = 1, busy = false, noteInSecondRow = false) {
   const page = await browser.newPage({ viewport: { width, height }, isMobile: width <= 430, hasTouch: width <= 430 });
-  await page.setContent(shell(screen, rows, width <= 430, busy));
+  await page.setContent(shell(screen, rows, width <= 430, busy, noteInSecondRow));
   await page.evaluate(() => { window.__toolbarClicks = 0; document.querySelector('#toolbar').addEventListener('click', () => window.__toolbarClicks++); });
   return page;
 }
+
+it('only puts the catalog status beside the title when there is room and no note action', async t => {
+  if (skipIfBrowserUnavailable(t)) return;
+  for (const [width, expectedColumns] of [[900, ['2', '1']], [390, ['1', '1']]]) {
+    const page = await open(width, 800, 'catalog', 2, false, true);
+    try {
+      const columns = await page.locator('.obe-v3-asset-import-book-status').evaluateAll(statuses =>
+        statuses.map(status => getComputedStyle(status).gridColumn));
+      assert.deepEqual(columns, expectedColumns, `viewport width ${width}`);
+    } finally { await page.close(); }
+  }
+});
 
 it('keeps the native mobile sheet short for the backup start and blocks the host toolbar', async t => {
   if (skipIfBrowserUnavailable(t)) return;

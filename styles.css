@@ -1006,8 +1006,30 @@
   }
 }
 
-/* Classes used by the reader action, modal, and host surfaces. */
-.obe-hidden {
+/* Hidden plugin UI must stay out of layout and navigation even when a host theme sets its display. */
+.obe-hidden,
+.obe-home-library[hidden],
+.obe-initialization [hidden],
+.obe-reader-loading [hidden],
+.obe-v3-backup-restore [hidden],
+:is(.obe-home-library, .obe-home-library-surface) [hidden],
+.obe-reader-settings-overlay[hidden],
+.obe-epub-note-overlay[hidden],
+.obe-reader-settings [hidden],
+.obe-epub-note-preview [hidden],
+.obe-epub-image-viewer[hidden],
+.obe-epub-image-viewer [hidden],
+.obe-v3-backup-settings-slot[hidden],
+.obe-reading-stats-overlay[hidden],
+.obe-reading-stats-native-content[hidden],
+.obe-reading-stats [hidden],
+.obe-local-stats-settings [hidden],
+.obe-v3-plugin-settings-row[hidden],
+.obe-v3-mobile-translation-target[hidden],
+.obe-g2-dialog [hidden],
+.obe-g2-record-import-confirmation[hidden],
+.obe-home-library-search-field > [hidden],
+.obe-home-library-vault-search > [hidden] {
   display: none !important;
 }
 
@@ -1429,7 +1451,14 @@
   }
 }
 
-/* ── Obsidian-native base reader, library & settings surface rules (clean-room) ─ */
+/* Full-bleed reader surfaces own their insets even in themes with modal padding. */
+.obe-view,
+.modal-container.obe-fullscreen-container,
+.modal.obe-fullscreen-modal,
+.modal.obe-fullscreen-modal.obe-v3-reader-modal > .obe-fullscreen-content.obe-reader-v2 {
+  margin: 0 !important;
+  padding: 0 !important;
+}
 .obe-view {
   display: flex;
   flex-direction: column;
@@ -1437,8 +1466,6 @@
   block-size: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  margin: 0 !important;
-  padding: 0 !important;
   background: var(--obe-ui, var(--background-secondary));
   color: var(--obe-text, var(--text-normal));
 }
@@ -1526,8 +1553,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  margin: 0 !important;
-  padding: 0 !important;
   display: flex;
   align-items: stretch;
   justify-content: stretch;
@@ -1551,8 +1576,6 @@
   max-inline-size: none !important;
   max-block-size: none !important;
   overflow: hidden;
-  margin: 0 !important;
-  padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
@@ -2147,7 +2170,6 @@
 .obe-initialization.obe-initialization-failure { padding:24px; text-align:start; }
 .obe-initialization pre { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; }
 .obe-initialization label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-height:44px; }
-.obe-home-library[hidden] { display:none!important; }
 .obe-home-library-recovery,.obe-initialization-modal .modal-content { container-type:inline-size; }
 .obe-initialization-path { flex:1 1 16rem; min-width:0; max-width:100%; min-height:44px; }
 .obe-initialization-sample-process { display:flex; flex-direction:column; gap:12px; min-width:0; }
@@ -2170,7 +2192,6 @@
 .obe-initialization .obe-initialization-empty-create:hover:not(:disabled) { color:var(--text-normal); }
 .obe-initialization .obe-initialization-empty-create:focus-visible { outline:2px solid var(--interactive-accent); outline-offset:2px; }
 .obe-initialization .obe-initialization-sample { display:flex; flex-direction:column; gap:4px; min-width:0; }
-.obe-initialization [hidden] { display:none!important; }
 .obe-initialization-alternatives { min-width:0; }
 .obe-initialization-alternatives > button,.obe-initialization-empty-create { max-width:100%; overflow-wrap:anywhere; }
 .obe-initialization-sample-description { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:start; gap:10px; min-width:0; }
@@ -2330,9 +2351,7 @@
 /* Color selection uses the checked dot as its only persistent selection marker.
    A focused color may still show the short active tint, but must not keep a
    second default focus shadow around an unselected color. */
-.obe-hl-mobile-panel-colors .obe-hl-mobile-color-option {
-  background:transparent!important;
-}
+.obe-hl-mobile-panel-colors .obe-hl-mobile-color-option,
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:not(.is-checked):hover:not(:active) {
   background:transparent!important;
 }
@@ -2478,7 +2497,7 @@
 .modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-header,
 .modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-title { display:none !important; }
 .modal.obe-fullscreen-modal.obe-v3-reader-modal > .obe-fullscreen-content.obe-reader-v2 {
-  position:absolute; inset:0; margin:0 !important; padding:0 !important; border:0;
+  position:absolute; inset:0; border:0;
   width:auto; min-width:0; max-width:none; height:auto; min-height:0; max-height:none; box-sizing:border-box;
 }
 /* Opening is an opaque sibling; the paper keeps its layout for pagination and locators. */
@@ -2496,7 +2515,6 @@
 }
 /* Transform the whole mobile loading surface, not only its animated spinner. */
 .modal.obe-v3-reader-modal > .obe-reader-loading { transform:translateZ(0); }
-.obe-reader-loading [hidden] { display:none !important; }
 .obe-reader-loading-card {
   width:100%; max-height:100%; box-sizing:border-box; padding:8px;
   display:flex; flex-direction:column; align-items:center; gap:16px; overflow-y:auto; overscroll-behavior:contain;
@@ -2775,14 +2793,14 @@
 .obe-reader-v2 .obe-reader-menu-item[aria-checked="true"] > svg { color:var(--obe-accent); }
 .obe-reader-v2 .obe-reader-menu-item:disabled { opacity:.4; cursor:default; }
 /* The host's button focus shadow must not look like an extra selected menu row. */
-.obe-reader-v2 .obe-reader-menu button:focus {
+.obe-reader-v2 .obe-reader-menu button:focus,
+.obe-reader-v2 .obe-reader-menu-button:focus {
   box-shadow:none !important; outline:none; transform:none;
 }
 .obe-reader-v2 .obe-reader-menu[data-reader-menu-input="keyboard"] button:focus-visible {
   outline-width:2px; outline-style:solid; outline-color:var(--obe-accent); outline-offset:-3px;
 }
 .obe-reader-v2 .obe-reader-menu[data-reader-menu-input="pointer"] button:focus-visible { outline:none; }
-.obe-reader-v2 .obe-reader-menu-button:focus { box-shadow:none !important; outline:none; transform:none; }
 .obe-reader-v2 .obe-reader-menu-button[data-reader-menu-input="keyboard"]:focus-visible {
   outline-width:2px; outline-style:solid; outline-color:var(--obe-accent); outline-offset:3px;
 }
@@ -3136,7 +3154,6 @@
 .obe-v3-backup-restore label { display:flex; flex-direction:column; gap:5px; min-width:0; }
 .obe-v3-backup-restore select,.obe-v3-backup-restore input[type="text"] { width:100%; max-width:100%; min-width:0; }
 .obe-v3-backup-restore button { min-height:44px; height:auto; white-space:normal; overflow-wrap:anywhere; }
-.obe-v3-backup-restore [hidden] { display:none !important; }
 .obe-v3-backup-options,.obe-v3-backup-advanced,.obe-v3-preservation-options { display:flex; flex-direction:column; gap:9px; min-width:0; }
 .obe-v3-backup-restore .obe-v3-preserve-choice { flex-direction:row; align-items:flex-start; gap:8px; min-height:44px; }
 .obe-v3-preserve-choice input { flex:none; margin-top:4px; }
@@ -3204,8 +3221,6 @@
   overflow:hidden; background:var(--obe-bg); color:var(--obe-text); font-family:system-ui,sans-serif;
 }
 :is(.obe-home-library,.obe-home-library-surface) *, .obe-reader-settings *, .obe-epub-note-preview * { box-sizing:border-box; }
-:is(.obe-home-library,.obe-home-library-surface) [hidden],.obe-reader-settings-overlay[hidden],.obe-epub-note-overlay[hidden],
-.obe-reader-settings [hidden],.obe-epub-note-preview [hidden] { display:none!important; }
 .obe-home-library-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; }
 .obe-home-library-page { width:100%; max-width:1184px; min-width:0; margin:0 auto; padding:24px 32px 40px; }
 .obe-home-library-header { display:flex; align-items:center; gap:8px; min-height:52px; margin-bottom:20px; }
@@ -3549,7 +3564,6 @@
 .obe-reader-v2 .obe-epub-presentation[data-obe-epub-mode="pages"] img.obe-epub-visible-raster { transform:translateZ(0); }
 
 .obe-epub-image-viewer { position:absolute; inset:0; z-index:40; background:transparent; color:var(--obe-text,var(--text-normal)); font:14px/1.5 system-ui,sans-serif; }
-.obe-epub-image-viewer[hidden],.obe-epub-image-viewer [hidden] { display:none!important; }
 /* The image fills its Reader root, not the host window; only floating tools reserve safe chrome space. */
 .obe-epub-image-panel {
   position:absolute; inset:0; min-width:0; min-height:0; box-sizing:border-box; overflow:hidden;
@@ -3619,7 +3633,6 @@
 .obe-v3-backup-modal.obe-g2-lifecycle-modal .obe-v3-backup-heading,
 .obe-v3-backup-modal.obe-g2-lifecycle-modal .obe-v3-backup-back { display:none; }
 .obe-v3-backup-modal .obe-g2-sheet-close { min-width:44px; min-height:44px; }
-.obe-v3-backup-settings-slot[hidden] { display:none!important; }
 .obe-v3-backup-restore[data-obe-backup-presentation="embedded"] { height:min(720px,75vh); max-height:calc(100vh - 120px); min-height:min(440px,75vh); margin-block:12px 20px; overflow:hidden; border:1px solid var(--obe-border,var(--background-modifier-border)); border-radius:12px; }
 .obe-v3-backup-restore[data-obe-backup-presentation="embedded"] .obe-v3-backup-header { padding:16px 24px 10px; }
 .obe-v3-backup-restore[data-obe-backup-presentation="embedded"] .obe-v3-backup-body { flex-basis:0; }
@@ -3717,10 +3730,10 @@
 .obe-v3-asset-import-selection { gap:0; }
 .obe-v3-backup-restore .obe-v3-asset-import-book { gap:2px 8px; padding:4px 0; }
 @container obe-backup (min-width:480px) {
-  .obe-v3-backup-restore[data-obe-backup-screen="catalog"] .obe-v3-asset-import-book:not(:has(> .obe-v3-asset-import-note-action)) {
+  .obe-v3-backup-restore[data-obe-backup-screen="catalog"] .obe-v3-asset-import-book.obe-v3-asset-import-book-without-note {
     grid-template-columns:minmax(0,1fr) fit-content(40%);
   }
-  .obe-v3-backup-restore[data-obe-backup-screen="catalog"] .obe-v3-asset-import-book:not(:has(> .obe-v3-asset-import-note-action)) > .obe-v3-asset-import-book-status {
+  .obe-v3-backup-restore[data-obe-backup-screen="catalog"] .obe-v3-asset-import-book.obe-v3-asset-import-book-without-note > .obe-v3-asset-import-book-status {
     grid-column:2; grid-row:1; align-self:center;
   }
 }
@@ -3758,12 +3771,14 @@
   .obe-v3-backup-restore .obe-v3-backup-workflows { margin-bottom:4px; }
   .obe-v3-backup-footer { padding-block:8px max(8px,var(--obe-backup-footer-inset,env(safe-area-inset-bottom,0px))); }
 }
-@media (prefers-reduced-motion:reduce) { .obe-home-library *, .obe-reader-settings *, .obe-epub-note-preview * { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }
+@media (prefers-reduced-motion:reduce) {
+  .obe-home-library *, .obe-reader-settings *, .obe-epub-note-preview * { scroll-behavior:auto!important; }
+  .obe-home-library *, .obe-reader-settings *, .obe-epub-note-preview *, .obe-reading-stats * { transition:none!important; animation:none!important; }
+}
 
 /* Reading goals share the host's theme and native viewport/safe-area policy. */
 .obe-reading-stats { font-family:system-ui,sans-serif; color:var(--obe-text,var(--text-normal)); }
 .obe-reading-stats-overlay { position:absolute; inset:0; z-index:40; background:rgba(0,0,0,.12); }
-.obe-reading-stats-overlay[hidden],.obe-reading-stats-native-content[hidden],.obe-reading-stats [hidden] { display:none!important; }
 .obe-library-native-host[data-library-panel="stats"] { --obe-library-modal-width:460px; }
 .obe-reading-stats-native-content,.obe-reading-stats-native-content .obe-reading-stats { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
 .obe-reading-stats.obe-reader-sheet { position:absolute; inset:auto 0 0; display:flex; flex-direction:column; width:100%; height:92%; max-height:calc(100% - var(--obe-reader-safe-top,0px)); min-height:0; overflow:hidden; border-radius:28px 28px 0 0; background:var(--obe-ui,var(--background-secondary)); }
@@ -3847,13 +3862,11 @@
 .obe-v3-cleanup-member { padding:6px 0; }
 .obe-v3-cleanup-member-path { display:block; font:12px/1.5 var(--font-monospace,monospace); white-space:pre-wrap; overflow-wrap:anywhere; }
 .obe-v3-cleanup-member-condition,.obe-v3-cleanup-preserved,.obe-v3-cleanup-members-unavailable { font-size:13px; line-height:1.5; color:var(--obe-muted,var(--text-muted)); }
-@media (prefers-reduced-motion:reduce) { .obe-reading-stats * { transition:none!important; animation:none!important; } }
 
 .obe-local-stats-settings { margin-block:16px 24px; min-width:0; }
 .obe-local-stats-settings p { color:var(--text-muted); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
 .obe-local-stats-toggle,.obe-local-stats-sync-toggle { display:flex; align-items:center; gap:12px; min-height:44px; }
 .obe-local-stats-settings button { min-height:44px; height:auto; margin:4px 8px 4px 0; padding:8px 12px; white-space:normal; }
-.obe-local-stats-settings [hidden] { display:none!important; }
 .obe-local-stats-settings-confirm { padding:12px; border:1px solid var(--background-modifier-border); border-radius:12px; }
 
 .obe-v3-plugin-settings { min-width:0; }
@@ -3862,7 +3875,6 @@
 .obe-v3-plugin-settings-heading { margin:24px 0 8px; font-size:var(--font-ui-large,16px); line-height:1.4; overflow-wrap:anywhere; }
 .obe-v3-plugin-settings-section:first-child > .obe-v3-plugin-settings-heading { margin-top:0; }
 .obe-v3-plugin-settings-row { min-width:0; gap:16px; }
-.obe-v3-plugin-settings-row[hidden] { display:none!important; }
 .obe-v3-plugin-settings-row .setting-item-info { min-width:0; }
 .obe-v3-plugin-settings-row .setting-item-description { overflow-wrap:anywhere; }
 .obe-v3-plugin-settings-row .setting-item-control { min-width:0; }
@@ -3903,7 +3915,6 @@
   grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:8px;
   border-top:1px solid var(--background-modifier-border); padding-block-start:8px;
 }
-.obe-v3-mobile-translation-target[hidden] { display:none!important; }
 .obe-v3-mobile-translation-target select { width:100%; min-width:0; }
 .obe-v3-plugin-settings .obe-v3-setting-switch { position:relative; display:grid; place-items:center; width:48px; min-height:44px; }
 .obe-v3-plugin-settings .obe-v3-setting-switch > input[type="checkbox"] {
@@ -3960,7 +3971,6 @@
   background:color-mix(in srgb,var(--obe-text,var(--text-normal)) 5%,transparent); color:var(--obe-text,var(--text-normal));
 }
 .obe-g2-dialog { display:flex; flex:1 1 auto; flex-direction:column; gap:12px; min-width:0; min-height:0; color:var(--obe-text,var(--text-normal)); font:14px/1.5 system-ui,sans-serif; }
-.obe-g2-dialog [hidden] { display:none!important; }
 .obe-g2-dialog-body { display:flex; flex:1 1 auto; flex-direction:column; gap:16px; min-width:0; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:2px; }
 .obe-g2-dialog-intro { margin:0; padding:12px 16px; border-radius:12px; background:var(--obe-ui,var(--background-secondary)); color:var(--obe-text,var(--text-normal)); font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
 .obe-g2-dialog-label { display:grid; gap:8px; min-width:0; color:var(--obe-text,var(--text-normal)); font-weight:600; }
@@ -4000,7 +4010,6 @@
 .obe-g2-record-import-confirmation { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; min-width:0; gap:12px; }
 .obe-g2-record-import-confirmation .obe-g2-confirm-footer { grid-template-columns:minmax(0,1fr); }
 .obe-g2-record-import-warning { min-width:0; padding:14px 16px; border:1px solid var(--text-error,#e5484d); border-inline-start-width:4px; border-radius:12px; background:color-mix(in srgb,var(--text-error,#e5484d) 8%,var(--obe-bg,var(--background-primary))); }
-.obe-g2-record-import-confirmation[hidden] { display:none!important; }
 .obe-g2-record-import-confirmation-title { margin:0 0 8px; color:var(--text-error,#e5484d); font-size:15px; font-weight:700; overflow-wrap:anywhere; }
 .obe-g2-record-import-confirmation-text { margin:0 0 12px; color:var(--obe-text,var(--text-normal)); font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
 .obe-g2-record-import-confirmation .obe-g2-dialog-actions { justify-content:flex-end; }
@@ -4174,13 +4183,6 @@
   .obe-g2-lifecycle-modal .modal-close-button:focus-visible,.obe-g2-lifecycle-modal .modal-header-button:focus-visible { outline-color:Highlight; }
 }
 
-/* Hide only the exact workspace folder in Obsidian's built-in file explorer. */
-@supports selector(:has(> .nav-folder-title[data-path="ob-ebook/workspace"])) {
-  body.obe-v3-hide-workspace[data-obe-v3-workspace-root="ob-ebook"] .workspace-leaf-content[data-type="file-explorer"] .nav-folder:has(> .nav-folder-title[data-path="ob-ebook/workspace"]) {
-    display:none !important;
-  }
-}
-
 /* Incremental Home/Library controls: transient search and lightweight anchored filters. */
 .obe-home-library-list-toolbar { flex-wrap:nowrap; }
 .obe-home-library-toolbar-count { flex:1 1 auto; }
@@ -4198,7 +4200,6 @@
 .obe-home-library-search-input { flex:1; width:0; min-width:0; min-height:44px; padding:8px 0; border:0; border-radius:0; box-shadow:none; background:transparent; color:inherit; font:16px/1.5 system-ui,sans-serif; }
 .obe-home-library-search-input::-webkit-search-cancel-button,.obe-home-library-vault-search-input::-webkit-search-cancel-button { display:none; }
 .obe-home-library-search-cancel { flex:none; border-radius:12px; color:var(--obe-accent); white-space:nowrap; }
-.obe-home-library-search-field > [hidden],.obe-home-library-vault-search > [hidden] { display:none!important; }
 .obe-home-library-search-status { flex:none; min-width:0; margin:4px 0 8px; color:var(--obe-muted); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
 .obe-home-library-search-status:empty { display:none; }
 .obe-home-library-search-results { flex:0 1 auto; max-height:min(360px,50vh); min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; }

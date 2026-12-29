@@ -208,6 +208,16 @@ describe("EPUB presentation metadata", () => {
     expect(copy.querySelector("a")?.getAttribute("href")).toBe("#"); expect(copy.querySelector("a")?.dataset.obeRef).toBe(token);
     expect(original.querySelector("#source")).not.toBeNull();
   });
+  it("publishes a note preview only after the whole copy succeeds and clears a dropped root", () => {
+    const destination = document.createElement("div"), source = document.createElement("div");
+    destination.textContent = "previous";
+    let child = source;
+    for (let depth = 0; depth < 65; depth++) child = child.appendChild(document.createElement("div"));
+    expect(() => copyEpubNoteContent(source, destination)).toThrow("nesting limit");
+    expect(destination.textContent).toBe("previous");
+    copyEpubNoteContent(document.createElement("script"), destination);
+    expect(destination.childNodes).toHaveLength(0);
+  });
   it("resolves cross-file noterefs by runtime target even when another file has the same source ID", async () => {
     const handle = await open('<p><a role="doc-noteref" href="chapter-2.xhtml#same">1</a> <a href="#same">2</a></p><aside role="doc-footnote" id="same"><p>Local note</p></aside>', async zip => {
       zip.file("OEBPS/chapter-2.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Notes</title></head><body><aside role="doc-footnote" id="same"><p>Cross-file note</p></aside></body></html>');

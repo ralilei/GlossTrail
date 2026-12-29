@@ -204,18 +204,6 @@ class NativeMemoryVault implements VaultAdapter {
       return okResult(ctx.operationId, {});
     });
   }
-  cleanupTemporaryRoot(path: string, ctx: OperationContext) {
-    return this.run<JsonObject>({ method: "cleanup", path, context: ctx }, () => {
-      if (!isJsonStagingRoot(path)) return errorResult(ctx.operationId, createDomainError("security-rejected"));
-      for (const member of [...this.files.keys()]) if (member.startsWith(`${path}/`)) {
-        const identity = this.identities.get(member);
-        if (identity) identity.deleted = true;
-        this.identities.delete(member); this.files.delete(member);
-      }
-      for (const member of [...this.dirs]) if (member === path || member.startsWith(`${path}/`)) this.dirs.delete(member);
-      return okResult(ctx.operationId, {});
-    });
-  }
   subscribe(listener: (change: VaultChange) => void) {
     this.attaches++; this.listeners.add(listener); this.savedListeners.push(listener);
     let live = true;

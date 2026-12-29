@@ -3183,23 +3183,6 @@ export class ObsidianVaultAdapter implements VaultAdapter {
     return this.vault.delete(file, false);
   }
 
-  // retireWorkingCopy is intentionally absent. SDK remove/process cannot compare-and-delete against
-  // external sync writers; exposing it based solely on feature detection would destroy unproved bytes.
-  cleanupTemporaryRoot(path: string, context: OperationContext): Promise<Result<WriteReceipt>> {
-    // This compatibility port never accepts a general recursive-delete path.
-    const generated = /^ob-ebook-(?:staging|empty)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!generated.test(path)) {
-      return Promise.resolve(errorResult(context.operationId, securityRejected("not a generated temporary root")));
-    }
-
-    return this.run(context, [path], async () => {
-      const root = this.vault.getAbstractFileByPath(path);
-      if (!isFolder(root)) throw new Error(`temporary root unavailable for trash: ${path}`);
-      await this.vault.trash(root, false);
-      return { path };
-    });
-  }
-
   subscribe(listener: (change: VaultChange) => void, options?: { includeWorkspaceAncestors: boolean }): () => void {
     const refs: EventRef[] = [];
     const root = this.paths.V3_ROOT;

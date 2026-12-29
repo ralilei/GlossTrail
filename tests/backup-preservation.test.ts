@@ -319,7 +319,7 @@ describe("native adapter preservation boundaries", () => {
     expect(await adapter.rename(file.path, V3_MARKER, ctx)).toMatchObject({ ok: false, error: { code: "security-rejected" } });
     expect(await adapter.rename(V3_MARKER, file.path, ctx)).toMatchObject({ ok: false, error: { code: "security-rejected" } });
     expect((await adapter.delete(root, ctx)).ok).toBe(false);
-    expect((await adapter.cleanupTemporaryRoot(root, ctx)).ok).toBe(false);
+    expect((await adapter.removeEmptyTemporaryDirectory(root, ctx)).ok).toBe(false);
     for (const method of [host.getAbstractFileByPath, host.modifyBinary, host.rename, host.trash]) expect(method).not.toHaveBeenCalled();
   });
 });

@@ -41,7 +41,7 @@ async function fixture(options: { desktop?: boolean; ownership?: "paired" | "emb
   function compose() {
     const desktopHost = options.desktop ? { desktopApp: true, view: { require(id: string) {
       if (id === "node:path") return nodePath;
-      if (id === "node:fs/promises") return fs;
+      if (id === "node:fs") return { promises: fs };
       throw new Error(`Unexpected native module ${id}`);
     } } as unknown as Window } : undefined;
     const adapter = new ObsidianVaultAdapter(disk.host as unknown as Vault, desktopHost, V3_ROOT, undefined, options.native === false ? undefined : prompt);

@@ -52,11 +52,10 @@ function allRules(rules: CSSRuleList): CSSRule[] {
 }
 
 describe("workspace explorer visibility", () => {
-  it("consumes the production CSS and scopes the :has rule to the exact built-in explorer folder", () => {
+  it("installs one scoped rule for the exact built-in explorer folder", () => {
     const doc = createDocument();
-    const source = readFileSync("styles.css", "utf8");
     const style = doc.createElement("style");
-    style.textContent = source;
+    style.textContent = readFileSync("styles.css", "utf8");
     doc.head.append(style);
 
     const fileExplorerTarget = addExplorerFolder(doc, "file-explorer", "ob-ebook/workspace");
@@ -67,24 +66,22 @@ describe("workspace explorer visibility", () => {
 
     const stylesheet = style.sheet;
     expect(stylesheet).not.toBeNull();
-    const cssRule = allRules(stylesheet!.cssRules).find(rule =>
+    const scopedRules = () => Array.from(doc.styleSheets).flatMap(sheet => allRules(sheet.cssRules)).filter(rule =>
       "selectorText" in rule && (rule as CSSStyleRule).selectorText === WORKSPACE_FOLDER_SELECTOR,
-    ) as CSSStyleRule | undefined;
-    expect(cssRule).toBeDefined();
-    expect(cssRule!.style.getPropertyValue("display")).toBe("none");
-    expect(cssRule!.style.getPropertyPriority("display")).toBe("important");
-
-    const supportsRule = allRules(stylesheet!.cssRules).find(rule =>
-      "conditionText" in rule && (rule as CSSConditionRule).conditionText === SUPPORT_QUERY,
-    );
-    expect(supportsRule).toBeDefined();
+    ) as CSSStyleRule[];
+    expect(scopedRules()).toHaveLength(0);
     setCssSupport(doc, true);
     const visibility = installWorkspaceExplorerVisibility({ doc, defaultHidden: true });
     expect(visibility.cssSupported).toBe(true);
+    const rules = scopedRules();
+    expect(rules).toHaveLength(1);
+    expect(rules[0]!.style.getPropertyValue("display")).toBe("none");
+    expect(rules[0]!.style.getPropertyPriority("display")).toBe("important");
     expect(Array.from(doc.querySelectorAll(WORKSPACE_FOLDER_SELECTOR))).toEqual([fileExplorerTarget.folder]);
     expect(fileExplorerTarget.folder.contains(fileExplorerTarget.children)).toBe(true);
     expect(fileExplorerTarget.children.contains(fileExplorerTarget.child)).toBe(true);
     visibility.dispose();
+    expect(scopedRules()).toHaveLength(0);
   });
 
   it("uses the caller's default preference, supports updates, and releases its marker", () => {

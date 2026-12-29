@@ -3275,7 +3275,7 @@ export function mountBackupRestoreSettings(plugin, container, dependencies = {})
           const plan = displayedAssetPlan(source, book.bookId);
           openAssetNote(book.bookId, plan?.status === "existing" ? "current" : "backup", state.assetEligibility?.runtimeScope?.workspaceId);
         });
-      }
+      } else row.classList.add("obe-v3-asset-import-book-without-note");
       input.addEventListener("change", () => {
         if (disposed || state.current || input.disabled || row.hidden || selection.hidden || !root.contains(input) || assetView?.source !== source || !canImportAssets()) return;
         if (!eligibilityPlans(source).some(plan => plan.bookId === book.bookId && canWriteAssetPlan(plan))) return;

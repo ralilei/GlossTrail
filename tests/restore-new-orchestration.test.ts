@@ -179,7 +179,7 @@ describe("G5 isolated restore-new orchestration", () => {
     expect((await adapter.rename(root, V3_ROOT, ctx)).ok).toBe(false);
     expect((await adapter.rename(V3_ROOT, root, ctx)).ok).toBe(false);
     expect((await adapter.delete(root, ctx)).ok).toBe(false);
-    expect((await adapter.cleanupTemporaryRoot(root, ctx)).ok).toBe(false);
+    expect((await adapter.removeEmptyTemporaryDirectory(root, ctx)).ok).toBe(false);
     for (const method of Object.values(host)) expect(method).not.toHaveBeenCalled();
   });
 

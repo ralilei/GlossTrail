@@ -29,7 +29,6 @@ const vaultAdapter: VaultAdapter = {
   write: async () => okResult("adapter-op", {}),
   rename: async () => okResult("adapter-op", {}),
   delete: async () => okResult("adapter-op", {}),
-  cleanupTemporaryRoot: async () => okResult("adapter-op", {}),
   subscribe: (listener) => {
     listener(change);
     return () => undefined;

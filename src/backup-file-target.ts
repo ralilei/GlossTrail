@@ -545,7 +545,7 @@ async function loadNativeDriver(view: Window): Promise<BackupNativeFileDriver | 
 
   let filesystemModule: Record<string, unknown> | undefined;
   try {
-    filesystemModule = objectRecord(modules.fsPromises());
+    filesystemModule = objectRecord(modules.fs()?.promises);
   } catch (cause) {
     if (isModuleMissing(cause)) return null;
     throw fail(cause, 'Native filesystem capability could not be loaded');

@@ -36,12 +36,14 @@ export function createDesktopWorkspaceInspection(adapter: Pick<FileSystemAdapter
   if (!modules || typeof BigInt !== "function") return undefined;
   let fs: InspectionFs, nodePath: InspectionPath, readFlags: number;
   try {
-    fs = modules.fsPromises() as InspectionFs;
+    const native = modules.fs();
+    if (!native) return undefined;
+    fs = native.promises as InspectionFs;
     nodePath = modules.path() as InspectionPath;
-    const { constants } = modules.fs() as { constants: Record<string, number> };
-    if (!constants.O_NOFOLLOW || !constants.O_NONBLOCK || !Number.isInteger(constants.O_RDONLY)
-      || typeof fs?.lstat !== "function" || typeof fs?.readdir !== "function" || typeof fs?.open !== "function"
-      || typeof nodePath?.resolve !== "function" || typeof nodePath?.isAbsolute !== "function") return undefined;
+    const { constants } = native;
+    if (!constants?.O_NOFOLLOW || !constants.O_NONBLOCK || !Number.isInteger(constants.O_RDONLY)
+      || typeof fs?.lstat !== "function" || typeof fs.readdir !== "function" || typeof fs.open !== "function"
+      || typeof nodePath?.resolve !== "function" || typeof nodePath.isAbsolute !== "function") return undefined;
     readFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
   } catch { return undefined; }
 
@@ -151,7 +153,7 @@ export function createDesktopWorkspaceInspection(adapter: Pick<FileSystemAdapter
     }),
     mkdir: (_path, context) => rejectMutation(context), create: (_path, _bytes, context) => rejectMutation(context),
     write: (_path, _bytes, context) => rejectMutation(context), rename: (_path, _next, context) => rejectMutation(context),
-    delete: (_path, context) => rejectMutation(context), cleanupTemporaryRoot: (_path, context) => rejectMutation(context),
+    delete: (_path, context) => rejectMutation(context),
     subscribe: () => () => {},
   };
 }

@@ -104,6 +104,5 @@ export class BootstrapVault implements VaultAdapter {
     });
   }
   delete(path: string, context: OperationContext) { return this.run({ method: "delete", path, context }, () => { this.files.delete(path); return okResult(context.operationId, {}); }); }
-  cleanupTemporaryRoot(_path: string, context: OperationContext) { return Promise.resolve(errorResult<{}>(context.operationId, createDomainError("security-rejected"))); }
   subscribe() { return () => undefined; }
 }

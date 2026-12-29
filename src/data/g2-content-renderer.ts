@@ -1,4 +1,4 @@
-import { createEl } from "../document-elements";
+import { createEl, createFragment } from "../document-elements";
 import type { PublicationContentNode, PublicationContentSection } from "./publication-contracts";
 import { EPUB_TEXT_NORMALIZATION, isEpubImageCfiPath, isJsonObject, isPublicationRuntimeToken, isStableId, type EpubSelectionPayload, type SelectionSnapshot } from "./contracts";
 import { captureEpubTextLocator, captureRenderedEpubText, type SectionTextMap } from "../anchor";
@@ -129,7 +129,7 @@ export function renderG2Content(container: ContentContainer, sections: readonly 
 export function renderG2Content(container: ContentContainer, sections: readonly PublicationContentSection[],
   yieldAndCheckOwner?: () => Promise<boolean>): void | Promise<boolean> {
   const doc = container.ownerDocument;
-  const session: RenderSession = { doc, fragment: doc.createDocumentFragment(), targets: new Set(), refs: [], verifiedRasterUrls: new Set() };
+  const session: RenderSession = { doc, fragment: createFragment(doc), targets: new Set(), refs: [], verifiedRasterUrls: new Set() };
   function publish() {
     if (session.refs.some(token => !session.targets.has(token))) throw new Error("missing EPUB runtime target");
     container.replaceChildren(session.fragment);

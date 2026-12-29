@@ -297,8 +297,6 @@ export interface VaultAdapter {
   removeCompletedRestoreArtifacts?(request: RestoreArtifactRemoval, context: OperationContext, isCurrent?: () => boolean): Promise<Result<WriteReceipt>>;
   /** P1 fixed process records only. Captures objects before confirmation, never adopts replacements. */
   prepareCompletedAssetImportArtifacts?(request: AssetImportArtifactRemoval, context: OperationContext): Promise<Result<AssetImportRetirementLease>>;
-  /** Legacy trash capability; ordinary successful saves must not use it for working-copy retirement. */
-  cleanupTemporaryRoot(path: VaultPath, context: OperationContext): Promise<Result<WriteReceipt>>;
   subscribe(listener: (change: VaultChange) => void, options?: { includeWorkspaceAncestors: boolean }): Unsubscribe;
 }
 

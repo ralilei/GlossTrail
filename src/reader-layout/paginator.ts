@@ -143,10 +143,9 @@ export class Paginator implements ReaderLayoutEngine {
     if (!current()) return null;
 
     if (!reuse && structured) {
-      const targetFlow = chapter.flow;
-      const rendered = doc.createDocumentFragment();
+      // The new flow stays detached until publication. Render into it once.
       const completed = await renderG2Content(
-        rendered,
+        chapter.flow,
         content as readonly PublicationContentSection[],
         async () => {
           await yieldMacrotask();
@@ -154,7 +153,7 @@ export class Paginator implements ReaderLayoutEngine {
         },
       );
       if (!completed || !current()) return null;
-      targetFlow.insertBefore(rendered, chapter.endMarker);
+      chapter.flow.append(chapter.endMarker);
     }
 
     let initialSize: ReturnType<typeof clipSize> | undefined;
@@ -530,9 +529,7 @@ export class Paginator implements ReaderLayoutEngine {
 
     let content: HTMLElement | null = null;
     let blocks: Element[] = [];
-    if (structured) {
-      flow.append(endMarker);
-    } else {
+    if (!structured) {
       content = createEl(doc, "article");
       content.className = "obe-chapter";
       appendChapterHtml(content, source as string);

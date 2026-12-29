@@ -1,4 +1,4 @@
-import { createEl } from "./document-elements";
+import { createEl, createSvg } from "./document-elements";
 import type { PublicationContentNode, PublicationContentSection } from "./data/publication-contracts";
 import type { ReaderStylePreferences } from "./reader-settings";
 import { applyReaderBookStyle } from "./reader-settings";
@@ -646,8 +646,7 @@ function epubPresentationAddImageButtonIcon(
   if (icon) {
     icon(button, 'maximize');
   } else {
-    const svgNamespace = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNamespace, 'svg');
+    const svg = createSvg(document, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('width', '20');
     svg.setAttribute('height', '20');
@@ -655,7 +654,7 @@ function epubPresentationAddImageButtonIcon(
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
     svg.setAttribute('stroke-width', '2');
-    const path = document.createElementNS(svgNamespace, 'path');
+    const path = createSvg(document, 'path');
     path.setAttribute('d', 'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5');
     svg.appendChild(path);
     button.appendChild(svg);
@@ -848,9 +847,7 @@ function epubPresentationCopyNoteNode(node: Node, document: Document, depth: num
 }
 
 export function copyEpubNoteContent(source: HTMLElement, destination: HTMLElement): void {
-  const document = destination.ownerDocument;
-  const fragment = document.createDocumentFragment();
-  const root = epubPresentationCopyNoteNode(source, document, 0);
-  if (root) fragment.appendChild(root);
-  destination.replaceChildren(fragment);
+  const root = epubPresentationCopyNoteNode(source, destination.ownerDocument, 0);
+  if (root) destination.replaceChildren(root);
+  else destination.replaceChildren();
 }

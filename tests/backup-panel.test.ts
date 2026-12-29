@@ -354,6 +354,25 @@ describe("backup operation panel", () => {
     } finally { f.close(); }
   });
 
+  it("marks only catalog rows whose backup entry has no note action", async () => {
+    const f = fixture();
+    try {
+      f.dependencies.listAssetImportBooks.mockImplementation(async (_vault: unknown, _root: string, context: Context) =>
+        okResult(context.operationId, {
+          root, manifestSha256: digest, profile: "full" as const, sourceWorkspaceId: workspaceId,
+          books: books.map(book => ({ ...book, hasNote: book.bookId !== "alpha" })),
+        }));
+      await selectPackage(f);
+      const rows = Array.from(f.doc.querySelectorAll(".obe-v3-asset-import-book"));
+      expect(rows).toHaveLength(books.length);
+      for (const row of rows) {
+        const hasNote = row.getAttribute("data-obe-asset-book-id") !== "alpha";
+        expect(row.classList.contains("obe-v3-asset-import-book-without-note")).toBe(!hasNote);
+        expect(!!row.querySelector(":scope > .obe-v3-asset-import-note-action")).toBe(hasNote);
+      }
+    } finally { f.close(); }
+  });
+
   it("Task29 keeps filter editing state independent of a fresh catalog and retires old row authority", async () => {
     const f = fixture(), nextDigest = "c".repeat(64), nextBooks = [{ bookId: "gamma", title: "Gamma", hasNote: true }];
     try {

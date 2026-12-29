@@ -83,7 +83,7 @@ test("mobile manifest requires explicit desktop guards for Node imports in sourc
   };
   assert.deepEqual(await check(source), []);
   const unguarded = await check(source.replace(guard, "if (true)"));
-  for (const specifier of ["node:fs/promises", "node:fs", "node:path"]) {
+  for (const specifier of ["node:fs", "node:path"]) {
     assert.ok(unguarded.some(m => m.message.includes('"' + specifier + '"')), specifier);
   }
 });

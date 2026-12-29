@@ -5107,7 +5107,6 @@ describe("V3 workspace binding original UI", () => {
       const disk = enableG3P0StandardSourceAdapter(vault);
       platform.isLinux = true;
       Object.defineProperty(window, "require", { configurable: true, value: (id: string) => {
-        if (id === "node:fs/promises") return fsPromises;
         if (id === "node:fs") return fsModule;
         if (id === "node:path") return nodePath;
         throw new Error(`Unexpected desktop module: ${id}`);
@@ -5224,7 +5223,6 @@ describe("V3 workspace binding original UI", () => {
       disk.freezeHostMirror();
       platform.isLinux = true;
       Object.defineProperty(window, "require", { configurable: true, value: (id: string) => {
-        if (id === "node:fs/promises") return fsPromises;
         if (id === "node:fs") return fsModule;
         if (id === "node:path") return nodePath;
         throw new Error(`Unexpected desktop module: ${id}`);
@@ -7347,7 +7345,7 @@ function installP0DesktopErrFsEisdirHost(vault: HostVault) {
     writable: true,
     value: (specifier: string) => {
       requireCalls.push(specifier);
-      if (specifier === "node:fs/promises") return fsModel;
+      if (specifier === "node:fs") return { promises: fsModel };
       if (specifier === "node:path") return pathModel;
       throw new Error(`Unexpected desktop Node module request: ${specifier}`);
     },
@@ -10468,7 +10466,13 @@ describe("G4 navigation return and target feedback", () => {
     expect(hostileFocusStyle.isConnected).toBe(true);
     // JSDOM's cascade does not resolve this host/theme-vs-plugin specificity conflict; verify
     // the real local focus override and pointer-only no-ring rule, not pretend rendered pixels.
-    expect(readerCssDeclaration(".obe-reader-v2 .obe-reader-menu button:focus", "box-shadow")).toBe("none !important");
+    const rules = Array.from(document.styleSheets).flatMap(sheet => Array.from(sheet.cssRules));
+    for (const focus of [".obe-reader-v2 .obe-reader-menu button:focus", ".obe-reader-v2 .obe-reader-menu-button:focus"]) {
+      const rule = rules.find(entry =>
+        (entry as CSSStyleRule).selectorText?.split(",").some(part => part.trim() === focus)) as CSSStyleRule | undefined;
+      expect(rule?.style.getPropertyValue("box-shadow")).toBe("none");
+      expect(rule?.style.getPropertyPriority("box-shadow")).toBe("important");
+    }
     expect(readerCssDeclaration('.obe-reader-v2 .obe-reader-menu[data-reader-menu-input="pointer"] button:focus-visible', "outline")).toBe("none");
     expect(window.getComputedStyle(first).height).toBe("44px");
 
@@ -14603,7 +14607,7 @@ describe("Registered Library candidate deletion", () => {
     const picker = vi.fn(async () => ({ canceled: true }));
     if (!mobile) Object.defineProperty(window, "require", { configurable: true, value: (name: string) => {
       if (name === "@electron/remote") return { dialog: { showSaveDialog: picker } };
-      if (name === "node:fs/promises") return { open: vi.fn(), lstat: vi.fn() };
+      if (name === "node:fs") return { promises: { open: vi.fn(), lstat: vi.fn() } };
       throw new Error("Unexpected desktop module");
     } });
     (await openCandidateMenuAction(root, candidateBookMenuTrigger(root, book.bookId)!, "book-menu", "Back up reading data")).click();
@@ -37560,7 +37564,7 @@ describe("G5 backup and restore experience", () => {
       await f.vault.drainEvents(); await assertSettledRoot();
       expect(g4TemporaryWorkingCopyInventory(f.vault)).toEqual(emptyG4TemporaryWorkingCopyInventory);
       expect(notices.some(message => /cleanup is incomplete|working-copy removal was retained/i.test(message))).toBe(false);
-      expect(desktopHost.requireCalls).toEqual(["node:fs/promises", "node:path"]);
+      expect(desktopHost.requireCalls).toEqual(["node:fs", "node:path"]);
       expect(desktopHost.sdkRmdir.mock.calls.length).toBeGreaterThan(0);
       expect(desktopHost.sdkRmdir.mock.calls.every(([, recursive]) => recursive === false)).toBe(true);
       expect(desktopHost.nodeRmdirPaths).toEqual(desktopHost.sdkRmdirPaths);

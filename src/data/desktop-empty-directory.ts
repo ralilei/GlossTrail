@@ -301,13 +301,13 @@ export class DesktopEmptyDirectoryRemoval {
     if (!modules) throw new CapabilityUnavailableError('desktop Node loader unavailable');
     let fs: FsPromisesModule, path: PathModule;
     try {
-      fs = modules.fsPromises() as FsPromisesModule;
+      fs = modules.fs()?.promises as FsPromisesModule;
       path = modules.path() as PathModule;
     } catch (error) {
       throw new CapabilityUnavailableError('desktop Node modules unavailable', error);
     }
-    if (typeof fs?.lstat !== 'function' || typeof fs?.rmdir !== 'function'
-      || typeof path?.resolve !== 'function' || typeof path?.join !== 'function' || typeof path?.isAbsolute !== 'function') {
+    if (typeof fs?.lstat !== 'function' || typeof fs.rmdir !== 'function'
+      || typeof path?.resolve !== 'function' || typeof path.join !== 'function' || typeof path.isAbsolute !== 'function') {
       throw new CapabilityUnavailableError('desktop empty-only directory capability unavailable');
     }
     this.runtimeCache = { fs, path };

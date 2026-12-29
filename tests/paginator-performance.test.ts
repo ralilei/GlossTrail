@@ -5,6 +5,30 @@ import { ShortPageCache } from "../src/reader-layout/geometry";
 import { pageBlockInset } from "../src/reader-layout/page-effects";
 
 describe("first EPUB layout", () => {
+  it("publishes the validated sections once in the owner's flow and keeps one trailing marker", async () => {
+    const pager = new Paginator(), frame = document.createElement("iframe");
+    document.body.append(frame);
+    const doc = frame.contentDocument!, host = doc.createElement("div");
+    doc.body.append(host);
+    const createFragment = vi.fn(() => doc.createDocumentFragment());
+    Object.defineProperty(doc.defaultView!, "createFragment", { value: createFragment, configurable: true });
+    const sections = ["one", "two"].map(text => ({ sourceHref: text + ".xhtml", text, nodes: [{ kind: "text" as const, text }] }));
+    try {
+      await pager.build(host, sections, { readMode: "pages" }, 0);
+      const flow = pager.flow!;
+      expect(flow.ownerDocument).toBe(doc);
+      expect(Array.from(flow.children, node => node.className)).toEqual(["obe-section", "obe-section", "obe-end"]);
+      expect(flow.textContent).toBe("onetwo");
+      await pager.build(host, sections, { readMode: "scroll" }, 0);
+      expect(pager.flow).toBe(flow);
+      expect(flow.querySelectorAll(".obe-end")).toHaveLength(1);
+      expect(createFragment).toHaveBeenCalledOnce();
+    } finally {
+      pager.dispose();
+      frame.remove();
+    }
+  });
+
   it("drops the chapter index when a retired flow remains reachable", async () => {
     const pager = new Paginator(), host = document.createElement("div");
     const sections = [{ sourceHref: "a.xhtml", text: "Sample", nodes: [{ kind: "text", text: "Sample" }] }] as const;

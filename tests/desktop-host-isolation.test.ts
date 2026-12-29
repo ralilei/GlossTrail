@@ -45,7 +45,7 @@ describe("desktop host module isolation", () => {
       const dialog = { showSaveDialog: vi.fn(async () => ({ canceled: true })) };
       const load = vi.fn((id: string) => {
         if (id === "@electron/remote") return { dialog };
-        if (id === "node:fs/promises") return { open: vi.fn(), lstat: vi.fn() };
+        if (id === "node:fs") return { promises: { open: vi.fn(), lstat: vi.fn() } };
         throw new Error("Unexpected module");
       });
       const getter = vi.fn(() => load);
@@ -70,14 +70,14 @@ describe("desktop host module isolation", () => {
     const load = vi.fn(function (id: string) {
       if (id === "@electron/remote") throw Object.assign(new Error("Remote absent"), { code: "MODULE_NOT_FOUND" });
       if (id === "electron") return { remote: { dialog } };
-      if (id === "node:fs/promises") return { open, lstat: vi.fn() };
+      if (id === "node:fs") return { promises: { open, lstat: vi.fn() } };
       throw new Error("Unexpected desktop module");
     });
     const getRequire = vi.fn(() => load);
     const view = Object.defineProperty({ navigator: { storage: { getDirectory } } }, "require", { get: getRequire }) as unknown as Window;
 
     await expect(select(view)).resolves.toBeNull();
-    expect(load.mock.calls).toEqual([["@electron/remote"], ["electron"], ["node:fs/promises"]]);
+    expect(load.mock.calls).toEqual([["@electron/remote"], ["electron"], ["node:fs"]]);
     expect(load.mock.contexts).toEqual([view, view, view]);
     expect(getRequire).toHaveBeenCalledOnce();
     expect(showSaveDialog).toHaveBeenCalledOnce();
