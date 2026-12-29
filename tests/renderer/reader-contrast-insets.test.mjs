@@ -116,3 +116,35 @@ test("Android covers only the OS insets during loading and hidden reading, leavi
     }), true);
   } finally { await browser.close(); }
 });
+
+test("the paper holds its measured size during keyboard resize and releases it on close", async () => {
+  const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
+  try {
+    const page = await browser.newPage({ reducedMotion: "reduce" });
+    await page.setContent(`<!doctype html><style>${css}
+      .is-mobile .modal-content { width:300px; height:210px }
+      .is-mobile .obe-area, .is-mobile .obe-clip { width:100%; height:100% }
+      </style><body class="is-mobile">
+      <div class="modal-content obe-reader-v2 obe-view">
+        <div class="obe-area obe-v3-keyboard-frozen" style="--obe-v3-keyboard-width:360px;--obe-v3-keyboard-height:520px">
+          <div class="obe-clip obe-v3-keyboard-clip" style="--obe-v3-keyboard-width:340px;--obe-v3-keyboard-height:500px">
+            <div class="obe-flow-anim"></div>
+          </div>
+        </div>
+      </div>`);
+    const sizes = () => page.locator(".obe-area,.obe-clip").evaluateAll(nodes =>
+      nodes.map(node => [node.offsetWidth, node.offsetHeight]));
+    assert.deepEqual(await sizes(), [[360,520],[340,500]]);
+    await page.locator(".modal-content").evaluate(node => Object.assign(node.style, { width:"640px",height:"700px" }));
+    assert.deepEqual(await sizes(), [[360,520],[340,500]]);
+    const duration = () => page.locator(".obe-flow-anim").evaluate(node => parseFloat(getComputedStyle(node).transitionDuration));
+    assert.ok(await duration() <= 0.00001, "desktop paging should honor reduced motion");
+    await page.evaluate(() => {
+      document.querySelector(".obe-area").classList.remove("obe-v3-keyboard-frozen");
+      document.querySelector(".obe-clip").classList.remove("obe-v3-keyboard-clip");
+    });
+    assert.deepEqual(await sizes(), [[640,700],[640,700]]);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    assert.equal(await duration(), 0.18);
+  } finally { await browser.close(); }
+});

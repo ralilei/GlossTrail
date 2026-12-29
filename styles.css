@@ -1020,7 +1020,18 @@
 .obe-g2-dialog [hidden],
 .obe-g2-record-import-confirmation[hidden],
 .obe-home-library-search-field > [hidden],
-.obe-home-library-vault-search > [hidden] {
+.obe-home-library-vault-search > [hidden],
+/* Mobile may wrap or recreate the host X without a localized label. Keep
+   reader content, nested dialogs and other named header tools independent. */
+.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-header,
+.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-title,
+.obe-fullscreen-container :is(
+  .modal-close-button,
+  .modal-header-button:is(
+    .mod-close, [data-action="close"], [aria-label="Close" i], [aria-label="关闭"], [aria-label="Закрыть"],
+    :not([aria-label], [data-action], [title]), :has(svg.lucide-x)
+  )
+):not(.obe-fullscreen-content *, .obe-fullscreen-container .modal-container *, .obe-fullscreen-container .modal:not(.obe-fullscreen-modal) *) {
   display: none !important;
 }
 
@@ -1287,15 +1298,14 @@
   border-color: var(--obe-reader-border, var(--obe-dialog-border, var(--background-modifier-border)));
 }
 
-.obe-confirm-modal .obe-confirm-modal__actions > button.obe-confirm-modal__cancel,
-.obe-confirm-modal .obe-confirm-modal__actions > button.obe-confirm-modal__confirm {
-  background: var(--obe-confirm-fill, var(--obe-ui)) !important;
-  color: var(--obe-confirm-ink, var(--obe-reader-text, var(--obe-dialog-text, var(--text-normal)))) !important;
+.obe-confirm-modal__cancel {
+  --obe-control-fill: var(--obe-ui);
+  --obe-control-ink: var(--obe-reader-text, var(--obe-dialog-text, var(--text-normal)));
 }
 
 .obe-confirm-modal__confirm {
-  --obe-confirm-fill: var(--obe-reader-text, var(--interactive-accent));
-  --obe-confirm-ink: var(--obe-reader-background, var(--text-on-accent, #fff));
+  --obe-control-fill: var(--obe-reader-text, var(--interactive-accent));
+  --obe-control-ink: var(--obe-reader-background, var(--text-on-accent, #fff));
 }
 
 .obe-go-to-page-modal__submit,
@@ -1432,25 +1442,15 @@
   opacity: 0.58;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .obe-view *, .obe-initialization *, .obe-home-library *,
-  .obe-reader-settings *, .obe-epub-note-preview * { scroll-behavior:auto!important; }
-  .obe-view *,
-  .obe-home-library *,
-  .obe-initialization * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
 
 /* Full-bleed reader surfaces own their insets even in themes with modal padding. */
 .obe-view,
-.modal-container.obe-fullscreen-container,
-.modal.obe-fullscreen-modal,
+.workspace-leaf-content > .view-content.obe-view,
+body .modal-container.obe-fullscreen-container,
+.obe-fullscreen-container > .modal.obe-fullscreen-modal,
 .modal.obe-fullscreen-modal.obe-v3-reader-modal > .obe-fullscreen-content.obe-reader-v2 {
-  margin: 0 !important;
-  padding: 0 !important;
+  margin: 0;
+  padding: 0;
 }
 .obe-view {
   display: flex;
@@ -1573,7 +1573,7 @@
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  transform: none !important;
+  transform: none;
   background: var(--obe-bg, var(--background-primary));
 }
 
@@ -1591,20 +1591,6 @@
   min-height: 0;
   overflow: hidden;
   box-sizing: border-box;
-}
-
-/* Mobile may wrap or recreate the host X without a localized label. Keep
-   reader content, nested dialogs and other named header tools independent. */
-.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-header,
-.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-title,
-.obe-fullscreen-container :is(
-  .modal-close-button,
-  .modal-header-button:is(
-    .mod-close, [data-action="close"], [aria-label="Close" i], [aria-label="关闭"], [aria-label="Закрыть"],
-    :not([aria-label], [data-action], [title]), :has(svg.lucide-x)
-  )
-):not(.obe-fullscreen-content *, .obe-fullscreen-container .modal-container *, .obe-fullscreen-container .modal:not(.obe-fullscreen-modal) *) {
-  display: none !important;
 }
 
 .obe-ibtn,
@@ -2301,39 +2287,40 @@
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action {
   appearance:none;
   border:0!important;
-  background:var(--obe-action-fill, transparent)!important;
-  box-shadow:none!important;
-  color:var(--obe-action-ink, var(--obe-hl-mobile-text))!important;
+}
+.obe-hl-mobile-action {
+  --obe-control-fill:transparent;
+  --obe-control-ink:var(--obe-hl-mobile-text);
 }
 .obe-hl-mobile-action:hover {
-  --obe-action-fill:color-mix(in srgb, var(--obe-hl-mobile-text) 7%, transparent);
+  --obe-control-fill:color-mix(in srgb, var(--obe-hl-mobile-text) 7%, transparent);
 }
 .obe-hl-mobile-action:focus-visible {
-  --obe-action-fill:color-mix(in srgb, var(--obe-hl-mobile-text) 9%, transparent);
+  --obe-control-fill:color-mix(in srgb, var(--obe-hl-mobile-text) 9%, transparent);
   outline:2px solid var(--obe-hl-mobile-accent);
   outline-offset:-2px;
 }
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:focus-visible:not(:active) {
-  outline:2px solid var(--obe-hl-mobile-accent)!important;
+  outline:2px solid var(--obe-hl-mobile-accent);
 }
-.obe-hl-mobile-action.is-warning { --obe-action-ink:var(--text-error, #e5484d); }
+.obe-hl-mobile-action.is-warning { --obe-control-ink:var(--text-error, #e5484d); }
 .obe-hl-mobile-action:disabled { opacity:.45; cursor:default; }
 .obe-hl-mobile-action svg { width:18px; height:18px; flex:none; stroke-width:1.9; }
 .obe-hl-mobile-action-label { min-width:0; flex:1; overflow-wrap:anywhere; }
 /* The checked dot marks selection. Submenus only flash during a press. */
 .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:hover:not(:active),
 :is(.obe-hl-mobile-panel-more,.obe-hl-mobile-panel-removal) > .obe-hl-mobile-action:is(:hover,:focus):not(:active) {
-  --obe-action-fill:transparent;
+  --obe-control-fill:transparent;
 }
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:focus,
 .obe-hl-popup.obe-hl-popup-mobile :is(.obe-hl-mobile-panel-more,.obe-hl-mobile-panel-removal) > .obe-hl-mobile-action:focus:not(:active) {
-  outline:none!important;
+  outline:none;
 }
 .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option.is-checked:not(:active) {
-  --obe-action-fill:color-mix(in srgb, var(--obe-hl-mobile-accent) 12%, transparent);
+  --obe-control-fill:color-mix(in srgb, var(--obe-hl-mobile-accent) 12%, transparent);
 }
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:active {
-  --obe-action-fill:color-mix(in srgb, var(--obe-hl-mobile-text) 12%, transparent);
+  --obe-control-fill:color-mix(in srgb, var(--obe-hl-mobile-text) 12%, transparent);
   transform:scale(.98);
 }
 .obe-hl-mobile-color-dot {
@@ -2413,9 +2400,10 @@
 [data-obe-v3-highlight-preview="blue"] { --obe-preview-fill:#83b6ee; }
 [data-obe-v3-highlight-preview="pink"] { --obe-preview-fill:#ee9dc3; }
 [data-obe-v3-highlight-preview="transparent"] { --obe-preview-fill:transparent; cursor:text; }
-[data-obe-v3-highlight-preview] { background-color:var(--obe-preview-fill) !important; }
-.obe-v3-highlights-untrusted .obe-v3-highlight,
-.obe-v3-highlights-untrusted .obe-hl { background-color:transparent !important; }
+/* A stale highlight must stay transparent even during a live color preview. */
+.obe-v3-highlights-untrusted :is(.obe-v3-highlight,.obe-hl) { --obe-preview-fill:transparent; }
+[data-obe-v3-highlight-preview],
+.obe-v3-highlights-untrusted :is(.obe-v3-highlight,.obe-hl) { background-color:var(--obe-preview-fill) !important; }
 /* Data feedback must not add a second toolbar or change the measured reading area. */
 .obe-reader-status { position:absolute; top:calc(62px + env(safe-area-inset-top, 0px)); bottom:auto;
   left:50%; right:auto; transform:translateX(-50%); width:max-content; max-width:calc(100% - 24px);
@@ -2533,9 +2521,14 @@
    margins around the inset toolbar buttons. Leave adjacent host panes alone. */
 .view-content.obe-view.obe-reader-v2,
 .obe-v3-reader-modal > .modal-content.obe-fullscreen-content.obe-reader-v2 {
-  background:var(--obe-bg) !important;
   color:var(--obe-text);
 }
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-entry,
+.obe-home-library-secondary { --obe-surface-fill:var(--obe-ui); }
+.view-content.obe-view.obe-reader-v2,
+.obe-v3-reader-modal > .modal-content.obe-fullscreen-content.obe-reader-v2,
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-entry,
+.obe-home-library-secondary { background:var(--obe-surface-fill,var(--obe-bg)) !important; }
 /* Android can keep either black or white icons across a navigation change.
    #757575 gives both at least 4.5:1. Paint only the reported OS insets,
    including the separate loading surface, never the manual reading margin. */
@@ -2566,11 +2559,11 @@
 /* Keyboard geometry belongs to the measured paper only; foreground inputs keep their own viewport. */
 .obe-reader-v2 > .obe-area.obe-v3-keyboard-frozen,
 .obe-reader-v2 .obe-v3-keyboard-clip {
-  width:var(--obe-v3-keyboard-width) !important;
-  min-width:var(--obe-v3-keyboard-width) !important; max-width:var(--obe-v3-keyboard-width) !important;
-  height:var(--obe-v3-keyboard-height) !important;
-  min-height:var(--obe-v3-keyboard-height) !important; max-height:var(--obe-v3-keyboard-height) !important;
-  flex:none !important; box-sizing:border-box;
+  width:var(--obe-v3-keyboard-width);
+  min-width:var(--obe-v3-keyboard-width); max-width:var(--obe-v3-keyboard-width);
+  height:var(--obe-v3-keyboard-height);
+  min-height:var(--obe-v3-keyboard-height); max-height:var(--obe-v3-keyboard-height);
+  flex:none; box-sizing:border-box;
 }
 .obe-reader-v2 > .obe-area.obe-v3-keyboard-frozen { right:auto; bottom:auto; }
 .obe-reader-v2 .obe-panel.obe-v3-keyboard-overlay {
@@ -2668,7 +2661,8 @@
 .obe-reader-v2 .obe-reader-position-button {
   display:inline-flex; align-items:center; justify-content:center; width:max-content; max-width:100%;
   min-width:44px; height:var(--obe-reader-control-size); min-height:44px; padding:0 10px; box-sizing:border-box;
-  border:0; border-radius:22px; box-shadow:none; background:transparent !important; color:var(--obe-muted) !important;
+  border:0; border-radius:22px; box-shadow:none;
+  --obe-control-fill:transparent; --obe-control-ink:var(--obe-muted);
   overflow:hidden; pointer-events:auto; cursor:pointer;
 }
 .obe-reader-v2 .obe-reader-page-display,.obe-reader-v2 .obe-reader-percent-display {
@@ -2748,10 +2742,11 @@
 .obe-reader-v2 .obe-reader-menu-item[aria-checked="true"] > svg { color:var(--obe-accent); }
 .obe-reader-v2 .obe-reader-menu-item:disabled { opacity:.4; cursor:default; }
 /* The host's button focus shadow must not look like an extra selected menu row. */
+.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action,
 .obe-reader-v2 .obe-reader-menu button:focus,
-.obe-reader-v2 .obe-reader-menu-button:focus {
-  box-shadow:none !important; outline:none; transform:none;
-}
+.obe-reader-v2 .obe-reader-menu-button:focus { box-shadow:none !important; }
+.obe-reader-v2 .obe-reader-menu button:focus,
+.obe-reader-v2 .obe-reader-menu-button:focus { outline:none; transform:none; }
 .obe-reader-v2 .obe-reader-menu[data-reader-menu-input="keyboard"] button:focus-visible {
   outline-width:2px; outline-style:solid; outline-color:var(--obe-accent); outline-offset:-3px;
 }
@@ -2820,20 +2815,28 @@
   border:0; border-radius:50%; box-shadow:none; color:var(--obe-text);
   background:color-mix(in srgb,var(--obe-text) 5%,transparent); cursor:pointer;
 }
-/* Keep the paper palette even when host button styles override normal colors. */
+/* Host themes can force button and focused-input colors independently.
+   Keep the override on these controls alone. States supply their local palette. */
 .obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary,
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-confirm-reset,
 .obe-home-library-primary,
 .obe-home-library-vault-footer .obe-home-library-primary {
-  background:var(--obe-text) !important; color:var(--obe-bg) !important;
+  --obe-control-fill:var(--obe-text); --obe-control-ink:var(--obe-bg);
 }
+.obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary,
+.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-confirm-reset,
+.obe-home-library-primary,
+.obe-home-library-vault-footer .obe-home-library-primary,
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-tab[aria-selected="true"],
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-option[aria-pressed="true"],
-.obe-reader-v2 .obe-epub-note-preview button.obe-epub-note-go {
-  background:var(--obe-bg) !important; color:var(--obe-text) !important;
+.obe-reader-v2 .obe-epub-note-preview button.obe-epub-note-go,
+.obe-confirm-modal .obe-confirm-modal__actions > button:is(.obe-confirm-modal__cancel,.obe-confirm-modal__confirm),
+.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action,
+.obe-reader-v2 .obe-reader-position-button,
+.obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input {
+  background:var(--obe-control-fill,var(--obe-bg)) !important;
+  color:var(--obe-control-ink,var(--obe-text)) !important;
 }
-:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-entry,
-.obe-home-library-secondary { background:var(--obe-ui) !important; }
 .obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary {
   grid-column:3; grid-row:1; justify-self:end;
 }
@@ -2925,8 +2928,8 @@
 }
 .obe-reader-v2 .obe-reader-find-input-row { position:relative; padding:12px 16px 4px; }
 .obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input {
-  min-height:44px; padding-right:48px; background:var(--obe-bg) !important; border-color:var(--obe-border);
-  color:var(--obe-text) !important; -webkit-text-fill-color:currentColor; caret-color:var(--obe-text);
+  min-height:44px; padding-right:48px; border-color:var(--obe-border);
+  -webkit-text-fill-color:currentColor; caret-color:var(--obe-text);
 }
 .obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input::placeholder {
   color:var(--obe-muted); -webkit-text-fill-color:currentColor; opacity:1;
@@ -3742,9 +3745,7 @@
   .obe-v3-backup-restore .obe-v3-backup-workflows { margin-bottom:4px; }
   .obe-v3-backup-footer { padding-block:8px max(8px,var(--obe-backup-footer-inset,env(safe-area-inset-bottom,0px))); }
 }
-@media (prefers-reduced-motion:reduce) {
-  .obe-home-library *, .obe-reader-settings *, .obe-epub-note-preview *, .obe-reading-stats * { transition:none!important; animation:none!important; }
-}
+
 
 /* Reading goals share the host's theme and native viewport/safe-area policy. */
 .obe-reading-stats { font-family:system-ui,sans-serif; color:var(--obe-text,var(--text-normal)); }
@@ -3885,8 +3886,8 @@
 .obe-v3-plugin-settings .obe-v3-setting-switch { position:relative; display:grid; place-items:center; width:48px; min-height:44px; }
 .obe-v3-plugin-settings .obe-v3-setting-switch > input[type="checkbox"] {
   position:absolute; inset:0; margin:0; opacity:0; cursor:pointer;
-  inline-size:100%!important; min-inline-size:0!important; max-inline-size:none;
-  block-size:100%!important; min-block-size:0; max-block-size:none;
+  inline-size:100%; min-inline-size:0!important; max-inline-size:none;
+  block-size:100%; min-block-size:0; max-block-size:none;
 }
 .obe-v3-setting-switch-track { position:relative; box-sizing:border-box; width:42px; height:24px; border:1px solid var(--background-modifier-border); border-radius:999px; pointer-events:none; background:var(--background-modifier-border); }
 .obe-v3-setting-switch-track::after { content:""; position:absolute; width:18px; height:18px; inset-block-start:2px; inset-inline-start:2px; border-radius:50%; background:var(--background-primary); }
@@ -4432,4 +4433,19 @@
 
 .modal-content.obe-g2-duplicate-import > button + button {
   margin-block-start: 6px;
+}
+
+@media (prefers-reduced-motion:reduce) {
+  :is(.obe-view,.obe-initialization,.obe-home-library,.obe-reader-settings,.obe-epub-note-preview) * {
+    scroll-behavior:auto;
+  }
+  :is(.obe-view,.obe-initialization) * {
+    animation-duration:0.01ms;
+    animation-iteration-count:1;
+    transition-duration:0.01ms;
+  }
+  :is(.obe-home-library,.obe-reader-settings,.obe-epub-note-preview,.obe-reading-stats) * {
+    transition:none;
+    animation:none;
+  }
 }

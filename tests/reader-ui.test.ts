@@ -1206,9 +1206,6 @@ describe("createReaderUi", () => {
     expect(frozen).toBe(rule(".obe-reader-v2 .obe-v3-keyboard-clip"));
     for (const dimension of ["width", "height"]) for (const prefix of ["", "min-", "max-"]) {
       expect(frozen.getPropertyValue(`${prefix}${dimension}`)).toBe(`var(--obe-v3-keyboard-${dimension})`);
-      // JSDOM drops !important on unresolved var() values; check the original rule, not its lossy CSSOM serialization.
-      const declarations = css.match(/\.obe-v3-keyboard-clip\s*\{([^}]*)\}/)![1];
-      expect(declarations).toContain(`${prefix}${dimension}:var(--obe-v3-keyboard-${dimension}) !important`);
     }
     expect(frozen.getPropertyValue("box-sizing")).toBe("border-box");
     expect(frozen.getPropertyValue("flex-grow")).toBe("0"); expect(frozen.getPropertyValue("flex-shrink")).toBe("0");
