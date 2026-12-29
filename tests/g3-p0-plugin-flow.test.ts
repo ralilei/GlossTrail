@@ -554,6 +554,18 @@ class HostVault {
     return false;
   }
   hasVerifiedSourceExistsCall(call: readonly unknown[], path: string): boolean { return this.sourceExistsEvidence.get(call) === path; }
+  canRemoveTransactionFile(path: unknown): path is string {
+    if (typeof path !== "string") return false;
+    const root = artifactRootForPath(path);
+    if (!root || !path.startsWith(root + "/") ||
+        ![...this.workspaceRoots].some(workspace => validateV3PhysicalPath(path, workspace) === null)) return false;
+    const member = path.slice(root.length + 1);
+    if (isJsonStagingRoot(root)) return /^(?:bootstrap\.json|settled\.json|workspace\/(?:books|states)\/[A-Za-z0-9_-]+\.json\.old|notes\/(?:previous|proposed)\.md|[A-Za-z0-9_-]+\.highlight\.json)$/.test(member);
+    if (isImportStageRoot(root)) return /^workspace\/import(?:-source|-note|-settled)?\.json$/.test(member);
+    if (isAssetImportRoot(root)) return ["intent.json", "result.json", "cleanup-complete.json"].includes(member);
+    if (isRestoreActivationRoot(root)) return ["backup-manifest.json", "marker.json", "activation.json", "settled.json", "cleanup-complete.json"].includes(member);
+    return isRestoreStageRoot(root) && ["bootstrap.json", "settled.json"].includes(member);
+  }
   adapter = {
     read: vi.fn(() => { throw new Error("Unexpected legacy adapter.read"); }),
     write: vi.fn(() => { throw new Error("Unexpected legacy adapter.write"); }),
@@ -577,6 +589,16 @@ class HostVault {
       if (!restoreTargetInspectionDirectories.has(path) && !this.scopedDirectory(path)) throw new Error(`Unexpected physical target probe: ${path}`);
       const direct = (child: string) => child.startsWith(`${path}/`) && !child.slice(path.length + 1).includes("/");
       return { files: [...this.bytes.keys()].filter(direct), folders: [...this.physicalDirs].filter(direct) };
+    }),
+    remove: vi.fn(async (path: string) => {
+      if (!this.canRemoveTransactionFile(path)) throw new Error("DataAdapter.remove requires an authorized transaction path: " + path);
+      const root = artifactRootForPath(path)!;
+      const file = this.nodes.get(path);
+      if (!(this.nodes.get(root) instanceof HostFolder) ||
+          !(file instanceof HostFile) || file.path !== path || !this.bytes.has(path)) {
+        throw new Error("DataAdapter.remove requires the currently indexed transaction file: " + path);
+      }
+      await this.delete(file, false);
     }),
     rmdir: vi.fn(async (path: string, recursive: boolean) => {
       await this.delayIO(); this.check(path);
@@ -899,7 +921,7 @@ function enableG3P0StandardSourceAdapter(vault: HostVault, mobile = false, refus
   const basePath = nodeFs.mkdtempSync(nodePath.join(traceDirectory, "p0-standard-vault-"));
   const previous = vault.adapter, adapter = mobile ? new G3P0StandardCapacitorAdapter(vault, basePath, refuseCopy, detailedCollision, overwriteMobileCopy)
     : new G3P0StandardFileSystemAdapter(vault, basePath);
-  Object.assign(adapter, { read: previous.read, write: previous.write, mkdir: previous.mkdir, rmdir: previous.rmdir });
+  Object.assign(adapter, { read: previous.read, write: previous.write, mkdir: previous.mkdir, remove: previous.remove, rmdir: previous.rmdir });
   (vault as any).adapter = adapter;
   return adapter;
 }
@@ -6733,7 +6755,7 @@ async function waitForEmptyFirstRead(parent: HTMLElement) {
 function assertNoLegacy(f: Pick<Awaited<ReturnType<typeof start>>, "vault">, fileEnumerationBaseline = f.vault.fileEnumerationCountAtLibraryReady) {
   // Restore admission inspects fixed containers; Home may only test an EPUB
   // source authorized by a validated, filename-matching BookDocument at call time.
-  // Deletion remains exact empty-only, and all other adapter I/O stays forbidden.
+  // Only exact transaction files and physically empty directories permit retirement.
   for (const [name, spy] of Object.entries(f.vault.adapter)) {
     if (name === "exists") {
       for (const call of spy.mock.calls) {
@@ -6741,6 +6763,10 @@ function assertNoLegacy(f: Pick<Awaited<ReturnType<typeof start>>, "vault">, fil
         expect(typeof path).toBe("string");
         if (typeof path === "string") expect(restoreTargetInspectionDirectories.has(path)
           || f.vault.hasVerifiedSourceExistsCall(call, path), `Unexpected adapter.exists target: ${path}`).toBe(true);
+      }
+    } else if (name === "remove") {
+      for (const [path] of spy.mock.calls) {
+        expect(f.vault.canRemoveTransactionFile(path), "Unexpected adapter.remove target: " + path).toBe(true);
       }
     } else if (name === "rmdir") {
       for (const [path, recursive] of spy.mock.calls) {

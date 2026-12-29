@@ -2494,7 +2494,7 @@ export class ObsidianVaultAdapter implements VaultAdapter {
           if (isCurrent && !isCurrent()) return conflict("Workspace changed before file removal");
           observer.beforeRemoval(pinned.path, pinned.node);
           try {
-            await this.removeVerifiedWorkingFile(pinned.node);
+            await this.removeVerifiedWorkingFile(pinned.path, pinned.node);
           } catch (cause) {
             let observation:
               | "absent"
@@ -2815,7 +2815,7 @@ export class ObsidianVaultAdapter implements VaultAdapter {
                     stable(index, operation);
                     observer.beforeRemoval(file.path, file.node);
                     try {
-                      await this.removeVerifiedWorkingFile(file.node);
+                      await this.removeVerifiedWorkingFile(file.path, file.node);
                     } catch (cause) {
                       partial(`Deleting ${file.path} failed after dispatch.`, cause);
                     }
@@ -2998,7 +2998,7 @@ export class ObsidianVaultAdapter implements VaultAdapter {
                   if (!isFile(x.node) || lookup(x.path) !== x.node || this.removalDispatched.has(x.node)) return fail('File identity changed before delete.');
                   stable(op);
                   observer.beforeRemoval(x.path, x.node);
-                  try { await this.removeVerifiedWorkingFile(x.node); }
+                  try { await this.removeVerifiedWorkingFile(x.path, x.node); }
                   catch (cause) {
                     const found = lookup(x.path), observation = found === null ? 'absent' : found === x.node ? 'same-identity-present' : 'replacement-present';
                     throw new VaultLookupError(createDomainError('partial', { message: 'Artifact deletion failed.', cause: { cause, observation } }));
@@ -3151,7 +3151,7 @@ export class ObsidianVaultAdapter implements VaultAdapter {
             if (!isFile(x.node) || lookup(x.path) !== x.node || this.removalDispatched.has(x.node)) return conflict('restore deletion identity unavailable');
             fence(members.slice(Math.min(i, members.length))); dispatched = true;
             observer.beforeRemoval(x.path, x.node);
-            try { await this.removeVerifiedWorkingFile(x.node); }
+            try { await this.removeVerifiedWorkingFile(x.path, x.node); }
             catch (cause) {
               let observation: string = 'unknown';
               try { const seen = lookup(x.path); observation = seen === null ? 'absent' : seen === x.node ? 'same-identity-present' : 'replacement-present'; } catch { /* Preserve unknown when lookup fails. */ }
@@ -3172,15 +3172,18 @@ export class ObsidianVaultAdapter implements VaultAdapter {
     } finally { this.removingRoots.delete(root); }
   }
 
-  // Only for pinned transaction files after the caller's last identity check.
-  // Trash would retain a full copy on every write. User records follow the
-  // separate, confirmed FileManager path. Spend ownership before SDK dispatch.
-  private removeVerifiedWorkingFile(file: TFile): Promise<void> {
+  // The host adapter unlinks the verified transaction file and reconciles its
+  // index. A trash copy would accumulate on each save. User data deletion
+  // follows the separate FileManager confirmation path.
+  private removeVerifiedWorkingFile(path: string, file: TFile): Promise<void> {
+    if (!isFile(file) || file.path !== path || this.vault.getAbstractFileByPath(path) !== file || this.removalDispatched.has(file)) {
+      throw new VaultLookupError(createDomainError("conflict", { message: "Working file identity changed before removal" }));
+    }
     const lease = this.workingFiles.get(file);
     if (lease) lease.dispatched = true;
     this.removalDispatched.add(file);
     this.workingFiles.delete(file);
-    return this.vault.delete(file, false);
+    return this.vault.adapter.remove(path);
   }
 
   subscribe(listener: (change: VaultChange) => void, options?: { includeWorkspaceAncestors: boolean }): () => void {

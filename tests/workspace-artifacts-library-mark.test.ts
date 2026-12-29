@@ -291,10 +291,10 @@ describe("persistent workspace-artifact lifecycle for G3 library marks", () => {
     try {
       let attempts = 0;
       f.disk.state.beforeRetirement = () => { attempts++; };
-      const nativeDelete = f.disk.host.delete;
-      f.disk.host.delete = async (file, force) => {
-        if (file.path.endsWith(`${BOOK_A}.json.old`)) throw new Error("simulated cleanup refusal before delete");
-        return nativeDelete.call(f.disk.host, file, force);
+      const remove = f.disk.host.adapter.remove;
+      f.disk.host.adapter.remove = async (path) => {
+        if (path.endsWith(`${BOOK_A}.json.old`)) throw new Error("simulated cleanup refusal before delete");
+        return remove(path);
       };
       const first = outcome(await setMark(f.service, f.book, "want-to-read", true));
       expect(first.book.libraryMetadata?.wantToReadAt).toBe(fixedNow);

@@ -513,7 +513,7 @@ describe("ordinary EPUB settlement retirement and restart", () => {
   });
   it("keeps failed cleanup nonblocking and never adopts legacy roots for deletion after restart", async () => {
     const f = await importRuntime(false);
-    f.host.delete = async () => { throw new Error("temporary deletion refusal"); };
+    f.host.adapter.remove = async () => { throw new Error("temporary deletion refusal"); };
     expect(await f.service.importBook({ fileName: "retirement.epub", bytes: source }, context())).toMatchObject({ ok: true, value: { cleanup: { status: "retained" } } });
     const root = stageRoots(f).find((entry: { path: string }) => artifactBasename(entry.path).startsWith("ob-ebook-staging-import-"))!.path;
     const terminalPath = `${root}/workspace/import-settled.json`;
