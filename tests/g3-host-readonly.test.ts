@@ -107,9 +107,8 @@ class FakeElement {
     };
   }
   get ownerDocument() {
-    return {
-      createElement: (tag: string) => Object.assign(new FakeElement(), { tagName: tag }),
-    };
+    const createEl = (tag: string) => Object.assign(new FakeElement(), { tagName: tag });
+    return { createElement: createEl, defaultView: { createEl } };
   }
   append(...nodes: FakeElement[]): void { this.children.push(...nodes); }
   createDiv(className = ""): FakeElement { return this.createChild("div", className); }

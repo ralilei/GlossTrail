@@ -37,3 +37,47 @@ it("retains the document of detached EPUB elements with no host window", () => {
   expect(paragraph.ownerDocument).toBe(owner);
   expect(paragraph.parentNode).toBeNull();
 });
+
+it("imports fresh templates with the same prototypes as the detached document's own nodes", () => {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  const factories = {
+    createEl: vi.fn((tag: string) => document.createElement(tag)),
+    createSvg: vi.fn((tag: string) => document.createElementNS("http://www.w3.org/2000/svg", tag)),
+  };
+  const previous = Object.keys(factories).map(key => [key, Object.getOwnPropertyDescriptor(window, key)] as const);
+  try {
+    for (const [name, factory] of Object.entries(factories)) {
+      Object.defineProperty(window, name, { value: factory, configurable: true });
+    }
+    const owner = frame.contentDocument!.implementation.createHTMLDocument();
+    const row = createEl(owner, "tr");
+    const circle = createSvg(owner, "circle");
+    const fragment = createFragment(owner);
+    for (const [actual, native] of [
+      [row, owner.createElement("tr")],
+      [circle, owner.createElementNS("http://www.w3.org/2000/svg", "circle")],
+      [fragment, owner.createDocumentFragment()],
+    ]) {
+      expect(actual.ownerDocument).toBe(owner);
+      expect(Object.getPrototypeOf(actual)).toBe(Object.getPrototypeOf(native));
+      expect(actual.childNodes).toHaveLength(0);
+      expect(actual.parentNode).toBeNull();
+    }
+
+    row.setAttribute("data-preview", "edited");
+    circle.setAttribute("r", "12");
+    fragment.append(row);
+    expect(createEl(owner, "tr").hasAttribute("data-preview")).toBe(false);
+    expect(createSvg(owner, "circle").hasAttribute("r")).toBe(false);
+    expect(createFragment(owner).childNodes).toHaveLength(0);
+    expect(factories.createEl).toHaveBeenCalledExactlyOnceWith("tr");
+    expect(factories.createSvg).toHaveBeenCalledExactlyOnceWith("circle");
+  } finally {
+    for (const [name, property] of previous) {
+      if (property) Object.defineProperty(window, name, property);
+      else Reflect.deleteProperty(window, name);
+    }
+    frame.remove();
+  }
+});
