@@ -5819,15 +5819,22 @@ export function v3PopupPanel(reader, mode) {
 }
 export function v3PopupButton(parent, mobile, label, action, options = {}) {
   const button = v3ActionButton(parent, label, action, {
-    className: options.color ? mobile ? "obe-hl-mobile-action obe-hl-mobile-color-option" : "obe-hl-sw obe-v3-popup-color"
-      : mobile ? "obe-hl-mobile-action" : "obe-setup-btn obe-setup-btn-quiet obe-v3-popup-action",
+    className: mobile
+      ? "obe-hl-mobile-action clickable-icon" + (options.color ? " obe-hl-mobile-color-option" : "")
+      : options.color ? "obe-hl-sw obe-v3-popup-color" : "obe-setup-btn obe-setup-btn-quiet obe-v3-popup-action",
     title: options.title || label,
     disabled: options.disabled,
   });
-  if (mobile) button.classList.add("clickable-icon");
   if (options.color) {
-    button.style.backgroundColor = options.color.css;
-    button.style.borderColor = options.color.css;
+    if (mobile) {
+      const dot = createEl(button.ownerDocument, "span");
+      dot.className = "obe-hl-mobile-color-dot";
+      dot.style.background = options.color.css;
+      button.replaceChildren(dot);
+    } else {
+      button.style.backgroundColor = options.color.css;
+      button.style.borderColor = options.color.css;
+    }
     button.setAttribute("aria-label", uiText(`Highlight: {0}`, options.color.label));
     button.setAttribute("aria-pressed", options.checked ? "true" : "false");
     button.setAttribute("aria-checked", options.checked ? "true" : "false");

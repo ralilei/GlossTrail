@@ -93,7 +93,7 @@ for (const platform of ["desktop", "ios", "android"]) {
             const row = document.createElement("div");
             row.className = "obe-reader-find-input-row";
             const input = document.createElement("input");
-            input.type = "text"; input.className = "obe-toc-find-input"; input.placeholder = "Search";
+            input.setAttribute("role", "searchbox"); input.className = "obe-toc-find-input"; input.placeholder = "Search";
             row.append(input); root.append(row);
             input.focus(); input.value = "MIXED-START 测试";
             const field = getComputedStyle(input), hint = getComputedStyle(input, "::placeholder");
@@ -111,7 +111,8 @@ for (const platform of ["desktop", "ios", "android"]) {
               returnHitBox, returnArtwork,
               chrome: [read(".obe-reader-close-button"), read(".obe-reader-menu-button")],
               host: getComputedStyle(document.querySelector("#other")).backgroundColor,
-              paper: read(".obe-area")[1], root: surface.backgroundColor, ink: surface.color,
+              paper: read(".obe-area")[1], root: read(".obe-reader-paper")[1], ink: surface.color,
+              bounds: [root, find(".obe-reader-paper")].map(node => node.getBoundingClientRect().toJSON()),
               strip: strip.content === "none" ? null : [strip.backgroundColor, strip.height],
               bars: [], controls: [], query,
             };
@@ -135,7 +136,7 @@ for (const platform of ["desktop", "ios", "android"]) {
             }
             window.settings.show();
             for (const selector of ['[aria-selected="true"]', '[data-setting="theme"][aria-pressed="true"]',
-              '[data-setting="fontFamily"][aria-pressed="true"]', '.obe-reader-settings-close']) result.controls.push(read(selector));
+              '[data-setting="fontFamily"][aria-pressed="true"]', '.obe-reader-settings-close', '.obe-reader-settings-confirm-reset']) result.controls.push(read(selector));
             window.settings.requestClose();
             window.note.show();
             result.controls.push(read(".obe-epub-note-go"));
@@ -145,6 +146,7 @@ for (const platform of ["desktop", "ios", "android"]) {
           const why = JSON.stringify({ platform, width, dark, theme, actual });
           const { paper, root, ink, host, strip, bars, controls } = actual;
           assert.equal(root, paper, why);
+          assert.deepEqual(actual.bounds[0], actual.bounds[1], why);
           assert.equal(actual.returnHitBox, "rgba(0, 0, 0, 0)", why);
           assert.notEqual(actual.returnArtwork, actual.returnHitBox, why);
           for (const [color, background] of actual.chrome) {
@@ -170,7 +172,7 @@ for (const platform of ["desktop", "ios", "android"]) {
               assert.ok(opacity === "1" && contrast(color, paper) >= 4.5, why);
           }
           for (const [i, [color, background]] of controls.entries()) {
-            assert.deepEqual([color, background], i === 3 ? [paper, ink] : [ink, paper], why);
+            assert.deepEqual([color, background], i === 3 || i === 4 ? [paper, ink] : [ink, paper], why);
             assert.ok(contrast(color, background) >= 4.5, why);
           }
         }
@@ -178,3 +180,62 @@ for (const platform of ["desktop", "ios", "android"]) {
     } finally { await browser.close(); }
   });
 }
+
+// Inspect painted pixels as well as DOM state. A theme may still own the
+// computed box shadow or background on the host element.
+test("host focus shadows and forced backgrounds stay outside the reader's painted controls", async () => {
+  const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
+  try {
+    const page = await browser.newPage({ viewport: { width: 480, height: 360 }, reducedMotion: "reduce" });
+    await page.setContent(`<!doctype html><style>${styles}
+      body { margin:0; --obe-bg:#eeeadd; --obe-text:#242429; --obe-ui:#eeeadd; --obe-accent:#127563; }
+      .is-mobile .modal-content { background:#f00 !important; }
+      body button:focus { box-shadow:0 0 0 5px #f00 !important; }
+      body [hidden] { display:block !important; background:#f00; }
+      #panel { width:480px; height:360px; }
+      #menu { left:30px; top:40px; bottom:auto; }
+      #trigger { position:absolute; left:350px; top:125px; }
+    </style><body class="is-mobile"><div class="modal obe-v3-reader-modal obe-fullscreen-modal">
+      <div id="panel" class="modal-content obe-reader-v2 obe-fullscreen-content">
+        <div class="obe-reader-paper" aria-hidden="true"></div>
+        <div id="menu" class="obe-reader-menu" data-reader-menu-input="pointer">
+          <button id="action" class="obe-reader-menu-item">Search</button>
+        </div>
+        <button id="trigger" class="obe-reader-menu-button" data-reader-menu-input="pointer">M</button>
+      </div></div>
+      <section class="obe-initialization"><div id="hidden" hidden><button>Hidden</button></div></section>`);
+    const inspect = async () => page.evaluate(async bytes => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: "image/png" }));
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width; canvas.height = bitmap.height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(bitmap, 0, 0); bitmap.close();
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      let glow = 0, ring = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 200 && data[i + 1] < 100 && data[i + 2] < 100) glow++;
+        if (data[i] === 18 && data[i + 1] === 117 && data[i + 2] === 99) ring++;
+      }
+      return { glow, ring, paper: [...data.slice(0, 3)] };
+    }, [...await page.screenshot({ animations: "disabled" })]);
+    await page.locator("#hidden button").evaluate(el => el.focus());
+    assert.equal(await page.locator("#hidden button").evaluate(el => el === document.activeElement), false);
+    assert.equal(await page.locator("#hidden").isVisible(), false);
+    for (const selector of ["#action", "#trigger"]) {
+      await page.keyboard.press("Tab");
+      assert.equal(await page.evaluate(() => "#" + document.activeElement.id), selector);
+      const input = mode => page.locator(selector).evaluate((el, mode) => {
+        (el.closest(".obe-reader-menu") || el).dataset.readerMenuInput = mode;
+      }, mode);
+      await input("pointer");
+      assert.deepEqual(await inspect(), { glow: 0, ring: 0, paper: [238, 234, 221] }, selector);
+      await input("keyboard");
+      const shot = await inspect();
+      assert.equal(shot.glow, 0, selector);
+      assert.ok(shot.ring > 80, selector + " must show a keyboard focus indicator");
+    }
+    // Prove this fixture actually exposes the conflicting theme without the mask.
+    await page.addStyleTag({ content: "#trigger { mask-image:none; }" });
+    assert.ok((await inspect()).glow > 100);
+  } finally { await browser.close(); }
+});

@@ -363,7 +363,10 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
   positionButton.append(page, percent);
   pagination.append(positionButton);
   bottom.append(pagination, menuButton);
-  root.append(top, bottom);
+  const paper = createEl(doc, "div");
+  paper.className = "obe-reader-paper";
+  paper.setAttribute("aria-hidden", "true");
+  root.append(paper, top, bottom);
   titleSlot.append(title, chapterDisplay);
 
   let disposed = false;
@@ -1912,6 +1915,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     menuVeil?.remove();
     menuVeil = null;
     menuOverlayId = null;
+    paper.remove();
     top.remove();
     bottom.remove();
 

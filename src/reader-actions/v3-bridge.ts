@@ -612,8 +612,11 @@ export function buildFindPanelFor(
 
   const searchBox = makeEl(doc, "div", "obe-toc-find obe-reader-find-input-row", body);
   const input = makeEl(doc, "input", "obe-toc-find-input", searchBox);
-  input.type = "text";
+  // A native search input clears its value on Escape, even when an IME
+  // consumed the key. Use text editing semantics and our own clear action.
+  input.setAttribute("role", "searchbox");
   input.placeholder = uiText("Search this book");
+  input.setAttribute("aria-label", input.placeholder);
   input.value = previousQuery;
 
   const clearButton = makeEl(doc, "button", v3 ? "obe-find-clear" : "obe-find-off", v3 ? searchBox : body);

@@ -1326,11 +1326,13 @@ describe("createReaderUi", () => {
     style.textContent = `button:focus { box-shadow:0 0 9px red !important; transform:translateY(2px); }\n${readFileSync("styles.css", "utf8")}`;
     f.root.append(style); touchEvent("touchstart",ui.menuButton,[{ clientX:280,clientY:380 }]); click(ui.menuButton,280,380);
     const first = f.root.querySelector<HTMLButtonElement>('[data-reader-action="toc"]')!;
-    expect(getComputedStyle(first).boxShadow).toBe("none"); expect(getComputedStyle(first).transform).toBe("none");
+    // The theme still owns box-shadow. Chromium tests the visible pixels and
+    // the retained keyboard ring with and without this focus mask.
+    expect(getComputedStyle(first).maskImage).toBe("linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0))"); expect(getComputedStyle(first).transform).toBe("none");
     expect(getComputedStyle(first).outlineStyle).toBe("none"); expect(getComputedStyle(first).height).toBe("44px");
     first.dispatchEvent(new KeyboardEvent("keydown",{ key:"ArrowDown",bubbles:true }));
     const focused = document.activeElement as HTMLElement;
-    expect(getComputedStyle(focused).boxShadow).toBe("none"); expect(getComputedStyle(focused).outlineStyle).toBe("solid");
+    expect(getComputedStyle(focused).maskImage).toBe("linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0))"); expect(getComputedStyle(focused).outlineStyle).toBe("solid");
     const outside = document.createElement("button"); document.body.append(outside); outside.focus();
     expect(getComputedStyle(outside).boxShadow).not.toBe("none"); ui.dispose(); outside.remove();
   });
@@ -1384,7 +1386,7 @@ describe("createReaderUi", () => {
     expect(document.activeElement).toBe(ui.menuButton);
     expect(ui.menuButton.dataset.readerMenuInput).toBe(input);
     expect(ui.menuButton.getAttribute("aria-expanded")).not.toBe("true");
-    expect(getComputedStyle(ui.menuButton).boxShadow).toBe("none");
+    expect(getComputedStyle(ui.menuButton).maskImage).toBe("linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0))");
     expect(getComputedStyle(ui.menuButton).outlineStyle).toBe(input === "keyboard" ? "solid" : "none");
     ui.menuButton.dispatchEvent(new KeyboardEvent("keydown", { key:"Tab", bubbles:true }));
     expect(ui.menuButton.dataset.readerMenuInput).toBe("keyboard");

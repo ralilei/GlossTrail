@@ -37,12 +37,13 @@ describe("Reader settings host-theme isolation", () => {
       const primary = ui.panel.querySelector<HTMLButtonElement>(".obe-reader-sheet-primary")!;
       expect(primary.matches(normal)).toBe(false);
       expect(declaration(".obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary", "--obe-control-ink")).toBe("var(--obe-bg)");
+      expect(declaration(scope + ' button.obe-reader-settings-tab[aria-selected="true"]', "--background-primary")).toBe("var(--obe-control-fill, var(--obe-bg))");
       const surfaces = [
         [".obe-reader-settings-tab", "transparent"],
-        ['.obe-reader-settings-tab[aria-selected="true"]', "var(--obe-control-fill,var(--obe-bg)) !important"],
+        ['.obe-reader-settings-tab[aria-selected="true"]', "var(--background-primary)"],
         [".obe-reader-settings-preview-toggle", "transparent"],
         [".obe-reader-settings-option", "color-mix(in srgb,var(--obe-text) 5%,transparent)"],
-        ['.obe-reader-settings-option[aria-pressed="true"]', "var(--obe-control-fill,var(--obe-bg)) !important"],
+        ['.obe-reader-settings-option[aria-pressed="true"]', "var(--background-primary)"],
         [".obe-reader-settings-stepper button", "color-mix(in srgb,var(--obe-text) 5%,transparent)"],
         [".obe-reader-settings-reset", "color-mix(in srgb,var(--obe-text) 5%,transparent)"],
         [".obe-reader-settings-retry", "color-mix(in srgb,var(--obe-text) 5%,transparent)"],

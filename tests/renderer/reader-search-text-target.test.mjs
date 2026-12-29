@@ -185,6 +185,16 @@ test("Find jumps to the matching fragments and preserves the return origin", asy
             await page.evaluate(() => window.fixture.openFind());
             const input = page.locator(".obe-toc-find-input");
             await input.fill("rare-match");
+            assert.equal(await input.getAttribute("role"), "searchbox");
+            const cdp = await page.context().newCDPSession(page);
+            try {
+              for (const type of ["rawKeyDown", "keyUp"]) {
+                await cdp.send("Input.dispatchKeyEvent", {
+                  type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 229, nativeVirtualKeyCode: 229,
+                });
+              }
+              assert.equal(await input.inputValue(), "rare-match", "IME Escape must not clear the query");
+            } finally { await cdp.detach(); }
             await input.press("Enter");
             return page.locator(".obe-find-item");
           };

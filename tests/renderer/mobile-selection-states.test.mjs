@@ -20,7 +20,7 @@ test("mobile selection feedback survives host buttons, inline swatches and focus
       <div class="obe-hl-popup obe-hl-popup-mobile obe-hl-popup-on">
         <div class="obe-hl-mobile-panel obe-hl-mobile-panel-root"><button id="main" class="clickable-icon obe-hl-mobile-action">Note</button></div>
         <div class="obe-hl-mobile-panel obe-hl-mobile-panel-colors">
-          <button id="option" style="background-color:orange" class="clickable-icon obe-hl-mobile-action obe-hl-mobile-color-option"></button>
+          <button id="option" class="clickable-icon obe-hl-mobile-action obe-hl-mobile-color-option"><span class="obe-hl-mobile-color-dot" style="background:orange"></span></button>
           <button id="checked" class="clickable-icon obe-hl-mobile-action obe-hl-mobile-color-option is-checked"><span class="obe-hl-mobile-color-dot"></span></button>
         </div>
         <div class="obe-hl-mobile-panel obe-hl-mobile-panel-more"><button id="more" class="clickable-icon obe-hl-mobile-action">More</button></div>
@@ -42,6 +42,7 @@ test("mobile selection feedback survives host buttons, inline swatches and focus
     assert.equal(await fill("#host"), "rgb(255, 0, 0)");
     assert.equal(await style("#main", "color"), "rgb(18, 52, 86)");
     assert.equal(await style("#remove", "color"), "rgb(229, 72, 77)");
+    assert.equal(await fill("#option span"), "rgb(255, 165, 0)");
     assert.equal(await style("#option", "width"), "44px");
     assert.equal(await style("#option", "height"), "44px");
     assert.equal(await style("#option", "borderWidth"), "0px");

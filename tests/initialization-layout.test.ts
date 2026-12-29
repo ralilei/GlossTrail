@@ -28,7 +28,8 @@ describe("initialization responsive layout", () => {
     sample.hidden = true;
     const hidden = Array.from(style.sheet!.cssRules).find((rule): rule is CSSStyleRule =>
       rule instanceof CSSStyleRule && rule.selectorText.includes(".obe-initialization [hidden]"));
-    expect(hidden?.style.getPropertyPriority("display")).toBe("important");
+    expect(hidden?.style.getPropertyValue("visibility")).toBe("hidden");
+    expect(hidden?.style.getPropertyValue("position")).toBe("absolute");
     expect(getComputedStyle(sample).display).toBe("none");
   });
 

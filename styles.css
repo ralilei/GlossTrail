@@ -993,44 +993,6 @@
   }
 }
 
-/* Hidden plugin UI must stay out of layout and navigation even when a host theme sets its display. */
-.obe-hidden,
-.obe-home-library[hidden],
-.obe-initialization [hidden],
-.obe-reader-loading [hidden],
-.obe-v3-backup-restore [hidden],
-:is(.obe-home-library, .obe-home-library-surface) [hidden],
-.obe-reader-settings-overlay[hidden],
-.obe-epub-note-overlay[hidden],
-.obe-reader-settings [hidden],
-.obe-epub-note-preview [hidden],
-.obe-epub-image-viewer[hidden],
-.obe-epub-image-viewer [hidden],
-.obe-v3-backup-settings-slot[hidden],
-.obe-reading-stats-overlay[hidden],
-.obe-reading-stats-native-content[hidden],
-.obe-reading-stats [hidden],
-.obe-local-stats-settings [hidden],
-.obe-v3-plugin-settings-row[hidden],
-.obe-v3-mobile-translation-target[hidden],
-.obe-g2-dialog [hidden],
-.obe-g2-record-import-confirmation[hidden],
-.obe-home-library-search-field > [hidden],
-.obe-home-library-vault-search > [hidden],
-/* Mobile may wrap or recreate the host X without a localized label. Keep
-   reader content, nested dialogs and other named header tools independent. */
-.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-header,
-.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-title,
-.obe-fullscreen-container :is(
-  .modal-close-button,
-  .modal-header-button:is(
-    .mod-close, [data-action="close"], [aria-label="Close" i], [aria-label="关闭"], [aria-label="Закрыть"],
-    :not([aria-label], [data-action], [title]), [data-obe-close-icon]
-  )
-):not(.obe-fullscreen-content *, .obe-fullscreen-container .modal-container *, .obe-fullscreen-container .modal:not(.obe-fullscreen-modal) *) {
-  display: none !important;
-}
-
 .obe-clipboard-fallback {
   position: fixed;
   inset-inline-start: -10000px;
@@ -2523,18 +2485,16 @@ body .modal-container.obe-fullscreen-container,
   position:relative; isolation:isolate; container-type:inline-size;
   padding:0; background:var(--obe-bg); color:var(--obe-text); overflow:hidden;
 }
-/* Keep the entire reading surface on the paper palette, including the
-   margins around the inset toolbar buttons. Leave adjacent host panes alone. */
-.view-content.obe-view.obe-reader-v2,
-.obe-v3-reader-modal > .modal-content.obe-fullscreen-content.obe-reader-v2 {
-  color:var(--obe-text);
+/* The host owns the modal or view background. Paint the page and the
+   margins together inside the reader's isolated stacking context. */
+.obe-reader-v2 > .obe-reader-paper {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--obe-bg);
 }
-:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-entry,
-.obe-home-library-secondary { --obe-surface-fill:var(--obe-ui); }
-.view-content.obe-view.obe-reader-v2,
-.obe-v3-reader-modal > .modal-content.obe-fullscreen-content.obe-reader-v2,
-:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-entry,
-.obe-home-library-secondary { background:var(--obe-surface-fill,var(--obe-bg)) !important; }
+
 /* Android can keep either black or white icons across a navigation change.
    #757575 gives both at least 4.5:1. Paint only the reported OS insets,
    including the separate loading surface, never the manual reading margin. */
@@ -2747,10 +2707,14 @@ body .modal-container.obe-fullscreen-container,
 .obe-reader-v2 .obe-reader-menu-back::before { transform:rotate(135deg); }
 .obe-reader-v2 .obe-reader-menu-item[aria-checked="true"] > svg { color:var(--obe-accent); }
 .obe-reader-v2 .obe-reader-menu-item:disabled { opacity:.4; cursor:default; }
-/* The host's button focus shadow must not look like an extra selected menu row. */
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action,
+/* Keep the focus indicator inside the button. Limit focus paint to the
+   hit box so a theme's outer glow cannot mark a neighbouring action. */
+.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:focus,
 .obe-reader-v2 .obe-reader-menu button:focus,
-.obe-reader-v2 .obe-reader-menu-button:focus { box-shadow:none !important; }
+.obe-reader-v2 .obe-reader-menu-button:focus {
+  box-shadow: none;
+  mask-image: linear-gradient(#000, #000);
+}
 .obe-reader-v2 .obe-reader-menu button:focus,
 .obe-reader-v2 .obe-reader-menu-button:focus { outline:none; transform:none; }
 .obe-reader-v2 .obe-reader-menu[data-reader-menu-input="keyboard"] button:focus-visible {
@@ -2758,7 +2722,7 @@ body .modal-container.obe-fullscreen-container,
 }
 .obe-reader-v2 .obe-reader-menu[data-reader-menu-input="pointer"] button:focus-visible { outline:none; }
 .obe-reader-v2 .obe-reader-menu-button[data-reader-menu-input="keyboard"]:focus-visible {
-  outline-width:2px; outline-style:solid; outline-color:var(--obe-accent); outline-offset:3px;
+  outline-width:2px; outline-style:solid; outline-color:var(--obe-accent); outline-offset:-3px;
 }
 .obe-reader-v2 .obe-reader-menu-button[data-reader-menu-input="pointer"]:focus-visible { outline:none; }
 .obe-reader-v2 .obe-reader-menu button:not(:disabled):active {
@@ -2821,18 +2785,18 @@ body .modal-container.obe-fullscreen-container,
   border:0; border-radius:50%; box-shadow:none; color:var(--obe-text);
   background:color-mix(in srgb,var(--obe-text) 5%,transparent); cursor:pointer;
 }
-/* Host themes can force button and focused-input colors independently.
-   Keep the override on these controls alone. States supply their local palette. */
+/* Host themes can force a background on selected/hovered buttons. Keep both
+   colors together for selected options and inverse actions. */
+.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button:not(.obe-reader-sheet-action) { color:var(--obe-text); background:transparent; border:0; box-shadow:none; }
+/* Local action palettes also supply the native button tokens for host themes. */
 .obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary,
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-confirm-reset,
-.obe-home-library-primary,
-.obe-home-library-vault-footer .obe-home-library-primary {
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-primary {
   --obe-control-fill:var(--obe-text); --obe-control-ink:var(--obe-bg);
 }
 .obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary,
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-confirm-reset,
-.obe-home-library-primary,
-.obe-home-library-vault-footer .obe-home-library-primary,
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-primary,
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-tab[aria-selected="true"],
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-option[aria-pressed="true"],
 .obe-reader-v2 .obe-epub-note-preview button.obe-epub-note-go,
@@ -2840,8 +2804,10 @@ body .modal-container.obe-fullscreen-container,
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action,
 .obe-reader-v2 .obe-reader-position-button,
 .obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input {
-  background:var(--obe-control-fill,var(--obe-bg)) !important;
-  color:var(--obe-control-ink,var(--obe-text)) !important;
+  --background-primary: var(--obe-control-fill, var(--obe-bg));
+  --background-secondary: var(--background-primary);
+  background: var(--background-primary);
+  color: var(--obe-control-ink, var(--obe-text));
 }
 .obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary {
   grid-column:3; grid-row:1; justify-self:end;
@@ -2934,8 +2900,24 @@ body .modal-container.obe-fullscreen-container,
 }
 .obe-reader-v2 .obe-reader-find-input-row { position:relative; padding:12px 16px 4px; }
 .obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input {
-  min-height:44px; padding-right:48px; border-color:var(--obe-border);
-  -webkit-text-fill-color:currentColor; caret-color:var(--obe-text);
+  -webkit-app-region: no-drag;
+  height: var(--input-height);
+  min-height: 44px;
+  padding: var(--input-padding, 4px 8px);
+  padding-right: 48px;
+  font-family: inherit;
+  font-size: var(--font-ui-small);
+  border: var(--input-border-width, 1px) solid var(--obe-border);
+  border-radius: var(--input-radius);
+  corner-shape: var(--input-corner-shape);
+  -webkit-text-fill-color: currentColor;
+  caret-color: var(--obe-text);
+}
+.is-mobile .obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input {
+  width: 100%;
+}
+.obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input:is(:focus, :active) {
+  box-shadow: 0 0 0 var(--input-border-width-focus, 2px) var(--background-modifier-border-focus, var(--obe-accent));
 }
 .obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input::placeholder {
   color:var(--obe-muted); -webkit-text-fill-color:currentColor; opacity:1;
@@ -3348,6 +3330,11 @@ body .modal-container.obe-fullscreen-container,
 .obe-home-library-state { padding:36px 0; text-align:center; }
 .obe-home-library-state h2 { font-size:18px; }
 .obe-home-library-state p { color:var(--obe-muted); }
+:is(.obe-home-library, .obe-home-library-surface) button:is(.obe-home-library-entry, .obe-home-library-secondary) {
+  --background-secondary: var(--obe-ui);
+  background: var(--obe-ui);
+}
+
 .obe-home-library-primary, .obe-home-library-secondary { border-radius:12px; }
 .obe-home-library-skeleton-row { height:88px; margin:12px 0; border-radius:8px; background:color-mix(in srgb,var(--obe-text) 5%,transparent); }
 .obe-home-library-menu { min-width:0; min-height:0; font-size:14px; }
@@ -3376,7 +3363,9 @@ body .modal-container.obe-fullscreen-container,
 }
 @container obe-home-library (max-width:359px) { .obe-home-library-page { padding-inline:16px; } }
 @media (hover:hover) and (pointer:fine) {
-  .obe-home-library button:not(:disabled):hover { background:color-mix(in srgb,var(--obe-text) 5%,transparent); }
+  .obe-home-library button:not(:disabled, .obe-home-library-entry, .obe-home-library-secondary, .obe-home-library-primary):hover {
+    background: color-mix(in srgb, var(--obe-text) 5%, transparent);
+  }
 }
 
 /* V3 reader panels reuse the sheet gesture/owner, but desktop settings remain a
@@ -3394,9 +3383,6 @@ body .modal-container.obe-fullscreen-container,
 .obe-reader-settings .obe-reader-sheet-title,.obe-epub-note-preview .obe-reader-sheet-title { text-align:start; font:600 16px/1.4 system-ui,sans-serif; }
 .obe-reader-settings-tabs { display:flex; flex:none; margin:4px 16px 8px; padding:3px; gap:2px; border-radius:12px; background:color-mix(in srgb,var(--obe-text) 8%,transparent); }
 .obe-reader-settings button,.obe-epub-note-preview button { appearance:none; min-height:44px; height:auto; border:0; box-shadow:none; color:inherit; font-family:system-ui,sans-serif; cursor:pointer; }
-/* Host themes can force a background on selected/hovered buttons. Keep both
-   colors together for selected options and inverse actions. */
-.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button:not(.obe-reader-sheet-action) { color:var(--obe-text); background:transparent; border:0; box-shadow:none; }
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button:disabled,.obe-epub-note-preview button:disabled { cursor:default; opacity:.5; }
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-tab { flex:1; padding:8px; background:transparent; border-radius:9px; font-size:14px; }
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-tab[aria-selected="true"] { box-shadow:0 1px 3px color-mix(in srgb,var(--obe-text) 8%,transparent); }
@@ -4457,4 +4443,49 @@ body .modal-container.obe-fullscreen-container,
     transition:none;
     animation:none;
   }
+}
+
+/* Hidden plugin UI must stay out of layout and navigation even when a host theme sets its display. */
+.obe-hidden,
+.obe-home-library[hidden],
+.obe-initialization [hidden],
+.obe-reader-loading [hidden],
+.obe-v3-backup-restore [hidden],
+:is(.obe-home-library, .obe-home-library-surface) [hidden],
+.obe-reader-settings-overlay[hidden],
+.obe-epub-note-overlay[hidden],
+.obe-reader-settings [hidden],
+.obe-epub-note-preview [hidden],
+.obe-epub-image-viewer[hidden],
+.obe-epub-image-viewer [hidden],
+.obe-v3-backup-settings-slot[hidden],
+.obe-reading-stats-overlay[hidden],
+.obe-reading-stats-native-content[hidden],
+.obe-reading-stats [hidden],
+.obe-local-stats-settings [hidden],
+.obe-v3-plugin-settings-row[hidden],
+.obe-v3-mobile-translation-target[hidden],
+.obe-g2-dialog [hidden],
+.obe-g2-record-import-confirmation[hidden],
+.obe-home-library-search-field > [hidden],
+.obe-home-library-vault-search > [hidden],
+/* Mobile may wrap or recreate the host X without a localized label. Keep
+   reader content, nested dialogs and other named header tools independent. */
+.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-header,
+.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-title,
+.obe-fullscreen-container :is(
+  .modal-close-button,
+  .modal-header-button:is(
+    .mod-close, [data-action="close"], [aria-label="Close" i], [aria-label="关闭"], [aria-label="Закрыть"],
+    :not([aria-label], [data-action], [title]), [data-obe-close-icon]
+  )
+):not(.obe-fullscreen-content *, .obe-fullscreen-container .modal-container *, .obe-fullscreen-container .modal:not(.obe-fullscreen-modal) *) {
+  display: none;
+
+  /* A theme may force display on hidden panes. Keep them off the layout
+     and out of keyboard navigation independently of that declaration. */
+  position: absolute;
+  visibility: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
 }
