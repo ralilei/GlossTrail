@@ -479,3 +479,22 @@ test('chapter boundaries follow mode changes on reused content and WebKit break 
     }
   } finally { await browser.close(); }
 });
+
+test('HTML chapter break defaults leave author declarations intact across mode changes', async () => {
+  const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
+  try {
+    const page = await fixture(browser, 390, true);
+    const modes = await page.evaluate(async preferences => {
+      const pager = window.createPager(), host = document.querySelector("#area"), samples = [];
+      const html = '<blockquote style="break-inside:auto">A</blockquote><pre style="break-inside:auto!important">B</pre><ul><li>C</li></ul>';
+      for (const readMode of ["scroll", "pages", "scroll"]) {
+        await pager.build(host, html, { ...preferences, readMode, columns: "1" }, 0);
+        samples.push([...pager.flow.querySelectorAll("blockquote,pre,ul")].map(el =>
+          [getComputedStyle(el).breakInside, el.style.getPropertyPriority("break-inside")]));
+      }
+      pager.dispose();
+      return samples;
+    }, preferences);
+    for (const mode of modes) assert.deepEqual(mode, [["auto", ""], ["auto", "important"], ["avoid", ""]]);
+  } finally { await browser.close(); }
+});

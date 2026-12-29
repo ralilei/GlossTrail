@@ -36,10 +36,10 @@ const SCROLL_DEBOUNCE_MS = 140;
 const MOBILE_STRIP_HOST = ".obe-v3-reader-modal, body.is-mobile";
 const MOBILE_UNPAGINATED_WIDTH = "calc(100% + 8192px)";
 
-/** Fragmentation is a property of the current layout. Apply only supported
- * break values to semantic blocks, once per page/scroll mode change. */
+/** Block defaults apply once. Only the forced chapter boundary changes
+ * between scrolling and pages. Preserve explicit breaks in HTML chapters. */
 function configurePageBreaks(chapter: MountedChapter, paginated: boolean): void {
-  if ((chapter.paginated ?? false) === paginated) return;
+  if (chapter.paginated === paginated) return;
   const { flow } = chapter;
   const css = flow.ownerDocument.defaultView?.CSS;
   const setBreak = (selector: string, edge: "before" | "after" | "inside", value: string) => {
@@ -48,13 +48,20 @@ function configurePageBreaks(chapter: MountedChapter, paginated: boolean): void 
     const property = legacy ? "-webkit-column-" + standard : standard;
     const supported = legacy ? (edge === "before" ? "always" : "avoid") : value;
     for (const block of Array.from(flow.querySelectorAll<HTMLElement>(selector))) {
-      block.style.setProperty(property, paginated ? supported : "");
+      if (!chapter.structured && block.style.getPropertyValue(property)) continue;
+      block.style.setProperty(property, edge === "before" && !paginated ? "" : supported);
     }
   };
-  setBreak("blockquote,pre,ul,ol,figure,table", "inside", "avoid");
-  setBreak(".obe-epub-figure", "inside", "avoid-column");
-  setBreak(".obe-epub-chapter-lead", "after", "avoid-column");
-  setBreak(':scope > section.obe-epub-section[data-obe-epub-primary="true"]:not(:first-of-type)', "before", "column");
+  if (chapter.paginated === undefined) {
+    setBreak("blockquote,pre,ul,ol,figure,table", "inside", "avoid");
+    if (chapter.structured) {
+      setBreak(".obe-epub-figure", "inside", "avoid-column");
+      setBreak(".obe-epub-chapter-lead", "after", "avoid-column");
+    }
+  }
+  if (chapter.structured && (paginated || chapter.paginated)) {
+    setBreak(':scope > section.obe-epub-section[data-obe-epub-primary="true"]:not(:first-of-type)', "before", "column");
+  }
   chapter.paginated = paginated;
 }
 
