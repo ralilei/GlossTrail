@@ -21,6 +21,8 @@ Clicking **↩︎** at the end of the quote reopens *Walden* at “Books must be
 
 ## Install and set up
 
+**Updating from 0.1.2?** Back up your library and vault first. If you use the same library on several devices, update GlossTrail on all of them before adding highlights or notes. Once a book’s Markdown note contains a new inline return link, 0.1.2 can no longer read that note.
+
 If you used an earlier test build, [check the migration steps](MIGRATION.md#en) before enabling GlossTrail.
 
 1. Open **Settings → Community plugins**. If Restricted mode is on, choose **Exit Restricted mode**. Select **Browse**, search for **GlossTrail**, then choose **Install** and **Enable**.
@@ -29,11 +31,11 @@ If you used an earlier test build, [check the migration steps](MIGRATION.md#en) 
 4. Select a sentence, choose **Note**, write a thought and click the check mark (**Save**).
 5. Back in Library, choose **… → Notes and exports** on the book card. Open the Markdown note in **Reading view**. Click **↩︎** at the end of the quote or **返回原文** (“Return to text”) below it, depending on your version and note. Keep the original library active and the book available.
 
-**Quoting a book in your own note?** In the desktop reader, select text and choose **… → Copy as quote**. Paste it into any Markdown note. The build shown here can include a return link even for text you haven’t highlighted. This option is on by default.
+**Quoting a book in your own note?** In the desktop reader, select text and choose **… → Copy as quote**. Paste it into any Markdown note. From 0.2.0, GlossTrail includes a return link by default when it can locate the passage, even if you haven’t highlighted it.
 
 Run **Open the guide** from the command palette or plugin settings for help. You can switch libraries without moving books and verify a backup before restoring it to an empty folder.
 
-GlossTrail supports unprotected EPUB 2 and EPUB 3 books in a desktop tab or the mobile reader. The 0.1.2 manifest lists Obsidian 1.13.4 as the minimum. Check the requirements for the [release you install](https://github.com/ralilei/GlossTrail/releases). File selection, backup delivery and other host features vary by device and Obsidian version.
+GlossTrail supports unprotected EPUB 2 and EPUB 3 books in a desktop tab or the mobile reader. The 0.2.0 manifest lists Obsidian 1.13.4 as the minimum. Check the requirements for the [release you install](https://github.com/ralilei/GlossTrail/releases). File selection, backup delivery and other host features vary by device and Obsidian version.
 
 ## Pick up where you left off
 
