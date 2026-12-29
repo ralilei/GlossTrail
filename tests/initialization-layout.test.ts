@@ -27,7 +27,8 @@ describe("initialization responsive layout", () => {
     expect(getComputedStyle(sample).display).toBe("flex");
     sample.hidden = true;
     const hidden = Array.from(style.sheet!.cssRules).find((rule): rule is CSSStyleRule =>
-      rule instanceof CSSStyleRule && rule.selectorText.includes(".obe-initialization [hidden]"));
+      rule instanceof CSSStyleRule && rule.style.display === "none" &&
+      rule.selectorText.includes(".obe-initialization") && sample.matches(rule.selectorText));
     expect(hidden?.style.getPropertyValue("visibility")).toBe("hidden");
     expect(hidden?.style.getPropertyValue("position")).toBe("absolute");
     expect(getComputedStyle(sample).display).toBe("none");

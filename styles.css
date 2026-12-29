@@ -2806,6 +2806,7 @@ body .modal-container.obe-fullscreen-container,
 .obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input {
   --background-primary: var(--obe-control-fill, var(--obe-bg));
   --background-secondary: var(--background-primary);
+
   background: var(--background-primary);
   color: var(--obe-control-ink, var(--obe-text));
 }
@@ -2913,12 +2914,15 @@ body .modal-container.obe-fullscreen-container,
   -webkit-text-fill-color: currentColor;
   caret-color: var(--obe-text);
 }
+
 .is-mobile .obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input {
   width: 100%;
 }
+
 .obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input:is(:focus, :active) {
   box-shadow: 0 0 0 var(--input-border-width-focus, 2px) var(--background-modifier-border-focus, var(--obe-accent));
 }
+
 .obe-reader-v2 .obe-reader-find-input-row input.obe-toc-find-input::placeholder {
   color:var(--obe-muted); -webkit-text-fill-color:currentColor; opacity:1;
 }
@@ -3332,6 +3336,7 @@ body .modal-container.obe-fullscreen-container,
 .obe-home-library-state p { color:var(--obe-muted); }
 :is(.obe-home-library, .obe-home-library-surface) button:is(.obe-home-library-entry, .obe-home-library-secondary) {
   --background-secondary: var(--obe-ui);
+
   background: var(--obe-ui);
 }
 
@@ -4447,28 +4452,18 @@ body .modal-container.obe-fullscreen-container,
 
 /* Hidden plugin UI must stay out of layout and navigation even when a host theme sets its display. */
 .obe-hidden,
-.obe-home-library[hidden],
-.obe-initialization [hidden],
-.obe-reader-loading [hidden],
-.obe-v3-backup-restore [hidden],
-:is(.obe-home-library, .obe-home-library-surface) [hidden],
-.obe-reader-settings-overlay[hidden],
-.obe-epub-note-overlay[hidden],
-.obe-reader-settings [hidden],
-.obe-epub-note-preview [hidden],
-.obe-epub-image-viewer[hidden],
-.obe-epub-image-viewer [hidden],
-.obe-v3-backup-settings-slot[hidden],
-.obe-reading-stats-overlay[hidden],
-.obe-reading-stats-native-content[hidden],
-.obe-reading-stats [hidden],
-.obe-local-stats-settings [hidden],
-.obe-v3-plugin-settings-row[hidden],
-.obe-v3-mobile-translation-target[hidden],
-.obe-g2-dialog [hidden],
-.obe-g2-record-import-confirmation[hidden],
-.obe-home-library-search-field > [hidden],
-.obe-home-library-vault-search > [hidden],
+:is(
+  .obe-home-library, .obe-reader-settings-overlay, .obe-epub-note-overlay,
+  .obe-epub-image-viewer, .obe-v3-backup-settings-slot, .obe-reading-stats-overlay,
+  .obe-reading-stats-native-content, .obe-v3-plugin-settings-row,
+  .obe-v3-mobile-translation-target, .obe-g2-record-import-confirmation
+)[hidden],
+:is(
+  .obe-initialization, .obe-reader-loading, .obe-v3-backup-restore, .obe-home-library,
+  .obe-home-library-surface, .obe-reader-settings, .obe-epub-note-preview,
+  .obe-epub-image-viewer, .obe-reading-stats, .obe-local-stats-settings, .obe-g2-dialog
+) [hidden],
+:is(.obe-home-library-search-field, .obe-home-library-vault-search) > [hidden],
 /* Mobile may wrap or recreate the host X without a localized label. Keep
    reader content, nested dialogs and other named header tools independent. */
 .modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-header,
