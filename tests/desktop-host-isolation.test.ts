@@ -40,6 +40,30 @@ describe("desktop host module isolation", () => {
     expect(load).not.toHaveBeenCalled();
   });
 
+  it("loads native filesystem and path only when the owning window requests them", () => {
+    const owner = {} as Window;
+    const path = { resolve: vi.fn() };
+    const fs = { promises: {}, constants: {} };
+    const load = vi.fn((name: string) => {
+      if (name === "node:path") return path;
+      if (name === "node:fs") return fs;
+      throw new Error("Unexpected desktop module");
+    });
+    const getter = vi.fn(() => load);
+    Object.defineProperty(owner, "require", { get: getter });
+    const modules = desktopHostModules(owner)!;
+
+    expect(load).not.toHaveBeenCalled();
+    expect(modules.fs()).toBe(fs);
+    expect(modules.path()).toBe(path);
+    platform.isDesktopApp = false;
+    expect(modules.fs()).toBeUndefined();
+    expect(modules.path()).toBeUndefined();
+    expect(getter).toHaveBeenCalledOnce();
+    expect(load.mock.calls).toEqual([["node:fs"], ["node:path"]]);
+    expect(load.mock.contexts).toEqual([owner, owner]);
+  });
+
   it("keeps loaders local to each window and skips a previously usable window on mobile", async () => {
     const windows = [0, 1].map(() => {
       const dialog = { showSaveDialog: vi.fn(async () => ({ canceled: true })) };
