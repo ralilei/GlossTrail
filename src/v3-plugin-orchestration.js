@@ -1342,8 +1342,9 @@ export const v3PluginMethods = {
     };
     const current = () => !closed && !this._dataDisposed && this._v3BackupRestoreDialog === modal
       && (!page || page.current()) && (!hostSettings || settingsOwnerCurrent());
-    const syncCloseLabel = (event) => {
+    const syncPanelFrame = (event) => {
       const root = modal.contentEl.querySelector(".obe-v3-backup-restore");
+      if (mobile) modal.modalEl.dataset.obeBackupScreen = root?.dataset.obeBackupScreen ?? "";
       const busy = root?.dataset.obeBackupBusy === "true";
       closeControl()?.setAttribute("aria-label", uiText(busy ? "Hide backup and restore panel" : "Close backup and restore"));
       const eventTitle = typeof event?.detail?.title === "string" ? event.detail.title.trim() : "";
@@ -1374,7 +1375,7 @@ export const v3PluginMethods = {
       const requestClose = hostSettings && typeof context.onClose === "function"
         ? restoreFocus => context.onClose(restoreFocus) : undefined;
       mounted = mountBackupRestoreSettings(this, modal.contentEl, makeDependencies(modal.contentEl, "modal", requestClose));
-      syncCloseLabel();
+      syncPanelFrame();
       if (snapshot && current()) restoreUiState(modal.contentEl, snapshot);
     };
     // Modal keymaps may run before a bubbling DOM listener. A child scope owns
@@ -1404,7 +1405,7 @@ export const v3PluginMethods = {
       modal.modalEl.addEventListener("keydown", onKeyDown);
       doc.addEventListener("focusin", onFocusOwnerChange);
       doc.defaultView?.addEventListener("blur", onFocusOwnerChange);
-      modal.contentEl.addEventListener("obe-backup-panel-state", syncCloseLabel);
+      modal.contentEl.addEventListener("obe-backup-panel-state", syncPanelFrame);
       render(); unsubscribe = subscribeUiLocale(this, render);
       // Claim focus before the Library menu's awaiting action retires. SDK open
       // does not promise synchronous focus, and its old menu must not regain it.
@@ -1426,7 +1427,8 @@ export const v3PluginMethods = {
       doc.defaultView?.removeEventListener("blur", onFocusOwnerChange);
       if (escapeBinding) escapeScope.unregister(escapeBinding);
       modal.modalEl.removeEventListener("keydown", onKeyDown);
-      modal.contentEl.removeEventListener("obe-backup-panel-state", syncCloseLabel);
+      modal.contentEl.removeEventListener("obe-backup-panel-state", syncPanelFrame);
+      if (mobile) delete modal.modalEl.dataset.obeBackupScreen;
       unsubscribe?.(); mounted?.dispose(); resolveClosed?.();
       if (this._v3BackupRestoreDialog === modal) {
         this._v3BackupRestoreDialog = null;

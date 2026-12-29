@@ -2426,7 +2426,9 @@ export function mountBackupRestoreSettings(plugin, container, dependencies = {})
     footerBack.hidden = busy || !maintaining;
     cancelRestoreButton.hidden = !confirmation || busy;
     const writingRecords = screen === "record-review" && busy && snapshot.operation.kind !== "record-review-preview";
-    footer.hidden = screen === "record-review" && !writingRecords || !busy && primary.hidden && cancelRestoreButton.hidden && footerBack.hidden;
+    const footerHidden = screen === "record-review" && !writingRecords || !busy && primary.hidden && cancelRestoreButton.hidden && footerBack.hidden;
+    footer.hidden = footerHidden;
+    root.toggleAttribute("data-backup-footer-hidden", footerHidden);
     root.dataset.obeBackupBusy = String(busy);
     root.dataset.obeBackupRecordWriting = String(writingRecords);
     root.dataset.obeBackupScreen = screen;

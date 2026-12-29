@@ -111,6 +111,9 @@ describe("backup operation panel", () => {
       const panel = f.doc.querySelector<HTMLElement>(".obe-v3-backup-restore")!;
       const sourcePicker = f.doc.querySelector<HTMLDetailsElement>(".obe-v3-backup-source-picker")!;
       expect(panel.dataset.obeBackupScreen).toBe("source");
+      const footer = panel.querySelector<HTMLElement>(".obe-v3-backup-footer")!;
+      expect(footer.hidden).toBe(true);
+      expect(panel.hasAttribute("data-backup-footer-hidden")).toBe(true);
       expect(sourcePicker.open).toBe(true);
       expect(f.doc.querySelector(".obe-v3-backup-purpose")).toBeNull();
       expect(f.doc.querySelector<HTMLElement>(".obe-v3-backup-maintenance-bar")!.hidden).toBe(true);
@@ -133,6 +136,8 @@ describe("backup operation panel", () => {
 
       change(f, ".obe-v3-backup-choices", root); await waitTask(f, "preview");
       expect(panel.dataset.obeBackupScreen).toBe("catalog");
+      expect(footer.hidden).toBe(false);
+      expect(panel.hasAttribute("data-backup-footer-hidden")).toBe(false);
       expect(f.doc.querySelector<HTMLElement>(".obe-v3-asset-import-panel")!.hidden).toBe(false);
       expect(f.doc.querySelector(".obe-v3-asset-import-confirm-checkbox")).toBeNull();
       expect(f.doc.querySelectorAll('.obe-v3-asset-import-checkbox:checked')).toHaveLength(0);

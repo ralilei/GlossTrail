@@ -785,6 +785,8 @@ describe("one-confirmation restore host admission", () => {
 
   it("uses a native mobile sheet for a live fallback Library and detaches view ownership without cancelling its action", async () => {
     const f = fixture(false, false), parent = document.createElement("div"), grid = document.createElement("div");
+    const { backup } = await addRealFullBackup(f, "mobile-panel-source");
+    const zip = await verifiedBackupZip(f, backup.root);
     const trigger = document.createElement("button"), outside = document.createElement("button");
     trigger.className = "obe-v3-open-restore"; grid.append(trigger); parent.append(grid); document.body.append(parent, outside);
     const owner = { plugin: f.plugin, contentEl: parent, _g2Closed: false, _g2Controller: new AbortController(), _g2LibraryUi: { grid } };
@@ -832,10 +834,28 @@ describe("one-confirmation restore host admission", () => {
       expect(modal.contentEl.querySelector(".obe-v3-backup-footer .obe-v3-backup-primary")).not.toBeNull();
       const close = modal.modalEl.querySelector<HTMLButtonElement>(".obe-g2-sheet-close")!;
       expect(document.activeElement).toBe(close);
+      const panel = modal.contentEl.querySelector<HTMLElement>(".obe-v3-backup-restore")!;
+      const expectScreen = (screen: string) => {
+        expect(panel.dataset.obeBackupScreen).toBe(screen);
+        expect(modal.modalEl.dataset.obeBackupScreen).toBe(screen);
+      };
+      panel.querySelector<HTMLButtonElement>(".obe-v3-workflow-restore")!.click();
+      expectScreen("source");
+      const input = panel.querySelector<HTMLInputElement>(".obe-v3-backup-import-file")!;
+      Object.defineProperty(input, "files", { configurable: true, value: [zip] });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await vi.waitFor(() => expect(getBackupRestoreTaskState(f.plugin)).toMatchObject({
+        operation: null, lastResult: { kind: "import", outcome: "completed" },
+      }));
+      expectScreen("catalog");
+      panel.querySelector<HTMLButtonElement>(".obe-v3-workflow-backup")!.click();
+      expectScreen("backup");
+      runAction.mockClear();
       // A temporary focus move (such as a picker) does not break the eventual
       // handoff once the user returns to and explicitly closes this live panel.
       outside.focus(); close.focus(); close.click(); await modal.closed;
       expect(document.activeElement).toBe(trigger); expect(modal.containerEl.isConnected).toBe(false);
+      expect(modal.modalEl.dataset.obeBackupScreen).toBeUndefined();
       expect(f.plugin._initializeV3RuntimeBoundary).not.toHaveBeenCalled();
       const second = open();
       second.contentEl.querySelector<HTMLButtonElement>(".obe-v3-backup-maintenance-entry")!.click();
@@ -1210,6 +1230,21 @@ async function addRealFullBackup(f: ReturnType<typeof fixture>, workspaceId: str
   return { backup: backup.value, publicationService, original: [...f.vault.files]
     .filter(([path]) => path === backup.value.root || path.startsWith(`${backup.value.root}/`))
     .map(([path, bytes]) => [path, [...bytes]]) };
+}
+
+async function verifiedBackupZip(f: ReturnType<typeof fixture>, root: string) {
+  const fileTarget = memoryBackupFileTarget("verified-full-backup.zip", { FileType: window.File as unknown as typeof File });
+  const archive = await exportBackupArchiveToTarget(f.vault, root, {
+    write: async (chunk, context) => { await fileTarget.write(chunk); return okResult(context.operationId, undefined); },
+    close: async context => {
+      const input = await fileTarget.finish();
+      return okResult(context.operationId, { size: input.size,
+        read: async (offset, length, readContext) => okResult(readContext.operationId, await input.read(offset, length)) });
+    },
+    abort: fileTarget.abort,
+  }, f.context);
+  expect(archive.ok, JSON.stringify(archive)).toBe(true);
+  return fileTarget.file();
 }
 
 /** Real backup/stage/activation APIs with the extracted production host and its real metadata persistence. */
@@ -1618,17 +1653,7 @@ describe("native full-library confirmation target preflight", () => {
     const { backup, publicationService } = await addRealFullBackup(f, "restored-workspace");
     wireRealRestoreService(f, publicationService);
     const checkTarget = vi.spyOn(f.plugin, "_checkV3BackupRestoreTarget");
-    const fileTarget = memoryBackupFileTarget("verified-full-backup.zip", { FileType: window.File as unknown as typeof File });
-    const archive = await exportBackupArchiveToTarget(f.vault, backup.root, {
-      write: async (chunk, context) => { await fileTarget.write(chunk); return okResult(context.operationId, undefined); },
-      close: async context => {
-        const input = await fileTarget.finish();
-        return okResult(context.operationId, { size: input.size,
-          read: async (offset, length, readContext) => okResult(readContext.operationId, await input.read(offset, length)) });
-      },
-      abort: fileTarget.abort,
-    }, f.context);
-    expect(archive.ok, JSON.stringify(archive)).toBe(true);
+    const zip = await verifiedBackupZip(f, backup.root);
 
     const indexedExists = f.physical.exists.getMockImplementation()!;
     const indexedStat = f.physical.stat.getMockImplementation()!;
@@ -1666,7 +1691,7 @@ describe("native full-library confirmation target preflight", () => {
     try {
       doc.querySelector<HTMLButtonElement>(".obe-v3-workflow-restore")!.click();
       const input = doc.querySelector<HTMLInputElement>(".obe-v3-backup-import-file")!;
-      Object.defineProperty(input, "files", { configurable: true, value: [fileTarget.file() as unknown as File] });
+      Object.defineProperty(input, "files", { configurable: true, value: [zip] });
       input.dispatchEvent(new Event("change", { bubbles: true }));
       await vi.waitFor(() => expect(getBackupRestoreTaskState(f.plugin)).toMatchObject({ operation: null,
         lastResult: { kind: "import", outcome: "completed" } }));

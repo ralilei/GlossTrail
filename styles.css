@@ -3608,7 +3608,7 @@
 .obe-v3-backup-sheet-host .obe-v3-backup-modal.obe-g2-lifecycle-modal .modal-content { box-sizing:border-box; width:100%; flex:1 1 auto; height:auto; min-height:0; align-items:stretch; padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 .obe-v3-backup-sheet-host .obe-v3-backup-restore { box-sizing:border-box; width:100%; margin:0; }
 /* Idle screens have no footer to own the bottom inset. The record review has its own footer. */
-.obe-v3-backup-sheet-host .obe-v3-backup-restore:not([data-obe-backup-screen="record-review"]):has(> .obe-v3-backup-footer[hidden]) > .obe-v3-backup-body {
+.obe-v3-backup-sheet-host .obe-v3-backup-restore[data-backup-footer-hidden]:not([data-obe-backup-screen="record-review"]) > .obe-v3-backup-body {
   padding-block-end:max(20px,env(safe-area-inset-bottom));
 }
 .obe-v3-backup-modal.obe-g2-lifecycle-modal .obe-v3-backup-header { padding:0 16px 8px; }
@@ -4142,7 +4142,7 @@
 .obe-g2-v3-quote-settings-modal .obe-v3-quote-editor-variables button { font-family:var(--font-monospace,monospace); }
 .obe-g2-v3-quote-settings-modal .obe-v3-quote-editor-checkbox input { flex:0 0 18px; inline-size:18px; block-size:18px; margin:0; }
 .obe-v3-backup-sheet-host .modal.obe-g2-lifecycle-modal.obe-v3-backup-modal-mobile[data-viewport-visual-clipped],
-.obe-v3-backup-sheet-host .modal.obe-g2-lifecycle-modal.obe-v3-backup-modal-mobile[data-backup-short-catalog]:has(.obe-v3-backup-restore[data-obe-backup-screen="catalog"]) {
+.obe-v3-backup-sheet-host .modal.obe-g2-lifecycle-modal.obe-v3-backup-modal-mobile[data-backup-short-catalog][data-obe-backup-screen="catalog"] {
   inset:var(--obe-home-library-overlay-top,0px) var(--obe-home-library-overlay-right,0px)
     var(--obe-home-library-overlay-bottom,0px) var(--obe-home-library-overlay-left,0px);
   width:auto; max-width:none; max-height:calc(100% - var(--obe-home-library-overlay-top,0px) - var(--obe-home-library-overlay-bottom,0px));
