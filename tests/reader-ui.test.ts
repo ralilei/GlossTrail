@@ -908,7 +908,7 @@ describe("Task166 highlight lifecycle boundaries", () => {
     plugin._v3BufferedHighlightViews.set(7, record);
     const ui = productionFunctions(["v3HostIsCurrent", "v3NoteRequestOwner", "readerRangeInsideFlow", "v3BufferedHighlightViews",
       "v3SameSelector", "captureV3SingleRemovalDisplay", "v3HighlightPaintScopeIsCurrent", "v3HighlightFragmentsMatch", "v3CurrentHighlightPresentation", "tryV3HighlightColorPaint",
-      "acknowledgeV3HighlightPresentation", "unwrapV3BufferedHighlightMarks", "renderV3BufferedHighlightMarks",
+      "acknowledgeV3HighlightPresentation", "setV3MarkColor", "unwrapV3BufferedHighlightMarks", "renderV3BufferedHighlightMarks",
       "unwrapV3HighlightMarks", "bindV3PaintedMarkFallback", "renderV3HighlightMarks", "queueV3ProjectionRefresh", "refreshV3BookProjection"], {
       Modal: class {}, isProjectionCoverageV1, sameProjectionCoverage,
       g2Context: (operationId: string) => ({ operationId }), updateV3SelectionActions: vi.fn(),
