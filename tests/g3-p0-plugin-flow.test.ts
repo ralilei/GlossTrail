@@ -15190,8 +15190,9 @@ describe("G4 Library cover and visible identity", () => {
     // Metadata/summary renders can detach the hidden decoder while its native
     // image request is still live. Observe the real created node, not its DOM slot.
     const created = vi.spyOn(document, "createElement");
+    const imported = vi.spyOn(document, "importNode");
     return (src?: string): HTMLImageElement | undefined => {
-      for (const result of created.mock.results) {
+      for (const result of [...created.mock.results, ...imported.mock.results]) {
         if (result.type !== "return") continue;
         const image = result.value as HTMLImageElement;
         if (image.tagName === "IMG" && image.classList.contains("obe-lib-cover-probe")
@@ -24835,11 +24836,12 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
             expect(reader._readerUiOverlay?.kind).not.toBe("note");
           }
           if (useColor) {
-            const originalBackground = mark.style.backgroundColor;
+            const originalBackground = mark.getAttribute("data-obe-hl-color");
+            expect(originalBackground).toBeTruthy();
             if (mobile) action(reader.hlPopup, "Highlight").click();
             action(reader.hlPopup, mobile ? "Highlight: Blue" : "Blue").click();
             expect(reader.hlPopup.classList.contains("obe-hl-popup-on")).toBe(false);
-            expect(mark.style.backgroundColor).toBe(originalBackground);
+            expect(mark.getAttribute("data-obe-hl-color")).toBe(originalBackground);
             expect(getComputedStyle(mark).backgroundColor).toBe("rgb(131, 182, 238)");
           }
           const color = record.action;
@@ -25962,9 +25964,9 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
       const session = reader._v3Session, bookId = reader._v3BookId, annotationId = reader._editHlId;
       const mark = reader.pager.flow.querySelector(`[data-obe-v3-highlight="${annotationId}"]`) as HTMLElement;
       expect(mark).not.toBeNull();
-      const beforeBackground = highlightBackground(mark), beforeInlineBackground = mark.style.backgroundColor;
+      const beforeBackground = highlightBackground(mark), beforeSavedColor = mark.getAttribute("data-obe-hl-color");
       expect(highlightHasVisibleBackground(mark)).toBe(true);
-      expect(beforeInlineBackground).not.toBe("");
+      expect(beforeSavedColor).toBeTruthy();
       const beforeProjection = reader._v3Projection;
       const beforeBook = structuredClone(f.vault.books().find((item: any) => item.bookId === bookId)!);
       const notePath = `ob-ebook/${beforeBook.note.path}`, noteBefore = f.vault.bytes.get(notePath)!.slice();
@@ -25993,7 +25995,7 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
         expect(f.vault.bytes.has(`ob-ebook/workspace/books/${bookId}.json`)).toBe(false);
         expect(highlightHasVisibleBackground(mark)).toBe(true);
         expect(highlightBackground(mark)).not.toBe(beforeBackground);
-        expect(mark.style.backgroundColor).not.toBe(beforeInlineBackground);
+        expect(mark.getAttribute("data-obe-hl-color")).not.toBe(beforeSavedColor);
         expect(reader._v3Projection).toBe(beforeProjection);
         expect(reader._v3Projection.entries.find((item: any) => item.annotationId === annotationId)?.color).toBe("yellow");
         expect(f.vault.books().find((item: any) => item.bookId === bookId)).toBeUndefined();
@@ -26048,9 +26050,9 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
       const session = reader._v3Session, bookId = reader._v3BookId, annotationId = reader._editHlId;
       const mark = reader.pager.flow.querySelector(`[data-obe-v3-highlight="${annotationId}"]`) as HTMLElement;
       expect(mark).not.toBeNull();
-      const beforeBackground = highlightBackground(mark), beforeInlineBackground = mark.style.backgroundColor;
+      const beforeBackground = highlightBackground(mark), beforeSavedColor = mark.getAttribute("data-obe-hl-color");
       expect(highlightHasVisibleBackground(mark)).toBe(true);
-      expect(beforeInlineBackground).not.toBe("");
+      expect(beforeSavedColor).toBeTruthy();
       const beforeProjection = reader._v3Projection;
       const workspaceId = beforeProjection.coverage.workspaceId;
       const beforeBook = structuredClone(f.vault.books().find((item: any) => item.bookId === bookId)!);
@@ -26102,7 +26104,7 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
         expect(f.vault.bytes.has(bookPath)).toBe(false);
         expect(highlightHasVisibleBackground(mark)).toBe(true);
         expect(highlightBackground(mark)).not.toBe(beforeBackground);
-        expect(mark.style.backgroundColor).not.toBe(beforeInlineBackground);
+        expect(mark.getAttribute("data-obe-hl-color")).not.toBe(beforeSavedColor);
         expect(reader._v3Projection).toBe(beforeProjection);
         expect(session.pendingWrites).toMatchObject([{ kind: "set-color", phase: "saving" }]);
         expect(bufferMutation).toHaveBeenCalledOnce();
@@ -26130,7 +26132,7 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
         const settledMark = reader.pager.flow.querySelector(`[data-obe-v3-highlight="${annotationId}"]`) as HTMLElement;
         expect(highlightHasVisibleBackground(settledMark)).toBe(true);
         expect(highlightBackground(settledMark)).toBe(beforeBackground);
-        expect(settledMark.style.backgroundColor).toBe(beforeInlineBackground);
+        expect(settledMark.getAttribute("data-obe-hl-color")).toBe(beforeSavedColor);
         expect(f.vault.bytes.get(bookPath)).toEqual(bookBytesBefore);
         expect(f.vault.books().find((item: any) => item.bookId === bookId)).toEqual(beforeBook);
         expect(f.vault.books().find((item: any) => item.bookId === bookId)?.annotations
@@ -26609,8 +26611,8 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
       expect(targetMark).not.toBeNull(); expect(otherMark).not.toBeNull();
       await vi.waitFor(() => expect(reader._v3HighlightPaintProof?.complete).toBe(true));
       expect(highlightHasVisibleBackground(targetMark)).toBe(true);
-      const targetInlineBackground = targetMark.style.backgroundColor;
-      expect(targetInlineBackground).not.toBe("");
+      const targetSavedColor = targetMark.getAttribute("data-obe-hl-color");
+      expect(targetSavedColor).toBeTruthy();
       const beforeProjection = reader._v3Projection;
       const flow = reader.pager.flow as HTMLElement, flowText = flow.textContent;
       const otherText = otherMark.textContent;
@@ -26675,7 +26677,7 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
         expect(queries.mock.calls.slice(queryCountBeforeRemoval)).toHaveLength(0);
         expect(targetMark.isConnected).toBe(true);
         expect(highlightHasVisibleBackground(targetMark)).toBe(false);
-        expect(targetMark.style.backgroundColor).toBe(targetInlineBackground);
+        expect(targetMark.getAttribute("data-obe-hl-color")).toBe(targetSavedColor);
         expect(Array.from(flow.ownerDocument.head.children)).toEqual(headBefore);
         expect(reader._v3Projection).toBe(beforeProjection);
         expect(reader._v3Projection.entries.map((item: any) => item.annotationId)).toEqual([targetId, otherId]);
@@ -37715,7 +37717,7 @@ describe("G5 backup and restore experience", () => {
         const id = persistedBook.annotations[0].annotationId;
         const marker = reader.pager.flow.querySelector(`[data-obe-v3-highlight="${id}"]`) as HTMLElement | null;
         expect(reader._v3PaintedAnnotationIds?.has(id)).toBe(true);
-        expect(marker?.style.backgroundColor).toBe("rgb(131, 182, 238)");
+        expect(marker?.getAttribute("data-obe-hl-color")).toBe("blue");
       });
       assertNoLegacy(f);
     } finally {

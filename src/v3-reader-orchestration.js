@@ -497,7 +497,7 @@ export function ensureMobileHighlightPopupController(view) {
   return controller;
 }
 export function mobileHighlightPopupButton(panel, label, icon2, onClick, options = {}) {
-  const className = ["obe-hl-mobile-action", options.className].filter(Boolean).join(" ");
+  const className = ["obe-hl-mobile-action", "clickable-icon", options.className].filter(Boolean).join(" ");
   const button = panel.createEl("button", { cls: className, attr: { type: "button" } });
   button.setAttribute("role", options.colorId ? "menuitemradio" : "menuitem");
   button.setAttribute("aria-label", label);
@@ -4982,6 +4982,9 @@ export const V3_HIGHLIGHT_COLORS = Object.freeze({
   blue: { label: "Blue", css: "#83b6ee" },
   pink: { label: "Pink", css: "#ee9dc3" },
 });
+function setV3MarkColor(mark, color) {
+  mark.setAttribute("data-obe-hl-color", Object.hasOwn(V3_HIGHLIGHT_COLORS, color) ? color : "yellow");
+}
 export function v3DraftMap(plugin) {
   if (!(plugin._v3RetainedDrafts instanceof Map)) plugin._v3RetainedDrafts = new Map();
   return plugin._v3RetainedDrafts;
@@ -5821,6 +5824,7 @@ export function v3PopupButton(parent, mobile, label, action, options = {}) {
     title: options.title || label,
     disabled: options.disabled,
   });
+  if (mobile) button.classList.add("clickable-icon");
   if (options.color) {
     button.style.backgroundColor = options.color.css;
     button.style.borderColor = options.color.css;
@@ -6423,7 +6427,7 @@ export function tryV3HighlightColorPaint(reader, projection, receipt) {
   reader._v3Projection = after;
   reader._v3BookDocument = after.book;
   for (const mark of reader.pager.flow.querySelectorAll(`[data-obe-v3-highlight="${CSS.escape(id)}"]`)) {
-    mark.style.backgroundColor = (V3_HIGHLIGHT_COLORS[receipt.color] || V3_HIGHLIGHT_COLORS.yellow).css;
+    setV3MarkColor(mark, receipt.color);
     if (!mark.hasAttribute("data-obe-v3-pending-color")) {
       const entry = after.entries.find(item => item.annotationId === id);
       mark.setAttribute("aria-label", uiText("Open {0}", entry.excerpt || uiText("Highlight")));
@@ -6723,7 +6727,6 @@ export async function renderV3HighlightMarks(reader, hostToken, session, generat
         if (endOffset < node.length) node.splitText(endOffset);
         const text = startOffset > 0 ? node.splitText(startOffset) : node;
         const mark = createEl(flow.ownerDocument, "span");
-        const details = V3_HIGHLIGHT_COLORS[target.entry.color] || V3_HIGHLIGHT_COLORS.yellow;
         mark.className = "obe-hl";
         mark.setAttribute("data-hl-id", target.entry.annotationId);
         mark.setAttribute("data-obe-v3-highlight", target.entry.annotationId);
@@ -6731,7 +6734,7 @@ export async function renderV3HighlightMarks(reader, hostToken, session, generat
         mark.setAttribute("tabindex", "0");
         mark.setAttribute("aria-label", uiText("Open {0}", target.entry.excerpt || uiText("Highlight")));
         bindV3PaintedMarkFallback(reader, mark, target.entry.annotationId);
-        mark.style.backgroundColor = details.css;
+        setV3MarkColor(mark, target.entry.color);
         text.parentNode.insertBefore(mark, text);
         mark.appendChild(text);
         painted.add(target.entry.annotationId);
@@ -8105,7 +8108,7 @@ export async function renderV3BufferedHighlightMarks(reader) {
   for (const mark of flow.querySelectorAll("[data-obe-v3-pending-color]")) {
     const entry = reader._v3Projection?.entries?.find(item => item.annotationId === mark.getAttribute("data-obe-v3-highlight"));
     if (entry) {
-      mark.style.backgroundColor = (V3_HIGHLIGHT_COLORS[entry.color] || V3_HIGHLIGHT_COLORS.yellow).css;
+      setV3MarkColor(mark, entry.color);
       mark.setAttribute("aria-label", uiText("Open {0}", entry.excerpt || uiText("Highlight")));
     }
     mark.removeAttribute("data-obe-v3-pending-color");
@@ -8118,7 +8121,7 @@ export async function renderV3BufferedHighlightMarks(reader) {
       let painted = false;
       for (const mark of flow.querySelectorAll("[data-obe-v3-highlight]")) {
         if (mark.getAttribute("data-obe-v3-highlight") !== record.intent.annotationId) continue;
-        mark.style.backgroundColor = (V3_HIGHLIGHT_COLORS[record.intent.color] || V3_HIGHLIGHT_COLORS.yellow).css;
+        setV3MarkColor(mark, record.intent.color);
         mark.setAttribute("data-obe-v3-pending-color", String(record.sequence));
         mark.setAttribute("aria-label", uiText("Open {0}", record.entry?.excerpt || uiText("Highlight")));
         painted = true;
@@ -8160,7 +8163,7 @@ export async function renderV3BufferedHighlightMarks(reader) {
       mark.setAttribute("data-hl-id", record.intent.annotationId);
       mark.setAttribute("role", "button"); mark.tabIndex = 0;
       mark.setAttribute("aria-label", uiText("Open {0}", locator.payload.quote.exact || uiText("Highlight")));
-      mark.style.backgroundColor = (V3_HIGHLIGHT_COLORS[record.intent.color] || V3_HIGHLIGHT_COLORS.yellow).css;
+      setV3MarkColor(mark, record.intent.color);
       const open = event => {
         if (reader._readerUi || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (event.type === "keydown" && event.key !== "Enter" && event.key !== " " && event.code !== "Space") return;

@@ -354,8 +354,10 @@ for (const viewport of [
 
         // Verify clicking More on a brand-new selection opens .obe-hl-mobile-panel-more without losing state.
         const moreBtn = host.hlPopup.querySelector('button[aria-label="More"]');
+        if (!moreBtn.matches("button.clickable-icon.obe-hl-mobile-action")) throw new Error("Missing native menu button styling");
         moreBtn.click();
         const morePanel = host.hlPopup.querySelector(".obe-hl-mobile-panel-more");
+        if (morePanel.querySelector(".obe-hl-mobile-action:not(.clickable-icon)")) throw new Error("Missing native submenu button styling");
         const moreLevel = host.hlPopup.dataset.obeHlPopupLevel;
         const moreBox = host.hlPopup.getBoundingClientRect();
         const moreLabels = Array.from(host.hlPopup.querySelectorAll(".obe-hl-mobile-action-label"), (el) => el.textContent);

@@ -2288,7 +2288,7 @@ body .modal-container.obe-fullscreen-container,
    swatch. Resolve the control surface once, with local state below. */
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action {
   appearance:none;
-  border:0!important;
+  border:0;
 }
 .obe-hl-mobile-action {
   --obe-control-fill:transparent;
@@ -2397,15 +2397,17 @@ body .modal-container.obe-fullscreen-container,
 ::highlight(obe-highlight-preflight-green) { color:#172429; background-color:#8bcf9b; }
 ::highlight(obe-highlight-preflight-blue) { color:#172429; background-color:#83b6ee; }
 ::highlight(obe-highlight-preflight-pink) { color:#172429; background-color:#ee9dc3; }
-[data-obe-v3-highlight-preview="yellow"] { --obe-preview-fill:#f5d76e; }
-[data-obe-v3-highlight-preview="green"] { --obe-preview-fill:#8bcf9b; }
-[data-obe-v3-highlight-preview="blue"] { --obe-preview-fill:#83b6ee; }
-[data-obe-v3-highlight-preview="pink"] { --obe-preview-fill:#ee9dc3; }
-[data-obe-v3-highlight-preview="transparent"] { --obe-preview-fill:transparent; cursor:text; }
-/* A stale highlight must stay transparent even during a live color preview. */
-.obe-v3-highlights-untrusted :is(.obe-v3-highlight,.obe-hl) { --obe-preview-fill:transparent; }
-[data-obe-v3-highlight-preview],
-.obe-v3-highlights-untrusted :is(.obe-v3-highlight,.obe-hl) { background-color:var(--obe-preview-fill) !important; }
+/* Preview temporarily takes precedence without changing the saved color. */
+[data-obe-hl-color="yellow"]:not([data-obe-v3-highlight-preview]),
+[data-obe-v3-highlight-preview="yellow"] { background-color:#f5d76e; }
+[data-obe-hl-color="green"]:not([data-obe-v3-highlight-preview]),
+[data-obe-v3-highlight-preview="green"] { background-color:#8bcf9b; }
+[data-obe-hl-color="blue"]:not([data-obe-v3-highlight-preview]),
+[data-obe-v3-highlight-preview="blue"] { background-color:#83b6ee; }
+[data-obe-hl-color="pink"]:not([data-obe-v3-highlight-preview]),
+[data-obe-v3-highlight-preview="pink"] { background-color:#ee9dc3; }
+[data-obe-v3-highlight-preview="transparent"] { background-color:transparent; cursor:text; }
+.obe-v3-highlights-untrusted :is(.obe-v3-highlight,.obe-hl) { background-color:transparent; }
 /* Data feedback must not add a second toolbar or change the measured reading area. */
 .obe-reader-status { position:absolute; top:calc(62px + env(safe-area-inset-top, 0px)); bottom:auto;
   left:50%; right:auto; transform:translateX(-50%); width:max-content; max-width:calc(100% - 24px);

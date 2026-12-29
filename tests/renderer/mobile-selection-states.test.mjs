@@ -17,18 +17,19 @@ test("mobile selection feedback survives host buttons, inline swatches and focus
       .obe-hl-mobile-action { transition:none; }
     </style><body class="is-mobile">
       <div class="obe-hl-popup obe-hl-popup-mobile obe-hl-popup-on">
-        <div class="obe-hl-mobile-panel obe-hl-mobile-panel-root"><button id="main" class="obe-hl-mobile-action">Note</button></div>
+        <div class="obe-hl-mobile-panel obe-hl-mobile-panel-root"><button id="main" class="clickable-icon obe-hl-mobile-action">Note</button></div>
         <div class="obe-hl-mobile-panel obe-hl-mobile-panel-colors">
-          <button id="option" style="background-color:orange" class="obe-hl-mobile-action obe-hl-mobile-color-option"></button>
-          <button id="checked" class="obe-hl-mobile-action obe-hl-mobile-color-option is-checked"><span class="obe-hl-mobile-color-dot"></span></button>
+          <button id="option" style="background-color:orange" class="clickable-icon obe-hl-mobile-action obe-hl-mobile-color-option"></button>
+          <button id="checked" class="clickable-icon obe-hl-mobile-action obe-hl-mobile-color-option is-checked"><span class="obe-hl-mobile-color-dot"></span></button>
         </div>
-        <div class="obe-hl-mobile-panel obe-hl-mobile-panel-more"><button id="more" class="obe-hl-mobile-action">More</button></div>
-        <div class="obe-hl-mobile-panel obe-hl-mobile-panel-removal"><button id="remove" class="obe-hl-mobile-action is-warning">Remove</button></div>
+        <div class="obe-hl-mobile-panel obe-hl-mobile-panel-more"><button id="more" class="clickable-icon obe-hl-mobile-action">More</button></div>
+        <div class="obe-hl-mobile-panel obe-hl-mobile-panel-removal"><button id="remove" class="clickable-icon obe-hl-mobile-action is-warning">Remove</button></div>
       </div>
       <button id="host">Other</button>
-      <span class="obe-hl" id="preview" style="background-color:red"></span>`);
+      <span class="obe-hl" id="preview" data-obe-hl-color="blue"></span>`);
     const style = (selector, property) => page.locator(selector).evaluate((el, key) => getComputedStyle(el)[key], property);
     const fill = selector => style(selector, "backgroundColor");
+    assert.equal(await fill("#preview"), "rgb(131, 182, 238)");
     const clear = "rgba(0, 0, 0, 0)";
     assert.equal(await fill("#host"), "rgb(255, 0, 0)");
     assert.equal(await style("#main", "color"), "rgb(18, 52, 86)");
@@ -70,6 +71,11 @@ test("mobile selection feedback survives host buttons, inline swatches and focus
       document.body.classList.add("obe-v3-highlights-untrusted");
     });
     assert.equal(await fill("#preview"), clear);
+    await page.evaluate(() => {
+      document.body.classList.remove("obe-v3-highlights-untrusted");
+      document.querySelector("#preview").removeAttribute("data-obe-v3-highlight-preview");
+    });
+    assert.equal(await fill("#preview"), "rgb(131, 182, 238)", "retiring a preview restores the committed color");
   } finally {
     await browser.close();
   }

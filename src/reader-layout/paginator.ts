@@ -44,7 +44,7 @@ function configurePageBreaks(chapter: MountedChapter, paginated: boolean): void 
   const css = flow.ownerDocument.defaultView?.CSS;
   const setBreak = (selector: string, edge: "before" | "after" | "inside", value: string) => {
     const standard = "break-" + edge;
-    const legacy = css?.supports(standard, value) === false;
+    const legacy = css?.supports?.(standard, value) === false;
     const property = legacy ? "-webkit-column-" + standard : standard;
     const supported = legacy ? (edge === "before" ? "always" : "avoid") : value;
     for (const block of Array.from(flow.querySelectorAll<HTMLElement>(selector))) {

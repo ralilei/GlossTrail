@@ -16,8 +16,8 @@ test("note exit choices avoid system bars and keep the reader palette under oppo
     </style><body class="is-mobile is-android">
     <div class="modal obe-v3-reader-modal obe-fullscreen-modal">
       <div class="modal-content obe-reader-v2 obe-fullscreen-content">
-        <div class="obe-flow">${["#f5d76e","#8bcf9b","#83b6ee","#ee9dc3"].map((color, i) =>
-          `<span class="obe-hl" data-obe-v3-${i ? "pending-highlight" : "highlight"}="x" style="background-color:${color}">Mark</span>`).join("")}</div>
+        <div class="obe-flow">${["yellow","green","blue","pink"].map((color, i) =>
+          `<span class="obe-hl" data-obe-v3-${i ? "pending-highlight" : "highlight"}="x" data-obe-hl-color="${color}">Mark</span>`).join("")}</div>
         <div class="obe-reader-sheet obe-reader-note-sheet">
           <div class="obe-reader-sheet-header"><div class="obe-reader-sheet-title">Note</div></div>
           <div class="obe-reader-sheet-body obe-v3-note-exit-prompt">Save changes before closing?</div>
@@ -70,10 +70,10 @@ test("note exit choices avoid system bars and keep the reader palette under oppo
           const previews = ["yellow", "green", "blue", "pink"].map(color =>
             getComputedStyle(mark, "::highlight(obe-highlight-preflight-" + color + ")").color);
           mark.setAttribute("data-obe-v3-highlight-preview", "transparent");
-          const erased = getComputedStyle(mark).color === getComputedStyle(flow).color;
+          const erased = getComputedStyle(mark).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(mark).color === getComputedStyle(flow).color;
           mark.removeAttribute("data-obe-v3-highlight-preview");
           flow.classList.add("obe-v3-highlights-untrusted");
-          const inherited = getComputedStyle(flow.firstElementChild).color === getComputedStyle(flow).color;
+          const inherited = getComputedStyle(mark).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(flow.firstElementChild).color === getComputedStyle(flow).color;
           flow.classList.remove("obe-v3-highlights-untrusted");
           return { clear, inherited, contrast, previews, erased, status:strip.backgroundColor, height:strip.height };
         }, { bottom, keyboard, dark });

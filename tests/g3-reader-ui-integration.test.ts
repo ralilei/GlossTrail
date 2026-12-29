@@ -1050,7 +1050,8 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
       expect(reader._v3Projection.entries[0]).toBe(entry);
       expect(Array.from(document.head.children)).toEqual(headBefore);
       next.retire();
-      expect(getComputedStyle(mark).backgroundColor).toBe(mark.style.backgroundColor);
+      expect(mark.getAttribute("data-obe-hl-color")).toBe("yellow");
+      expect(getComputedStyle(mark).backgroundColor).toBe("rgb(245, 215, 110)");
       expect(mark.hasAttribute("data-obe-v3-highlight-preview")).toBe(false);
     } finally { sheet.remove(); await f.session.dispose(context(f.bookId)); }
   });
@@ -1192,7 +1193,7 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
       const result = await reader._applyPopupColor("green");
       expect(result).toMatchObject({ status: "saved", renderStatus: "rendered" });
       await settleReaderUi();
-      expect(targetMark.style.backgroundColor).not.toBe(otherMark.style.backgroundColor);
+      expect(targetMark.getAttribute("data-obe-hl-color")).not.toBe(otherMark.getAttribute("data-obe-hl-color"));
       expect(otherMark.isConnected).toBe(true);
       expect(canonical(section)).toBe(expectedText);
       expect(selection.rangeCount).toBe(1);
@@ -3847,8 +3848,8 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
     reader._v3Projection = { ...reader._v3Projection, entries: reader._v3Projection.entries.map((entry: any) => ({ ...entry, color: "blue" })) };
     await ui.renderV3HighlightMarks(reader, reader._v3Token, f.session, f.session.currentGeneration);
     release(); await oldPaint;
-    expect(flow.querySelector<HTMLElement>(".obe-hl")?.style.backgroundColor).toBe("rgb(131, 182, 238)");
-    expect(flow.querySelector<HTMLElement>(".obe-hl")?.style.backgroundColor).not.toBe("rgb(245, 215, 110)");
+    expect(flow.querySelector<HTMLElement>(".obe-hl")?.getAttribute("data-obe-hl-color")).toBe("blue");
+    expect(flow.querySelector<HTMLElement>(".obe-hl")?.getAttribute("data-obe-hl-color")).not.toBe("yellow");
     const active = document.createRange(); active.selectNodeContents(flow.querySelector("p")!);
     const retainedMark = flow.querySelector("[data-obe-v3-highlight]");
     const selectedText = active.toString(), startContainer = active.startContainer, endContainer = active.endContainer;
@@ -3882,7 +3883,7 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
     const repaint = vi.spyOn(f.session, "captureLocator");
     const listener = () => ui.flushQueuedAnnotationRender(reader);
     listener(); listener();
-    await vi.waitFor(() => expect(flow.querySelector<HTMLElement>(".obe-hl")?.style.backgroundColor).toBe("rgb(131, 182, 238)"));
+    await vi.waitFor(() => expect(flow.querySelector<HTMLElement>(".obe-hl")?.getAttribute("data-obe-hl-color")).toBe("blue"));
     expect(repaint).toHaveBeenCalledOnce();
     expect(reader._v3NeedsHighlightPaint).toBe(false);
     expect(reader._v3PaintedAnnotationIds.has(entry.annotationId)).toBe(true);
@@ -4650,7 +4651,7 @@ describe("G3 local persisted color receipt", () => {
     const beforeProjection = reader._v3Projection;
     const beforeSnapshot = JSON.stringify(beforeProjection);
     const beforeMarks = new Map(Array.from(flow.querySelectorAll<HTMLElement>("[data-obe-v3-highlight]"))
-      .map(mark => [mark.getAttribute("data-obe-v3-highlight"), { mark, color: mark.style.backgroundColor }]));
+      .map(mark => [mark.getAttribute("data-obe-v3-highlight"), { mark, color: mark.getAttribute("data-obe-hl-color") }]));
     const query = vi.spyOn(f.session, "queryBook");
     const captures = vi.spyOn(f.session, "captureLocator");
     const buffer = f.session.bufferMutation.bind(f.session);
@@ -4689,10 +4690,10 @@ describe("G3 local persisted color receipt", () => {
       const afterTargetMark = flow.querySelector<HTMLElement>(`[data-obe-v3-highlight="${target.annotationId}"]`);
       const afterUnrelatedMark = flow.querySelector<HTMLElement>(`[data-obe-v3-highlight="${unrelated.annotationId}"]`);
       expect(afterTargetMark).toBe(beforeMarks.get(target.annotationId)?.mark);
-      expect(afterTargetMark?.style.backgroundColor).toBe("rgb(131, 182, 238)");
+      expect(afterTargetMark?.getAttribute("data-obe-hl-color")).toBe("blue");
       expect(afterTargetMark?.hasAttribute("data-obe-v3-pending-color")).toBe(false);
       expect(afterUnrelatedMark).toBe(beforeMarks.get(unrelated.annotationId)?.mark);
-      expect(afterUnrelatedMark?.style.backgroundColor).toBe(beforeMarks.get(unrelated.annotationId)?.color);
+      expect(afterUnrelatedMark?.getAttribute("data-obe-hl-color")).toBe(beforeMarks.get(unrelated.annotationId)?.color);
       const saved = await f.app.readerDataService.loadBook(f.bookId, context(f.bookId));
       expect(saved).toMatchObject({ ok: true, value: { annotations: expect.arrayContaining([
         expect.objectContaining({ annotationId: target.annotationId, color: "blue" }),
