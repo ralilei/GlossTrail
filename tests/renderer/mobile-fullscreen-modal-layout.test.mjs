@@ -167,6 +167,14 @@ test("mobile fullscreen reader modal fills viewport and paints F1 EPUB prose und
     assert.ok(state.totalSpreads > 1 && state.totalSpreads < 80, `unexpected collapsed page count: ${state.totalSpreads}`);
     assert.match(state.headingText, /MIXED-START/);
     assert.equal(state.headingVisible, true, `F1 heading must be visible inside clip: ${JSON.stringify(state)}`);
+
+    // In headless Chromium vh and dvh normally coincide. Make only the fallback
+    // taller to model expanded browser chrome without changing the cascade.
+    const fallback = styles.replace(/block-size:\s*100vh;/g, "block-size: 120vh;");
+    assert.notEqual(fallback, styles);
+    await page.addStyleTag({ content: fallback });
+    assert.equal(await page.locator(".modal.obe-fullscreen-modal").evaluate(el => el.offsetHeight),
+      state.viewport.height, "the dynamic viewport must win inside the real fullscreen container");
   } finally {
     await browser.close();
   }

@@ -1569,6 +1569,8 @@
   flex-direction: column;
   inline-size: 100vw;
   block-size: 100vh;
+  inline-size: 100dvw;
+  block-size: 100dvh;
   min-inline-size: 100%;
   min-block-size: 100%;
   max-inline-size: none;
@@ -1579,13 +1581,6 @@
   box-shadow: none;
   transform: none !important;
   background: var(--obe-bg, var(--background-primary));
-}
-
-@supports (width: 100dvw) and (height: 100dvh) {
-  .modal.obe-fullscreen-modal {
-    inline-size: 100dvw;
-    block-size: 100dvh;
-  }
 }
 
 .modal.obe-fullscreen-modal > .modal-content.obe-fullscreen-content {
