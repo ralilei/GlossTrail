@@ -14,7 +14,8 @@ test("mobile selection feedback survives host buttons, inline swatches and focus
         background:red!important; color:red!important; box-shadow:0 0 8px red!important; border:3px solid red!important;
       }
       .obe-hl-popup { top:20px; left:20px; --obe-text:#123456; --obe-accent:#0066ee; --obe-ui:#fff; }
-      .obe-hl-mobile-action { transition:none; }
+      .is-mobile .clickable-icon { min-height:0; transition:opacity .1s ease-in-out; }
+      .clickable-icon.mobile-tap svg { opacity:.65; }
     </style><body class="is-mobile">
       <div class="obe-hl-popup obe-hl-popup-mobile obe-hl-popup-on">
         <div class="obe-hl-mobile-panel obe-hl-mobile-panel-root"><button id="main" class="clickable-icon obe-hl-mobile-action">Note</button></div>
@@ -23,11 +24,18 @@ test("mobile selection feedback survives host buttons, inline swatches and focus
           <button id="checked" class="clickable-icon obe-hl-mobile-action obe-hl-mobile-color-option is-checked"><span class="obe-hl-mobile-color-dot"></span></button>
         </div>
         <div class="obe-hl-mobile-panel obe-hl-mobile-panel-more"><button id="more" class="clickable-icon obe-hl-mobile-action">More</button></div>
-        <div class="obe-hl-mobile-panel obe-hl-mobile-panel-removal"><button id="remove" class="clickable-icon obe-hl-mobile-action is-warning">Remove</button></div>
+        <div class="obe-hl-mobile-panel obe-hl-mobile-panel-removal"><button id="remove" class="clickable-icon obe-hl-mobile-action is-warning"><svg class="svg-icon"></svg>Remove</button></div>
       </div>
       <button id="host">Other</button>
       <span class="obe-hl" id="preview" data-obe-hl-color="blue"></span>`);
     const style = (selector, property) => page.locator(selector).evaluate((el, key) => getComputedStyle(el)[key], property);
+    assert.equal(await style("#remove", "transitionProperty"), "background, color, transform");
+    assert.ok((await page.locator("#remove").boundingBox()).height >= 44);
+    await page.locator("#remove").evaluate(el => el.classList.add("mobile-tap"));
+    assert.equal(await style("#remove svg", "opacity"), "1");
+    await page.locator("#remove").evaluate(el => el.classList.remove("mobile-tap"));
+    // Sample the remaining palette states without timing the transitions.
+    await page.addStyleTag({ content: "body .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action { transition:none; }" });
     const fill = selector => style(selector, "backgroundColor");
     assert.equal(await fill("#preview"), "rgb(131, 182, 238)");
     const clear = "rgba(0, 0, 0, 0)";

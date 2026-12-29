@@ -2272,7 +2272,6 @@ body .modal-container.obe-fullscreen-container,
 }
 .obe-hl-mobile-action {
   width:100%;
-  min-height:44px;
   box-sizing:border-box;
   display:flex;
   align-items:center;
@@ -2282,13 +2281,14 @@ body .modal-container.obe-fullscreen-container,
   text-align:left;
   cursor:pointer;
   font:inherit;
-  transition:background .13s, color .13s, transform .1s;
 }
 /* Native themes style buttons, and the color picker also supplies an inline
    swatch. Resolve the control surface once, with local state below. */
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action {
   appearance:none;
   border:0;
+  min-height:44px;
+  transition:background .13s, color .13s, transform .1s;
 }
 .obe-hl-mobile-action {
   --obe-control-fill:transparent;
@@ -2307,7 +2307,9 @@ body .modal-container.obe-fullscreen-container,
 }
 .obe-hl-mobile-action.is-warning { --obe-control-ink:var(--text-error, #e5484d); }
 .obe-hl-mobile-action:disabled { opacity:.45; cursor:default; }
-.obe-hl-mobile-action svg { width:18px; height:18px; flex:none; stroke-width:1.9; }
+.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action svg {
+  width:18px; height:18px; flex:none; stroke-width:1.9; opacity:1; transition:none;
+}
 .obe-hl-mobile-action-label { min-width:0; flex:1; overflow-wrap:anywhere; }
 /* The checked dot marks selection. Submenus only flash during a press. */
 .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:hover:not(:active),

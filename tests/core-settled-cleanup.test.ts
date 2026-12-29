@@ -155,7 +155,7 @@ describe("production adapter exact ownership and irreversible removal", () => {
       expect(unlink).toHaveBeenCalledExactlyOnceWith(f.file);
       expect(vaultDelete).not.toHaveBeenCalled();
       expect(observer).toHaveBeenCalledExactlyOnceWith(original);
-      for (const guard of f.request.guards!) expect(f.read(guard.path)).toEqual(guard.expectedRaw);
+      for (const guard of f.request.guards!) expect("expectedRaw" in guard && guard.expectedRaw).toEqual(f.read(guard.path));
       expect(f.measure().trashBytes).toBe(0);
     } finally {
       f.host.offref(ref);
