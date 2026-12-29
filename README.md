@@ -1,19 +1,48 @@
 # GlossTrail
 
-GlossTrail is an EPUB reader for Obsidian. Read books alongside editable Markdown notes. Follow a highlight back to its passage, keep your own text outside the managed annotations, and switch libraries without moving your books. Preview and verify a backup before restoring it to an empty folder.
+GlossTrail is an EPUB reader for Obsidian. Highlight a sentence and jot down a thought. GlossTrail saves both in Markdown, with a link back to the exact passage in your book.
 
 <a id="en"></a><a id="zh-cn"></a><a id="ru"></a>
 [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
+
+[Install](#install-and-set-up) · [Library on iPhone and desktop](#pick-up-where-you-left-off)
+
+Search for **GlossTrail** in Obsidian’s community plugins.
+
+![A highlighted sentence in Walden alongside its Markdown note, with a return link at the end of the quote](./product-showcase/screenshots/hero.png)
+
+## From a note back to the book
+
+“I skimmed this line about reading slowly.” What did Thoreau say next?
+
+Clicking **↩︎** at the end of the quote reopens *Walden* at “Books must be read as deliberately…” so you can read the surrounding lines. This demo uses a desktop build from `main`.
+
+![The reader clicks ↩︎ in an Obsidian note and lands on the highlighted sentence in the Reading chapter of Walden](./product-showcase/videos/glosstrail-revisit.gif)
 
 ## Install and set up
 
 If you used an earlier test build, [check the migration steps](MIGRATION.md#en) before enabling GlossTrail.
 
-1. Build the plugin or obtain the three installation files from the same build. Put `main.js`, `manifest.json`, and `styles.css` in the Vault’s plugin folder, normally `.obsidian/plugins/glosstrail/`. Enable **GlossTrail** under **Settings → Community plugins**.
-2. Click the book icon or run **Open library** from the command palette. If you already have a GlossTrail library, select its existing folder and check the location before confirming. For a new library, use the suggested `GlossTrail/` folder or choose another folder in the Vault and follow the setup prompts. Start with an empty library or the sample EPUB if offered. The optional sample is 《河湾小记》, a short story in Simplified Chinese. Existing sample books and their reading records stay in your library.
-3. Use **+** in Library to import EPUB files, then open the imported book’s card. Use this entry if another plugin handles EPUB files in the Vault’s file explorer. **Open the guide** in the command palette or plugin settings opens the in-app instructions.
+1. Open **Settings → Community plugins**. If Restricted mode is on, choose **Exit Restricted mode**. Select **Browse**, search for **GlossTrail**, then choose **Install** and **Enable**.
+2. Click the book icon or run **Open library** from the command palette. For a new library, confirm `GlossTrail/` or choose another folder in your vault. Select **Create an empty library** or try 《河湾小记》, a short story in Simplified Chinese, if offered. For an existing library, select its original folder and check the path. Existing sample books and reading records stay in place.
+3. In Library, choose **+ → Import books** and select an unprotected EPUB. Click the book card to start reading. This also works when another plugin handles EPUBs in the file explorer.
+4. Select a sentence, choose **Note**, write a thought and click the check mark (**Save**).
+5. Back in Library, choose **… → Notes and exports** on the book card. Open the Markdown note in **Reading view**. Click **↩︎** at the end of the quote or **返回原文** (“Return to text”) below it, depending on your version and note. Keep the original library active and the book available.
 
-The reader is designed for unprotected EPUB 2 and EPUB 3 books. The plugin provides a desktop tab and a mobile reader. Its manifest declares Obsidian 1.13.4 as the minimum version. File selection, backup delivery, and other host features depend on the device and Obsidian version.
+**Quoting a book in your own note?** In the desktop reader, select text and choose **… → Copy as quote**. Paste it into any Markdown note. The build shown here can include a return link even for text you haven’t highlighted. This option is on by default.
+
+Run **Open the guide** from the command palette or plugin settings for help. You can switch libraries without moving books and verify a backup before restoring it to an empty folder.
+
+GlossTrail supports unprotected EPUB 2 and EPUB 3 books in a desktop tab or the mobile reader. The 0.1.2 manifest lists Obsidian 1.13.4 as the minimum. Check the requirements for the [release you install](https://github.com/ralilei/GlossTrail/releases). File selection, backup delivery and other host features vary by device and Obsidian version.
+
+## Pick up where you left off
+
+On iPhone, swipe across the **Continue reading** row and tap a book to resume. On desktop, click its cover. Open **My library** to see all your books.
+
+<p align="center">
+  <a href="./product-showcase/screenshots/library-home-ios.png"><img src="./product-showcase/screenshots/library-home-ios.png" width="264" align="middle" alt="iPhone library with Walden first under Continue reading and two books on the reading wishlist"></a>
+  <a href="./product-showcase/screenshots/library-home.png"><img src="./product-showcase/screenshots/library-home.png" width="650" align="middle" alt="Desktop library showing Walden, The Adventures of Sherlock Holmes, and Pride and Prejudice with their reading progress"></a>
+</p>
 
 ## Read and annotate
 
@@ -58,7 +87,9 @@ npm ci
 npm run build
 ```
 
-Install the three files from `dist/` together. For a manual check, use a separate test Vault and an EPUB you are authorized to use.
+### Manual installation
+
+Get `main.js`, `manifest.json` and `styles.css` from [one release](https://github.com/ralilei/GlossTrail/releases) or from the same local `dist/` build. Copy all three to your vault’s plugin folder, normally `.obsidian/plugins/glosstrail/`. Reload Obsidian and enable **GlossTrail** under **Settings → Community plugins**. For a manual check, use a separate test Vault and an EPUB you are authorized to use.
 
 For development, `npm run check` runs type checking, tests, linting, and the build in order. It stops at the first failed step.
 
