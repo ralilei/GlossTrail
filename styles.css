@@ -284,9 +284,8 @@
   min-height: 100%;
   margin: 0;
   padding: 1.25rem var(--obe-reader-reading-inset);
-  column-count: var(--obe-columns, 1);
+  columns: var(--obe-column-width, auto) var(--obe-columns, 1);
   column-gap: var(--obe-reader-body-gap);
-  column-width: var(--obe-column-width, 100%);
   column-fill: auto;
   color: var(--obe-text);
   font-family: var(--obe-reader-font, Georgia, serif);
@@ -317,12 +316,9 @@
   width: min(100%, var(--obe-epub-content-width));
   height: auto;
   min-height: 100%;
-  column-count: 1;
-  column-width: auto;
-  column-fill: auto;
+  columns: 1;
 }
 
-.obe-flow p,
 .obe-flow blockquote,
 .obe-flow pre,
 .obe-flow ul,
@@ -367,8 +363,7 @@
 ::highlight(obe-found) {
   color: var(--obe-text);
   background: color-mix(in srgb, var(--obe-accent) 34%, transparent);
-  text-decoration: underline;
-  text-decoration-color: var(--obe-accent);
+  text-decoration: underline var(--obe-accent, currentColor);
 }
 
 .obe-button,
@@ -1296,14 +1291,15 @@
   border-color: var(--obe-reader-border, var(--obe-dialog-border, var(--background-modifier-border)));
 }
 
-.obe-confirm-modal .obe-confirm-modal__actions > button.obe-confirm-modal__cancel {
-  background: var(--obe-ui) !important;
-  color: var(--obe-reader-text, var(--obe-dialog-text, var(--text-normal))) !important;
+.obe-confirm-modal .obe-confirm-modal__actions > button.obe-confirm-modal__cancel,
+.obe-confirm-modal .obe-confirm-modal__actions > button.obe-confirm-modal__confirm {
+  background: var(--obe-confirm-fill, var(--obe-ui)) !important;
+  color: var(--obe-confirm-ink, var(--obe-reader-text, var(--obe-dialog-text, var(--text-normal)))) !important;
 }
 
-.obe-confirm-modal .obe-confirm-modal__actions > button.obe-confirm-modal__confirm {
-  background: var(--obe-reader-text, var(--interactive-accent)) !important;
-  color: var(--obe-reader-background, var(--text-on-accent, #fff)) !important;
+.obe-confirm-modal__confirm {
+  --obe-confirm-fill: var(--obe-reader-text, var(--interactive-accent));
+  --obe-confirm-ink: var(--obe-reader-background, var(--text-on-accent, #fff));
 }
 
 .obe-go-to-page-modal__submit,
@@ -1441,10 +1437,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .obe-view *, .obe-initialization *, .obe-home-library *,
+  .obe-reader-settings *, .obe-epub-note-preview * { scroll-behavior:auto!important; }
   .obe-view *,
   .obe-home-library *,
   .obe-initialization * {
-    scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -1563,7 +1560,8 @@
   inset: 0;
 }
 
-.modal.obe-fullscreen-modal {
+.modal.obe-fullscreen-modal,
+.obe-fullscreen-container > .modal.obe-fullscreen-modal {
   position: relative;
   z-index: 1;
   display: flex;
@@ -1573,12 +1571,12 @@
   block-size: 100vh;
   min-inline-size: 100%;
   min-block-size: 100%;
-  max-inline-size: none !important;
-  max-block-size: none !important;
+  max-inline-size: none;
+  max-block-size: none;
   overflow: hidden;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   transform: none !important;
   background: var(--obe-bg, var(--background-primary));
 }
@@ -1608,6 +1606,8 @@
 
 /* Mobile may wrap or recreate the host X without a localized label. Keep
    reader content, nested dialogs and other named header tools independent. */
+.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-header,
+.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-title,
 .obe-fullscreen-container :is(
   .modal-close-button,
   .modal-header-button:is(
@@ -1616,7 +1616,6 @@
   )
 ):not(.obe-fullscreen-content *, .obe-fullscreen-container .modal-container *, .obe-fullscreen-container .modal:not(.obe-fullscreen-modal) *) {
   display: none !important;
-  pointer-events: none !important;
 }
 
 .obe-ibtn,
@@ -2302,80 +2301,51 @@
   align-items:center;
   gap:10px;
   padding:10px 12px;
-  border:0;
   border-radius:8px;
-  background:transparent;
-  color:var(--obe-hl-mobile-text);
   text-align:left;
   cursor:pointer;
   font:inherit;
   transition:background .13s, color .13s, transform .1s;
 }
-.obe-hl-mobile-action:hover { background:color-mix(in srgb, var(--obe-hl-mobile-text) 7%, transparent); }
-.obe-hl-mobile-action:active { background:color-mix(in srgb, var(--obe-hl-mobile-text) 12%, transparent); }
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:active { transform:scale(.98); }
+/* Native themes style buttons, and the color picker also supplies an inline
+   swatch. Resolve the control surface once, with local state below. */
+.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action {
+  appearance:none;
+  border:0!important;
+  background:var(--obe-action-fill, transparent)!important;
+  box-shadow:none!important;
+  color:var(--obe-action-ink, var(--obe-hl-mobile-text))!important;
+}
+.obe-hl-mobile-action:hover {
+  --obe-action-fill:color-mix(in srgb, var(--obe-hl-mobile-text) 7%, transparent);
+}
 .obe-hl-mobile-action:focus-visible {
-  background:color-mix(in srgb, var(--obe-hl-mobile-text) 9%, transparent);
+  --obe-action-fill:color-mix(in srgb, var(--obe-hl-mobile-text) 9%, transparent);
   outline:2px solid var(--obe-hl-mobile-accent);
   outline-offset:-2px;
 }
+.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:focus-visible:not(:active) {
+  outline:2px solid var(--obe-hl-mobile-accent)!important;
+}
+.obe-hl-mobile-action.is-warning { --obe-action-ink:var(--text-error, #e5484d); }
 .obe-hl-mobile-action:disabled { opacity:.45; cursor:default; }
-.obe-hl-mobile-action.is-warning { color:var(--text-error, #e5484d); }
 .obe-hl-mobile-action svg { width:18px; height:18px; flex:none; stroke-width:1.9; }
 .obe-hl-mobile-action-label { min-width:0; flex:1; overflow-wrap:anywhere; }
-/* Keep native control presentation from overriding the popup's compact Apple-like
-   controls. State rules below intentionally outrank this reset where feedback
-   must remain visible. */
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action {
-  appearance:none!important;
-  -webkit-appearance:none!important;
-  border:0!important;
-  background:transparent!important;
-  box-shadow:none!important;
-  color:var(--obe-hl-mobile-text)!important;
+/* The checked dot marks selection. Submenus only flash during a press. */
+.obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:hover:not(:active),
+:is(.obe-hl-mobile-panel-more,.obe-hl-mobile-panel-removal) > .obe-hl-mobile-action:is(:hover,:focus):not(:active) {
+  --obe-action-fill:transparent;
 }
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:hover {
-  background:color-mix(in srgb, var(--obe-hl-mobile-text) 7%, transparent)!important;
+.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:focus,
+.obe-hl-popup.obe-hl-popup-mobile :is(.obe-hl-mobile-panel-more,.obe-hl-mobile-panel-removal) > .obe-hl-mobile-action:focus:not(:active) {
+  outline:none!important;
+}
+.obe-hl-mobile-panel-colors .obe-hl-mobile-color-option.is-checked:not(:active) {
+  --obe-action-fill:color-mix(in srgb, var(--obe-hl-mobile-accent) 12%, transparent);
 }
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:active {
-  background:color-mix(in srgb, var(--obe-hl-mobile-text) 12%, transparent)!important;
-}
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:focus-visible:not(:active) {
-  background:color-mix(in srgb, var(--obe-hl-mobile-text) 9%, transparent)!important;
-  outline:2px solid var(--obe-hl-mobile-accent)!important;
-  outline-offset:-2px;
-}
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action.is-warning {
-  color:var(--text-error, #e5484d)!important;
-}
-/* Color selection uses the checked dot as its only persistent selection marker.
-   A focused color may still show the short active tint, but must not keep a
-   second default focus shadow around an unselected color. */
-.obe-hl-mobile-panel-colors .obe-hl-mobile-color-option,
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:not(.is-checked):hover:not(:active) {
-  background:transparent!important;
-}
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:focus {
-  outline:none!important;
-}
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option.is-checked {
-  background:color-mix(in srgb, var(--obe-hl-mobile-accent) 12%, transparent)!important;
-}
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option.is-checked .obe-hl-mobile-color-dot {
-  box-shadow:inset 0 0 0 3px var(--obe-hl-mobile-surface), 0 0 0 2px var(--obe-hl-mobile-accent)!important;
-}
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:active {
-  background:color-mix(in srgb, var(--obe-hl-mobile-text) 12%, transparent)!important;
-}
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-more > .obe-hl-mobile-action:focus:not(:active),
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-removal > .obe-hl-mobile-action:focus:not(:active) {
-  background:transparent!important;
-  outline:none!important;
-  box-shadow:none!important;
-}
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-more > .obe-hl-mobile-action:hover:not(:active),
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-removal > .obe-hl-mobile-action:hover:not(:active) {
-  background:transparent!important;
+  --obe-action-fill:color-mix(in srgb, var(--obe-hl-mobile-text) 12%, transparent);
+  transform:scale(.98);
 }
 .obe-hl-mobile-color-dot {
   width:20px;
@@ -2384,10 +2354,7 @@
   border-radius:50%;
   box-shadow:0 0 0 1px color-mix(in srgb, var(--obe-hl-mobile-text) 24%, transparent);
 }
-.obe-hl-mobile-color-option.is-checked {
-  background:color-mix(in srgb, var(--obe-hl-mobile-accent) 12%, transparent);
-}
-.obe-hl-mobile-color-option.is-checked .obe-hl-mobile-color-dot {
+.obe-hl-mobile-panel-colors .obe-hl-mobile-color-option.is-checked .obe-hl-mobile-color-dot {
   box-shadow:inset 0 0 0 3px var(--obe-hl-mobile-surface), 0 0 0 2px var(--obe-hl-mobile-accent);
 }
 .obe-hl-mobile-separator {
@@ -2452,11 +2419,12 @@
 ::highlight(obe-highlight-preflight-green) { color:#172429; background-color:#8bcf9b; }
 ::highlight(obe-highlight-preflight-blue) { color:#172429; background-color:#83b6ee; }
 ::highlight(obe-highlight-preflight-pink) { color:#172429; background-color:#ee9dc3; }
-[data-obe-v3-highlight-preview="yellow"] { background-color:#f5d76e !important; }
-[data-obe-v3-highlight-preview="green"] { background-color:#8bcf9b !important; }
-[data-obe-v3-highlight-preview="blue"] { background-color:#83b6ee !important; }
-[data-obe-v3-highlight-preview="pink"] { background-color:#ee9dc3 !important; }
-[data-obe-v3-highlight-preview="transparent"] { background-color:transparent !important; cursor:text; }
+[data-obe-v3-highlight-preview="yellow"] { --obe-preview-fill:#f5d76e; }
+[data-obe-v3-highlight-preview="green"] { --obe-preview-fill:#8bcf9b; }
+[data-obe-v3-highlight-preview="blue"] { --obe-preview-fill:#83b6ee; }
+[data-obe-v3-highlight-preview="pink"] { --obe-preview-fill:#ee9dc3; }
+[data-obe-v3-highlight-preview="transparent"] { --obe-preview-fill:transparent; cursor:text; }
+[data-obe-v3-highlight-preview] { background-color:var(--obe-preview-fill) !important; }
 .obe-v3-highlights-untrusted .obe-v3-highlight,
 .obe-v3-highlights-untrusted .obe-hl { background-color:transparent !important; }
 /* Data feedback must not add a second toolbar or change the measured reading area. */
@@ -2494,8 +2462,6 @@
 }
 /* The reader owns the modal box; an empty native header or content margin
    must not move its root before the reader applies its own safe insets. */
-.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-header,
-.modal.obe-fullscreen-modal.obe-v3-reader-modal > .modal-title { display:none !important; }
 .modal.obe-fullscreen-modal.obe-v3-reader-modal > .obe-fullscreen-content.obe-reader-v2 {
   position:absolute; inset:0; border:0;
   width:auto; min-width:0; max-width:none; height:auto; min-height:0; max-height:none; box-sizing:border-box;
@@ -2572,7 +2538,7 @@
   --obe-reader-body-gap:6px;
   --obe-reader-reading-inset:calc(var(--obe-reader-control-edge) + var(--obe-reader-control-size) + var(--obe-reader-body-gap));
   position:relative; isolation:isolate; container-type:inline-size;
-  padding:0 !important; background:var(--obe-bg); color:var(--obe-text); overflow:hidden;
+  padding:0; background:var(--obe-bg); color:var(--obe-text); overflow:hidden;
 }
 /* Keep the entire reading surface on the paper palette, including the
    margins around the inset toolbar buttons. Leave adjacent host panes alone. */
@@ -2865,8 +2831,22 @@
   border:0; border-radius:50%; box-shadow:none; color:var(--obe-text);
   background:color-mix(in srgb,var(--obe-text) 5%,transparent); cursor:pointer;
 }
+/* Keep the paper palette even when host button styles override normal colors. */
+.obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary,
+.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-confirm-reset,
+.obe-home-library-primary,
+.obe-home-library-vault-footer .obe-home-library-primary {
+  background:var(--obe-text) !important; color:var(--obe-bg) !important;
+}
+.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-tab[aria-selected="true"],
+.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-option[aria-pressed="true"],
+.obe-reader-v2 .obe-epub-note-preview button.obe-epub-note-go {
+  background:var(--obe-bg) !important; color:var(--obe-text) !important;
+}
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-entry,
+.obe-home-library-secondary { background:var(--obe-ui) !important; }
 .obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary {
-  grid-column:3; grid-row:1; justify-self:end; background:var(--obe-text) !important; color:var(--obe-bg) !important;
+  grid-column:3; grid-row:1; justify-self:end;
 }
 .obe-reader-v2 .obe-reader-sheet-action svg { width:20px; height:20px; flex:none; }
 .obe-reader-v2 .obe-reader-sheet-header::before {
@@ -3256,7 +3236,7 @@
 .obe-home-library-candidate-source-label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-block-start:6px; color:var(--obe-muted); font-size:13px; }
 .obe-home-library-candidate-source { flex:1 1 18rem; min-width:0; min-height:44px; padding:6px 8px; border:1px solid var(--obe-border); border-radius:8px; background:var(--obe-ui); color:var(--obe-text); font:inherit; }
 .obe-home-library-count { margin:0 0 16px; }
-:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-entry { display:flex; align-items:center; width:100%; min-height:88px; gap:16px; padding:12px 16px; border-radius:16px; background:var(--obe-ui)!important; text-align:start; }
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-entry { display:flex; align-items:center; width:100%; min-height:88px; gap:16px; padding:12px 16px; border-radius:16px; text-align:start; }
 .obe-home-library-entry-label { display:flex; flex:1; flex-direction:column; min-width:0; gap:4px; }
 .obe-home-library-entry-label .obe-home-library-count { margin:0; }
 .obe-home-library-cover-stack { display:flex; align-items:center; min-width:88px; padding-inline-start:12px; }
@@ -3311,7 +3291,7 @@
 .obe-home-library-book-heading { display:flex; align-items:flex-start; gap:0; min-width:0; margin-top:4px; }
 :is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-title-target { min-width:0; flex:1; padding:0; text-align:start; }
 .obe-home-library-book-heading .obe-home-library-icon-button { margin-inline-end:-8px; }
-:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-stats-summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:100%; text-align:start; margin-top:12px; font-size:13px; color:var(--obe-muted)!important; }
+:is(.obe-home-library,.obe-home-library-surface) button.obe-home-library-stats-summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:100%; text-align:start; margin-top:12px; font-size:13px; color:var(--obe-muted); }
 .obe-home-library-unsaved { color:var(--text-warning); }
 .obe-home-library-search { display:flex; align-items:center; gap:8px; min-height:44px; border-radius:12px; padding-inline-start:12px; background:var(--obe-ui); }
 .obe-home-library-search-input { flex:1; width:0; min-width:0; min-height:44px; padding:8px 0; border:0; border-radius:0; box-shadow:none; background:transparent; color:inherit; font:16px/1.5 system-ui,sans-serif; }
@@ -3363,15 +3343,14 @@
 /* Keep the library return target focusable and announcements available to assistive technology. */
 .obe-home-library-return-focus,
 .obe-home-library-live,
-.obe-home-library-visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.obe-home-library-visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; white-space:nowrap; }
 .obe-home-library-return-focus,
 .obe-home-library-visually-hidden { padding:0; margin:-1px; border:0; }
 .obe-home-library-error { color:var(--text-error); }
 .obe-home-library-state { padding:36px 0; text-align:center; }
 .obe-home-library-state h2 { font-size:18px; }
 .obe-home-library-state p { color:var(--obe-muted); }
-.obe-home-library-primary { background:var(--obe-text)!important; color:var(--obe-bg)!important; border-radius:12px; }
-.obe-home-library-secondary { background:var(--obe-ui)!important; border-radius:12px; }
+.obe-home-library-primary, .obe-home-library-secondary { border-radius:12px; }
 .obe-home-library-skeleton-row { height:88px; margin:12px 0; border-radius:8px; background:color-mix(in srgb,var(--obe-text) 5%,transparent); }
 .obe-home-library-menu { min-width:0; min-height:0; font-size:14px; }
 /* Override host button centering without changing Reader or other plugin menus. */
@@ -3422,7 +3401,7 @@
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button:not(.obe-reader-sheet-action) { color:var(--obe-text); background:transparent; border:0; box-shadow:none; }
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button:disabled,.obe-epub-note-preview button:disabled { cursor:default; opacity:.5; }
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-tab { flex:1; padding:8px; background:transparent; border-radius:9px; font-size:14px; }
-.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-tab[aria-selected="true"] { background:var(--obe-bg) !important; color:var(--obe-text) !important; box-shadow:0 1px 3px color-mix(in srgb,var(--obe-text) 8%,transparent); }
+.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-tab[aria-selected="true"] { box-shadow:0 1px 3px color-mix(in srgb,var(--obe-text) 8%,transparent); }
 .obe-reader-settings-body,.obe-epub-note-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:8px 16px calc(16px + var(--obe-reader-safe-bottom,0px)); }
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-preview-toggle { display:flex; align-items:center; gap:8px; width:100%; background:transparent; text-align:start; font-size:14px; }
 .obe-reader-settings-preview-chevron { display:inline-flex; flex:none; }
@@ -3433,13 +3412,11 @@
 .obe-reader-settings-preview { padding:12px; margin:8px 0; border-radius:12px; background:var(--obe-bg); }
 .obe-reader-settings-preview-copy h3 { font-size:1.15em; line-height:1.4; margin:0 0 .5em; }
 .obe-reader-settings-preview-copy p { margin:0 0 .5em; text-align:var(--obe-epub-text-align,left); }
-.obe-reader-settings-preview-copy[data-first-line-indent="two"] p.obe-epub-prose,
-.obe-reader-settings-preview-copy[data-first-line-indent="auto"] p.obe-epub-prose:lang(zh) { text-indent:2em; }
 .obe-reader-settings-group { margin:20px 0; }
 .obe-reader-settings-label { font-size:14px; font-weight:600; line-height:1.5; margin:0 0 8px; }
 .obe-reader-settings-options { display:flex; flex-wrap:wrap; gap:8px; }
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-option { flex:1 1 auto; padding:8px 12px; border-radius:12px; background:color-mix(in srgb,var(--obe-text) 5%,transparent); font-size:14px; }
-.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-option[aria-pressed="true"] { outline:1px solid var(--obe-muted); background:var(--obe-bg) !important; color:var(--obe-text) !important; }
+.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-option[aria-pressed="true"] { outline:1px solid var(--obe-muted); }
 .obe-reader-settings-stepper { display:flex; align-items:center; gap:12px; }
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet .obe-reader-settings-stepper button { width:44px; min-width:44px; border-radius:50%; background:color-mix(in srgb,var(--obe-text) 5%,transparent); }
 .obe-reader-settings-stepper output { min-width:44px; text-align:center; font-variant-numeric:tabular-nums; }
@@ -3449,7 +3426,7 @@
 .obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-undo { padding:8px 12px; border-radius:12px; background:color-mix(in srgb,var(--obe-text) 5%,transparent); }
 .obe-reader-settings-reset-confirm { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .obe-reader-settings-reset-confirm p { flex-basis:100%; font-size:13px; line-height:1.5; }
-.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-confirm-reset { padding:8px 12px; border-radius:12px; background:var(--obe-text) !important; color:var(--obe-bg) !important; }
+.obe-reader-v2 .obe-reader-settings.obe-reader-sheet button.obe-reader-settings-confirm-reset { padding:8px 12px; border-radius:12px; }
 .obe-reader-settings-status,.obe-epub-note-status { font-size:13px; line-height:1.5; color:var(--obe-muted); overflow-wrap:anywhere; }
 .obe-reader-settings-status[data-error="true"],.obe-epub-note-status[data-error="true"] { color:var(--text-error); }
 .obe-epub-note-copy { background:var(--obe-bg); padding:12px; border-radius:8px; overflow-wrap:anywhere; }
@@ -3501,16 +3478,16 @@
 .obe-home-library-vault-issues { margin:8px 0; color:var(--obe-muted); font-size:13px; }
 .obe-home-library-vault-issues summary { min-height:44px; align-content:center; cursor:pointer; }
 .obe-home-library-vault-issues li { overflow-wrap:anywhere; }
-.obe-home-library-vault-footer .obe-home-library-primary { background:var(--obe-text)!important; color:var(--obe-bg)!important; }
 .obe-reader-v2 .obe-epub-note-preview button.obe-epub-note-go {
-  background:var(--obe-bg) !important; color:var(--obe-text) !important;
   padding:8px 12px; border-radius:12px; font-size:14px;
 }
 .obe-epub-preview-link { text-decoration:underline; text-underline-offset:3px; }
-.obe-reader-v2 .obe-epub-presentation p.obe-epub-prose { margin:0 0 .5em; text-align:var(--obe-epub-text-align,left); text-indent:0; }
+.obe-reader-v2 .obe-epub-presentation p.obe-epub-prose { margin:0 0 .5em; text-align:var(--obe-epub-text-align,left); }
+.obe-reader-settings-preview-copy[data-first-line-indent="two"] p.obe-epub-prose,
+.obe-reader-settings-preview-copy[data-first-line-indent="auto"] p.obe-epub-prose:lang(zh),
 .obe-reader-v2 .obe-epub-presentation[data-first-line-indent="two"] p.obe-epub-prose,
 .obe-reader-v2 .obe-epub-presentation[data-first-line-indent="auto"] p.obe-epub-prose.obe-epub-indent-zh { text-indent:2em; }
-.obe-reader-v2 .obe-epub-presentation p:not(.obe-epub-prose) { text-indent:0; text-align:start; }
+.obe-reader-v2 .obe-epub-presentation p:not(.obe-epub-prose) { text-align:start; }
 .obe-reader-v2 .obe-epub-presentation p.obe-epub-chapter-lead { text-align:right; font-size:.9em; font-family:"Kaiti SC",KaiTi,STKaiti,serif; margin-bottom:1em; break-after:avoid-column; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-epigraph { display:block; margin:0 auto 1em; max-width:var(--obe-epub-content-width); font-style:italic; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-figure { display:block; margin:8px auto; max-width:var(--obe-epub-content-width); text-align:center; break-inside:avoid-column; }
@@ -3545,15 +3522,20 @@
 .obe-reader-v2 .obe-epub-presentation caption.obe-epub-caption,.obe-epub-note-copy caption.obe-epub-caption { display:table-caption; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-note-marker,.obe-epub-note-copy .obe-epub-note-marker { font-size:.75em; vertical-align:super; }
 .obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="marker"],.obe-epub-note-copy img[data-obe-epub-image="marker"] { display:inline; max-height:1em; margin:0; vertical-align:baseline; cursor:inherit; }
-.obe-reader-v2 .obe-epub-presentation .obe-epub-code { white-space:pre-wrap; overflow-wrap:anywhere; font-family:var(--font-monospace,monospace); text-indent:0; }
-.obe-reader-v2 .obe-epub-presentation .obe-epub-verse { white-space:pre-wrap; text-indent:0; }
-.obe-reader-v2 .obe-epub-presentation table.obe-epub-table { max-width:var(--obe-epub-content-width); margin-inline:auto; overflow-wrap:anywhere; text-indent:0; }
+.obe-reader-v2 .obe-epub-presentation p.obe-epub-prose,
+.obe-reader-v2 .obe-epub-presentation p:not(.obe-epub-prose),
+.obe-reader-v2 .obe-epub-presentation :is(.obe-epub-code,.obe-epub-verse),
+.obe-reader-v2 .obe-epub-presentation table.obe-epub-table,
+.obe-epub-note-copy :is(.obe-epub-code,.obe-epub-verse,.obe-epub-table) { text-indent:0; }
+.obe-reader-v2 .obe-epub-presentation :is(.obe-epub-code,.obe-epub-verse),
+.obe-epub-note-copy :is(.obe-epub-code,.obe-epub-verse) { white-space:pre-wrap; }
+.obe-reader-v2 .obe-epub-presentation .obe-epub-code,
+.obe-epub-note-copy .obe-epub-code { overflow-wrap:anywhere; font-family:var(--font-monospace,monospace); }
+.obe-reader-v2 .obe-epub-presentation table.obe-epub-table { max-width:var(--obe-epub-content-width); margin-inline:auto; overflow-wrap:anywhere; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-deleted,.obe-epub-note-copy .obe-epub-deleted { text-decoration:line-through; }
 .obe-epub-note-copy .obe-epub-caption { text-align:center; font-size:.85em; line-height:1.5; }
 .obe-epub-note-copy .obe-epub-figure { display:block; }
-.obe-epub-note-copy .obe-epub-verse { white-space:pre-wrap; text-indent:0; }
-.obe-epub-note-copy .obe-epub-code { white-space:pre-wrap; overflow-wrap:anywhere; font-family:var(--font-monospace,monospace); text-indent:0; }
-.obe-epub-note-copy .obe-epub-table { overflow-wrap:anywhere; text-indent:0; }
+.obe-epub-note-copy .obe-epub-table { overflow-wrap:anywhere; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-image-unavailable::after,.obe-epub-note-copy .obe-epub-image-unavailable::after { content:attr(data-obe-image-message); display:block; color:var(--obe-muted); font:13px/1.5 system-ui,sans-serif; padding:8px 0; }
 .obe-epub-note-copy img { max-width:100%; height:auto; }
 .obe-epub-note-copy img[data-obe-epub-image="illustration"] { display:block; margin:8px auto; }
@@ -3772,7 +3754,6 @@
   .obe-v3-backup-footer { padding-block:8px max(8px,var(--obe-backup-footer-inset,env(safe-area-inset-bottom,0px))); }
 }
 @media (prefers-reduced-motion:reduce) {
-  .obe-home-library *, .obe-reader-settings *, .obe-epub-note-preview * { scroll-behavior:auto!important; }
   .obe-home-library *, .obe-reader-settings *, .obe-epub-note-preview *, .obe-reading-stats * { transition:none!important; animation:none!important; }
 }
 
@@ -3889,10 +3870,6 @@
 /* Obsidian mobile can size all Settings inputs like text fields. Keep these native checkboxes square. */
 .obe-v3-plugin-settings :is(.obe-local-stats-toggle,.obe-v3-plugin-translation-toggle) { min-width:0; max-width:100%; }
 .obe-v3-plugin-settings .obe-local-stats-toggle { min-width:44px; justify-content:center; }
-.obe-v3-plugin-settings :is(.obe-local-stats-toggle,.obe-v3-plugin-translation-toggle) > input[type="checkbox"] {
-  flex:0 0 18px; inline-size:18px!important; min-inline-size:18px!important; max-inline-size:18px!important;
-  block-size:18px!important; min-block-size:18px!important; max-block-size:18px!important; margin:0;
-}
 .obe-v3-plugin-settings .obe-v3-plugin-translation-toggle > span { min-width:0; white-space:normal; }
 /* Keep the native input for state, focus and activation; share one V3 card and switch on both surfaces. */
 .obe-v3-plugin-settings :is(.obe-v3-translation-card,.obe-v3-mobile-translation-card,.obe-v3-stats-card,.obe-v3-mobile-stats-card) {
@@ -3918,8 +3895,9 @@
 .obe-v3-mobile-translation-target select { width:100%; min-width:0; }
 .obe-v3-plugin-settings .obe-v3-setting-switch { position:relative; display:grid; place-items:center; width:48px; min-height:44px; }
 .obe-v3-plugin-settings .obe-v3-setting-switch > input[type="checkbox"] {
-  position:absolute; inset:0; inline-size:100%!important; min-inline-size:0!important; max-inline-size:none!important;
-  block-size:100%!important; min-block-size:0!important; max-block-size:none!important; margin:0; opacity:0; cursor:pointer;
+  position:absolute; inset:0; margin:0; opacity:0; cursor:pointer;
+  inline-size:100%!important; min-inline-size:0!important; max-inline-size:none;
+  block-size:100%!important; min-block-size:0; max-block-size:none;
 }
 .obe-v3-setting-switch-track { position:relative; box-sizing:border-box; width:42px; height:24px; border:1px solid var(--background-modifier-border); border-radius:999px; pointer-events:none; background:var(--background-modifier-border); }
 .obe-v3-setting-switch-track::after { content:""; position:absolute; width:18px; height:18px; inset-block-start:2px; inset-inline-start:2px; border-radius:50%; background:var(--background-primary); }
