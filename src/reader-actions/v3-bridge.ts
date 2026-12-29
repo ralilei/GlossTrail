@@ -3,7 +3,7 @@ import { isComposingKey } from "../keyboard-composition";
 import { placeTools } from "../reader-layout/geometry";
 import { footnotePage } from "../reader-interaction";
 import { mountFootnoteReturn } from "./footnote-control";
-import { Menu, Modal, Notice, requestUrl, Setting, type App, type WorkspaceLeaf } from "obsidian";
+import { Menu, Modal, Notice, requestUrl, Setting, View, type App, type WorkspaceLeaf } from "obsidian";
 import { activeTocItemIndex } from "../epub-toc";
 import { uiText } from "../i18n";
 import { isMobileHost } from "../reader-layout/preferences";
@@ -153,9 +153,9 @@ export function captureV3Translation(view: V3ActionHostView, text: string) {
   const isCurrent = () => {
     if (view.app !== app || view.plugin !== plugin || view.leaf !== leaf || app.workspace !== workspace) return false;
     const registered = (app as App & { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins?.["glosstrail"];
-    // Compare leaf identity to distinguish an unfocused workspace from one focused on another view.
-    const focusedLeaf = workspace.activeLeaf;
-    const currentHost = leaf ? leaf.view === (view as unknown) && (!focusedLeaf || focusedLeaf === leaf)
+    // Ask for the base View so a focused non-reader also invalidates a pending translation.
+    const focusedView = leaf && workspace.getActiveViewOfType(View);
+    const currentHost = leaf ? leaf.view === (view as unknown) && (!focusedView || focusedView === leaf.view)
       : plugin._openReaderModal === view;
     return (!registered || registered === plugin) && currentHost
       && plugin.settings?.v3DataEnabled === true && plugin.settings.translateEnabled === true

@@ -38,7 +38,7 @@ export class PluginSettingTab {
   hide(): void {}
 }
 
-export class ItemView {
+export class View {
   app: unknown;
   leaf: unknown;
   containerEl: HTMLElement;
@@ -59,6 +59,8 @@ export class ItemView {
     target.addEventListener(type, listener);
   }
 }
+
+export class ItemView extends View {}
 
 export class Modal {
   app: unknown;

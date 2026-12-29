@@ -327,7 +327,7 @@ function trackOriginalUi(reader: any, mobile: boolean) {
   };
 }
 
-class HostItemView extends HostComponent {
+class HostView extends HostComponent {
   app: any;
   containerEl = document.createElement("div");
   contentEl = document.createElement("div");
@@ -341,6 +341,8 @@ class HostItemView extends HostComponent {
   async setState(_state: unknown) {}
   getState() { return {}; }
 }
+
+class HostItemView extends HostView {}
 
 // A DeferredView reports its eventual type but is not that type's loaded factory instance.
 class HostDeferredView extends HostItemView {
@@ -1185,7 +1187,7 @@ beforeAll(async () => {
 
 async function initializeFixtureModule() {
   const sdk = {
-    Plugin: HostPlugin, ItemView: HostItemView, Modal: HostModal, TFile: HostFile, TFolder: HostFolder,
+    Plugin: HostPlugin, View: HostView, ItemView: HostItemView, Modal: HostModal, TFile: HostFile, TFolder: HostFolder,
     // Both public adapter exports are only bound in explicit disposable source-restore fixtures.
     FileSystemAdapter: G3P0StandardFileSystemAdapter, CapacitorAdapter: G3P0StandardCapacitorAdapter,
     Platform: platform, Notice: class { constructor(message: string) { notices.push(message); } },
@@ -2266,7 +2268,7 @@ describe("V3 selection explanation retirement and translation", () => {
     expect(networkRequests).toEqual([]);
   });
 
-  it.each(["disabled", "page", "book", "reader-closed", "plugin-unloaded", "different-workspace", "different-app", "different-plugin"] as const)(
+  it.each(["disabled", "page", "book", "reader-closed", "plugin-unloaded", "different-workspace", "different-app", "different-plugin", "other-view", "deferred-view"] as const)(
     "an already offered Translate action sends nothing after the original context changes (%s)", async change => {
       const f = await start(false, { vault: new HostVault(), settings: { translateEnabled: true } });
       const reader = await importAndOpen(f);
@@ -2276,7 +2278,12 @@ describe("V3 selection explanation retirement and translation", () => {
       const request = vi.fn(async () => ({ status: 200, json: [[["Unexpected translation"]]] }));
       requestUrlHandler = request;
       const workspace = reader.app.workspace, app = reader.app, plugin = reader.plugin;
-      if (change === "different-workspace") {
+      if (change === "other-view" || change === "deferred-view") {
+        const other = f.workspace.getLeaf("tab");
+        other.view = change === "other-view" ? Object.assign(new HostView(other), { getViewType: () => "markdown" })
+          : new HostDeferredView(other, "markdown");
+        f.workspace.setActiveLeaf(other);
+      } else if (change === "different-workspace") {
         // A different workspace may still report the previous active leaf.
         app.workspace = { activeLeaf: reader.leaf };
       } else if (change === "different-app") {
@@ -2318,6 +2325,19 @@ describe("V3 selection explanation retirement and translation", () => {
       expect(modals).toHaveLength(before);
     },
   );
+
+  it("keeps an offered translation available while no pane has focus", async () => {
+    const f = await start(false, { vault: new HostVault(), settings: { translateEnabled: true } });
+    const reader = await importAndOpen(f);
+    await selectPassage(reader);
+    const translate = action(await more(reader), "Translate", false);
+    const request = vi.fn(async () => ({ status: 200, json: [[["Synthetic translation"]]] }));
+    requestUrlHandler = request;
+    f.workspace.activeLeaf = null;
+    translate.click();
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+    await modals.at(-1)!.ready;
+  });
 
   it("an explicit translation stops sending further chunks after its dialog closes", async () => {
     const f = await start(false, { vault: new HostVault(), settings: { translateEnabled: true, translateTo: "de" } });

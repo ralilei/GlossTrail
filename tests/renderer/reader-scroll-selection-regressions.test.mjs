@@ -34,7 +34,8 @@ async function buildBundle(mobile) {
             export function requestUrl() { throw new Error("offline test stub"); }
             export function getLanguage() { return "en"; }
             export function requireApiVersion() { return true; }
-            export class ItemView {}
+            export class View {}
+            export class ItemView extends View {}
             export class Modal { constructor(app) { this.app = app; this.contentEl = document.createElement("div"); this.modalEl = document.createElement("div"); this.containerEl = document.createElement("div"); this.scope = {}; } }
             export class Notice {}
             export class Scope {}
