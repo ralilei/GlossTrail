@@ -1314,7 +1314,6 @@ export const v3PluginMethods = {
       return true;
     };
     let mounted, unsubscribe, activeLeafRef, resolveClosed, disposeViewport, closed = false, returnFocusOwned = true, restoreFocusOnClose = true;
-    let panelTitleFromState = null;
     const workspace = this.app.workspace;
     const retire = () => modal.close({ restoreFocus: false });
     if (page || hostSettings) {
@@ -1342,15 +1341,14 @@ export const v3PluginMethods = {
     };
     const current = () => !closed && !this._dataDisposed && this._v3BackupRestoreDialog === modal
       && (!page || page.current()) && (!hostSettings || settingsOwnerCurrent());
-    const syncPanelFrame = (event) => {
-      const root = modal.contentEl.querySelector(".obe-v3-backup-restore");
-      if (mobile) modal.modalEl.dataset.obeBackupScreen = root?.dataset.obeBackupScreen ?? "";
-      const busy = root?.dataset.obeBackupBusy === "true";
-      closeControl()?.setAttribute("aria-label", uiText(busy ? "Hide backup and restore panel" : "Close backup and restore"));
-      const eventTitle = typeof event?.detail?.title === "string" ? event.detail.title.trim() : "";
-      if (eventTitle) panelTitleFromState = eventTitle;
-      const title = eventTitle || panelTitleFromState || root?.querySelector(".obe-v3-backup-heading")?.textContent?.trim();
-      if (title) setModalTitle(modal, title);
+    // The panel publishes its first frame synchronously during mount, and
+    // publishes a fresh title and busy state on every subsequent render.
+    const syncPanelFrame = ({ target, detail }) => {
+      if (target.parentElement !== modal.contentEl || !target.classList.contains("obe-v3-backup-restore")
+        || typeof detail?.title !== "string") return;
+      if (mobile) modal.modalEl.dataset.obeBackupScreen = target.dataset.obeBackupScreen;
+      closeControl()?.setAttribute("aria-label", uiText(detail.busy ? "Hide backup and restore panel" : "Close backup and restore"));
+      setModalTitle(modal, detail.title);
     };
     const onKeyDown = (event) => {
       if (event.key !== "Escape" || !current()) return;
@@ -1365,7 +1363,6 @@ export const v3PluginMethods = {
     const render = () => {
       if (!current()) return;
       const snapshot = (page || hostSettings) && modal.contentEl.contains(doc.activeElement) ? captureUiState(modal.contentEl) : null;
-      panelTitleFromState = null;
       setModalTitle(modal, uiText("Backup and restore"));
       modal.modalEl.classList.add("obe-v3-backup-modal");
       modal.modalEl.classList.toggle("obe-v3-backup-modal-mobile", mobile);
@@ -1375,7 +1372,6 @@ export const v3PluginMethods = {
       const requestClose = hostSettings && typeof context.onClose === "function"
         ? restoreFocus => context.onClose(restoreFocus) : undefined;
       mounted = mountBackupRestoreSettings(this, modal.contentEl, makeDependencies(modal.contentEl, "modal", requestClose));
-      syncPanelFrame();
       if (snapshot && current()) restoreUiState(modal.contentEl, snapshot);
     };
     // Modal keymaps may run before a bubbling DOM listener. A child scope owns
