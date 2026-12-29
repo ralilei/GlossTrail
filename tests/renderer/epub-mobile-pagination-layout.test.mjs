@@ -449,3 +449,33 @@ test('deep reading positions follow the first spanning paragraph after host refl
     assert.deepEqual(result, { scroll:[5000,1,4999,5001], pages:[5000,4999,2,1,5000] });
   } finally { await browser.close(); }
 });
+
+test('chapter boundaries follow mode changes on reused content and WebKit break fallbacks', async () => {
+  const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
+  try {
+    for (const legacy of [false, true]) {
+      const page = await fixture(browser, 390, true);
+      const observed = await page.evaluate(async ({ legacy, preferences, book }) => {
+        const original = CSS.supports.bind(CSS);
+        if (legacy) CSS.supports = (...args) => !args[0].startsWith("break-") && original(...args);
+        const pager = window.createPager(), host = document.querySelector("#area"), results = [];
+        for (const readMode of ["scroll", "pages", "scroll", "pages"]) {
+          await pager.build(host, book, { ...preferences, readMode, columns: "1" }, 0);
+          const [a,b] = pager.flow.querySelectorAll("section.obe-epub-section");
+          results.push({ chapter: getComputedStyle(b).breakBefore, quote: getComputedStyle(a.querySelector("blockquote")).breakInside,
+            offset: b.getBoundingClientRect().left - a.getBoundingClientRect().left, spreads: pager.totalSpreads });
+        }
+        pager.dispose();
+        return results;
+      }, { legacy, preferences, book: sections.slice(84,86) });
+      assert.deepEqual(observed[0], observed[2]);
+      assert.deepEqual(observed[1], observed[3]);
+      assert.equal(observed[0].chapter, "auto");
+      assert.equal(observed[0].offset, 0);
+      assert.equal(observed[1].chapter, "column");
+      assert.match(observed[1].quote, /^avoid/);
+      assert.ok(observed[1].offset > 300 && observed[1].spreads >= 2);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});

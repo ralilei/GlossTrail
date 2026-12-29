@@ -62,6 +62,11 @@ for (const mobile of [false, true]) it(`aligns Settings switches, descriptions a
     }, mobile);
     for (const label of ['记录阅读时长', '启用翻译']) {
       const aligned = await page.getByRole('switch', { name: label }).evaluate(el => {
+        const slot = el.parentElement.getBoundingClientRect();
+        const y = slot.top + slot.height / 2;
+        const hits = x => document.elementFromPoint(x, y) === el;
+        if (slot.width !== 48 || slot.height < 44 || !hits(slot.left + 1) || !hits(slot.right - 1)
+          || hits(slot.left - 1) || hits(slot.right + 1)) return false;
         const track = el.nextElementSibling.getBoundingClientRect();
         const name = el.closest('.setting-item').querySelector('.setting-item-name').getBoundingClientRect();
         return track.width === 42 && track.height === 24 && Math.abs((track.top + track.bottom - name.top - name.bottom) / 2) <= 1;

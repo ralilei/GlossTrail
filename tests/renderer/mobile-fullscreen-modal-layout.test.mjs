@@ -235,10 +235,17 @@ test("UI-M01 keeps host close controls off the mobile page without disabling oth
           '<div class="modal-header-buttons"><button class="modal-header-button host-x" aria-label="Fermer"><svg class="svg-icon lucide-x"></svg></button></div>');
       });
       assert.equal(await visible(".host-x"), 0);
+      const icon = page.locator(".host-x svg");
+      await icon.evaluate(el => el.classList.replace("lucide-x", "lucide-info"));
+      assert.equal(await visible(".host-x"), 1, "reusing the button for another action restores it");
+      await icon.evaluate(el => el.classList.replace("lucide-info", "lucide-x"));
+      assert.equal(await visible(".host-x"), 0);
     }
     await page.evaluate(() => window.reader.setVisible(true));
     await page.locator(".obe-reader-close").tap({ timeout: 3000 });
     assert.equal(await page.evaluate(() => window.closes), 1);
+    await page.evaluate(() => window.reader.dispose());
+    assert.equal(await page.locator("[data-obe-close-icon]").count(), 0, "release native chrome on disposal");
   } finally {
     await browser.close();
   }

@@ -1,7 +1,7 @@
 import { createEl } from "./document-elements";
 import { isComposingKey } from "./keyboard-composition";
 import { chapterOutsideViewport, observeReaderLeafInsets, type ReaderLeafHost } from "./reader-viewport";
-import { observeReaderDocument } from "./reader-host/document-events";
+import { observeReaderDocument, observeReaderModalChrome } from "./reader-host/document-events";
 
 export type ReaderDirection = "prev" | "next";
 
@@ -1760,6 +1760,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       doc = owner;
     }
     const win = owner.defaultView;
+    const releaseModalChrome = observeReaderModalChrome(root);
     const releaseLeafInset = options.leafHost && observeReaderLeafInsets(root, bottom, options.leafHost);
     owner.addEventListener("focusin", recordInteraction, true);
     owner.addEventListener("visibilitychange", recordInteraction);
@@ -1784,6 +1785,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       owner.removeEventListener("pointermove", onPointerMove, true);
       owner.removeEventListener("pointerup", onPointerUp, true);
       owner.removeEventListener("pointercancel", onPointerCancel, true);
+      releaseModalChrome?.();
       if (releaseLeafInset) releaseLeafInset();
     };
   });

@@ -27,6 +27,7 @@ interface MountedChapter {
   source: PageContent;
   structured: boolean;
   blocks: Element[];
+  paginated?: boolean;
 }
 
 const EPSILON = 0.5;
@@ -34,6 +35,28 @@ const SCROLL_BLOCK_EPSILON = 0.05;
 const SCROLL_DEBOUNCE_MS = 140;
 const MOBILE_STRIP_HOST = ".obe-v3-reader-modal, body.is-mobile";
 const MOBILE_UNPAGINATED_WIDTH = "calc(100% + 8192px)";
+
+/** Fragmentation is a property of the current layout. Apply only supported
+ * break values to semantic blocks, once per page/scroll mode change. */
+function configurePageBreaks(chapter: MountedChapter, paginated: boolean): void {
+  if ((chapter.paginated ?? false) === paginated) return;
+  const { flow } = chapter;
+  const css = flow.ownerDocument.defaultView?.CSS;
+  const setBreak = (selector: string, edge: "before" | "after" | "inside", value: string) => {
+    const standard = "break-" + edge;
+    const legacy = css?.supports(standard, value) === false;
+    const property = legacy ? "-webkit-column-" + standard : standard;
+    const supported = legacy ? (edge === "before" ? "always" : "avoid") : value;
+    for (const block of Array.from(flow.querySelectorAll<HTMLElement>(selector))) {
+      block.style.setProperty(property, paginated ? supported : "");
+    }
+  };
+  setBreak("blockquote,pre,ul,ol,figure,table", "inside", "avoid");
+  setBreak(".obe-epub-figure", "inside", "avoid-column");
+  setBreak(".obe-epub-chapter-lead", "after", "avoid-column");
+  setBreak(':scope > section.obe-epub-section[data-obe-epub-primary="true"]:not(:first-of-type)', "before", "column");
+  chapter.paginated = paginated;
+}
 
 function clipSize({ clip, container }: MountedChapter) {
   return {
@@ -156,6 +179,7 @@ export class Paginator implements ReaderLayoutEngine {
       chapter.flow.append(chapter.endMarker);
     }
 
+    configurePageBreaks(chapter, settings.readMode !== "scroll");
     let initialSize: ReturnType<typeof clipSize> | undefined;
     let measureMountedMobile = false;
     if (!reuse) {
