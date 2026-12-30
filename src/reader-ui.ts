@@ -270,6 +270,21 @@ function classifySelectionPoint(
   return "unknown";
 }
 
+// Keep the focus ring on the native control. Its non-interactive frame
+// clips outer shadows imposed by themes without changing paint on focus.
+function appendMenuButton(parent: HTMLElement, part: string): HTMLButtonElement {
+  const frame = createEl(parent.ownerDocument, "div");
+  frame.className = `obe-action-clip obe-reader-${part}-clip`;
+  const button = createEl(parent.ownerDocument, "button");
+  button.type = "button";
+  button.setAttribute("data-reader-ui-interactive", "");
+  button.style.minWidth = `${HIT_SIZE_PX}px`;
+  button.style.minHeight = `${HIT_SIZE_PX}px`;
+  frame.append(button);
+  parent.append(frame);
+  return button;
+}
+
 export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
   const {
     root,
@@ -348,21 +363,17 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
   positionButton.style.minHeight = `${HIT_SIZE_PX}px`;
   positionButton.disabled = true;
 
-  const menuButton = createEl(doc, "button");
-  menuButton.type = "button";
+  bottom.append(pagination);
+  const menuButton = appendMenuButton(bottom, "trigger");
   menuButton.className = "obe-reader-more obe-reader-menu-button obe-reader-control obe-reader-hit-target clickable-icon";
   menuButton.dataset.readerUi = "menu-button";
   menuButton.dataset.readerMenuInput = "pointer";
-  menuButton.setAttribute("data-reader-ui-interactive", "");
-  menuButton.style.minWidth = `${HIT_SIZE_PX}px`;
-  menuButton.style.minHeight = `${HIT_SIZE_PX}px`;
   icon(menuButton, "menu");
 
   page.classList.add("obe-reader-page-display");
   percent.classList.add("obe-reader-percent-display");
   positionButton.append(page, percent);
   pagination.append(positionButton);
-  bottom.append(pagination, menuButton);
   const paper = createEl(doc, "div");
   paper.className = "obe-reader-paper";
   paper.setAttribute("aria-hidden", "true");
@@ -1125,17 +1136,15 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     const text = [notice.text, ...(notice.details ?? [])].join("\n");
     if (message.textContent !== text) message.textContent = text;
     if (!notice.action) {
-      previousAction?.remove();
+      node.querySelector(".obe-reader-notice-clip")?.remove();
       return actionHadFocus;
     }
     let button = previousAction;
     if (!button) {
-      button = createEl(doc, "button");
-      button.type = "button";
+      button = appendMenuButton(node, "notice");
       button.className = "obe-reader-menu-item obe-reader-hit-target";
       button.setAttribute("role", "menuitem");
       button.setAttribute("data-reader-notice-action", "");
-      button.setAttribute("data-reader-ui-interactive", "");
       button.addEventListener("click", (event) => {
         event.preventDefault(); event.stopPropagation();
         const action = readingStateNoticeAction, current = options.getReadingStateNotice?.();
@@ -1144,7 +1153,6 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
         closeMenu();
         void action.run();
       });
-      node.append(button);
     }
     button.textContent = notice.action.label;
     button.disabled = notice.action.isEnabled?.() === false;
@@ -1154,7 +1162,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
   const openMenu = (input: "pointer" | "keyboard" = "keyboard"): void => {
     if (disposed || closing || menuVeil) return;
     const wasVisible = chromeVisible;
-    showChrome();
+    if (!wasVisible) showChrome();
 
     const veil = createEl(doc, "div");
     veil.className = "obe-reader-menu-veil";
@@ -1180,32 +1188,18 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     rootView.dataset.readerMenuView = "root";
     rootView.setAttribute("role", "group");
 
-    const createActionButton = (
-      action: ReaderAction,
-      view: "root" | "more",
-    ): HTMLButtonElement => {
+    const appendAction = (parent: HTMLElement, action: ReaderAction, view: "root" | "more"): void => {
       const group = menuActionGroup(action);
-      const item = createEl(doc, "button");
-      item.type = "button";
+      const item = appendMenuButton(parent, group);
       item.className = `obe-reader-menu-item obe-reader-hit-target${group === "navigation" ? " obe-reader-menu-navigation-item" : ""}`;
       const actionClass = action.id.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
       if (actionClass) item.classList.add(`obe-reader-${actionClass}`);
       item.dataset.readerAction = action.id;
       item.dataset.readerGroup = group;
-      item.setAttribute("role", "menuitem");
-      item.setAttribute("data-reader-ui-interactive", "");
-      item.style.minWidth = `${HIT_SIZE_PX}px`;
-      item.style.minHeight = `${HIT_SIZE_PX}px`;
-      item.disabled = !menuActionEnabled(action);
-      if (action.isBusy) item.setAttribute("aria-busy", String(action.isBusy()));
+      item.setAttribute("role", action.isSelected ? "menuitemcheckbox" : "menuitem");
       if (action.icon) icon(item, action.icon);
       const label = createEl(doc, "span");
       label.className = "obe-reader-menu-label";
-      label.textContent = uiText(action.getLabel?.() ?? action.label);
-      if (action.isSelected) {
-        item.setAttribute("role", "menuitemcheckbox");
-        item.setAttribute("aria-checked", String(action.isSelected()));
-      }
       item.append(label);
       item.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -1221,36 +1215,29 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
         closeMenu();
         void action.run();
       });
-      return item;
     };
 
     const primaryActions = actions.filter((action) => menuActionGroup(action) === "primary");
     const navigationActions = actions.filter((action) => menuActionGroup(action) === "navigation");
     const moreActions = actions.filter((action) => menuActionGroup(action) === "more");
-    for (const action of primaryActions) rootView.append(createActionButton(action, "root"));
+    for (const action of primaryActions) appendAction(rootView, action, "root");
 
     if (navigationActions.length > 0) {
       const navigation = createEl(doc, "div");
       navigation.className = "obe-reader-menu-navigation";
       navigation.dataset.readerMenuNavigation = "";
       navigation.setAttribute("role", "group");
-      navigation.setAttribute("aria-label", navigationActions.map((action) => uiText(action.label)).join(", "));
-      for (const action of navigationActions) navigation.append(createActionButton(action, "root"));
+      for (const action of navigationActions) appendAction(navigation, action, "root");
       rootView.append(navigation);
     }
 
     let moreButton: HTMLButtonElement | null = null;
     if (moreActions.length > 0) {
-      moreButton = createEl(doc, "button");
-      moreButton.type = "button";
+      moreButton = appendMenuButton(rootView, "more");
       moreButton.className = "obe-reader-menu-more obe-reader-hit-target";
       moreButton.dataset.readerMenuTarget = "more";
       moreButton.setAttribute("role", "menuitem");
-      moreButton.setAttribute("data-reader-ui-interactive", "");
       moreButton.setAttribute("aria-haspopup", "true");
-      moreButton.setAttribute("aria-expanded", "false");
-      moreButton.style.minWidth = `${HIT_SIZE_PX}px`;
-      moreButton.style.minHeight = `${HIT_SIZE_PX}px`;
       icon(moreButton, "more");
       const moreLabel = createEl(doc, "span");
       moreLabel.className = "obe-reader-menu-label";
@@ -1260,7 +1247,6 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
         if (!isCurrentMenuAction(veil, "root", moreButton as HTMLButtonElement)) return;
         showMenuView("more");
       });
-      rootView.append(moreButton);
     }
 
     const moreView = createEl(doc, "div");
@@ -1273,14 +1259,10 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
 
     const moreHeader = createEl(doc, "div");
     moreHeader.className = "obe-reader-menu-header";
-    const backButton = createEl(doc, "button");
-    backButton.type = "button";
+    const backButton = appendMenuButton(moreHeader, "back");
     backButton.className = "obe-reader-menu-back obe-reader-hit-target";
     backButton.dataset.readerMenuBack = "";
     backButton.setAttribute("role", "menuitem");
-    backButton.setAttribute("data-reader-ui-interactive", "");
-    backButton.style.minWidth = `${HIT_SIZE_PX}px`;
-    backButton.style.minHeight = `${HIT_SIZE_PX}px`;
     const backLabel = createEl(doc, "span");
     backLabel.className = "obe-reader-menu-label";
     backButton.append(backLabel);
@@ -1289,14 +1271,13 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       if (!isCurrentMenuAction(veil, "more", backButton)) return;
       showMenuView("root", moreButton);
     });
-    moreHeader.append(backButton);
     const moreHeading = createEl(doc, "div");
     moreHeading.className = "obe-reader-menu-heading";
     moreHeading.setAttribute("role", "heading");
     moreHeading.setAttribute("aria-level", "2");
     moreHeader.append(moreHeading);
     moreView.append(moreHeader);
-    for (const action of moreActions) moreView.append(createActionButton(action, "more"));
+    for (const action of moreActions) appendAction(moreView, action, "more");
 
     menu.append(rootView, moreView);
     const id = claimOverlay(veil, () => closeMenu(), menuButton);
@@ -1309,11 +1290,13 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     menuOverlayId = id;
     menuView = "root";
     root.append(veil);
-    refresh();
+    // claimOverlay already updated position and title geometry. Populate
+    // action state once, before choosing the first enabled focus target.
+    refreshActions();
     showMenuView("root");
   };
 
-  const refresh = (reason?: "page"): void => {
+  const refreshActions = (): void => {
     if (disposed) return;
     const closeLabel = uiText("Close the book");
     const menuLabel = uiText("Reading menu");
@@ -1398,7 +1381,10 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
         fallback?.focus({ preventScroll: true });
       }
     }
+  };
 
+  const refresh = (reason?: "page"): void => {
+    refreshActions();
     updatePositionFeedback(reason !== "page");
   };
 

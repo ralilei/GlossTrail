@@ -194,14 +194,18 @@ test("host focus shadows and forced backgrounds stay outside the reader's painte
       body [hidden] { display:block !important; background:#f00; }
       #panel { width:480px; height:360px; }
       #menu { left:30px; top:40px; bottom:auto; }
-      #trigger { position:absolute; left:350px; top:125px; }
+      #entry { position:absolute; left:350px; top:125px; }
     </style><body class="is-mobile"><div class="modal obe-v3-reader-modal obe-fullscreen-modal">
       <div id="panel" class="modal-content obe-reader-v2 obe-fullscreen-content">
         <div class="obe-reader-paper" aria-hidden="true"></div>
         <div id="menu" class="obe-reader-menu" data-reader-menu-input="pointer">
-          <button id="action" class="obe-reader-menu-item">Search</button>
+          <div class="obe-action-clip obe-reader-primary-clip">
+            <button id="action" class="obe-reader-menu-item">Search</button>
+          </div>
         </div>
-        <button id="trigger" class="obe-reader-menu-button" data-reader-menu-input="pointer">M</button>
+        <div id="entry" class="obe-action-clip obe-reader-trigger-clip">
+          <button id="trigger" class="obe-reader-menu-button" data-reader-menu-input="pointer">M</button>
+        </div>
       </div></div>
       <section class="obe-initialization"><div id="hidden" hidden><button>Hidden</button></div></section>`);
     const inspect = async () => page.evaluate(async bytes => {
@@ -250,8 +254,11 @@ test("host focus shadows and forced backgrounds stay outside the reader's painte
     });
     assert.equal(await layouts(), before);
     await session.detach();
-    // Prove this fixture actually exposes the conflicting theme without the mask.
-    await page.addStyleTag({ content: "#trigger { mask-image:none; }" });
-    assert.ok((await inspect()).glow > 100);
+    // The same focused element must leak the theme shadow if the clip is removed.
+    await page.addStyleTag({ content: ".obe-action-clip { overflow:visible; }" });
+    for (const selector of ["#action", "#trigger"]) {
+      await page.locator(selector).focus();
+      assert.ok((await inspect()).glow > 100, selector);
+    }
   } finally { await browser.close(); }
 });

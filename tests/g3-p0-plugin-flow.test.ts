@@ -10517,7 +10517,12 @@ describe("G4 navigation return and target feedback", () => {
       const rule = rules.find(entry =>
         (entry as CSSStyleRule).selectorText?.split(",").some(part => part.trim() === focus)) as CSSStyleRule | undefined;
       expect(rule?.style.getPropertyValue("box-shadow")).toBe("none");
-      expect(rule?.style.getPropertyValue("mask-image")).toBe("linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0))");
+      expect(rule?.style.getPropertyValue("mask-image")).toBe("");
+    }
+    for (const button of [menuButton, ...Array.from(menu.querySelectorAll("button"))]) {
+      expect(button.parentElement?.classList.contains("obe-action-clip")).toBe(true);
+      expect(window.getComputedStyle(button.parentElement!).overflow).toBe("clip");
+      expect(button.parentElement!.tabIndex).toBe(-1);
     }
     expect(readerCssDeclaration('.obe-reader-v2 .obe-reader-menu[data-reader-menu-input="pointer"] button:focus-visible', "outline")).toBe("none");
     expect(window.getComputedStyle(first).height).toBe("44px");

@@ -1245,9 +1245,11 @@ describe("createReaderUi", () => {
 
   it("updates busy bookmark state without replacing equal label text or any action nodes", () => {
     const f = createFixture(); let busy = true, enabled = false, selected = false, label = "Bookmarks";
-    f.options.actions = [{ id:"bookmark", label:"Bookmarks", icon:"bookmark", getLabel:() => label,
-      isBusy:() => busy, isEnabled:() => enabled, isSelected:() => selected, run:vi.fn() }];
+    const getters = { getLabel:vi.fn(() => label), isBusy:vi.fn(() => busy),
+      isEnabled:vi.fn(() => enabled), isSelected:vi.fn(() => selected) };
+    f.options.actions = [{ id:"bookmark", label:"Bookmarks", icon:"bookmark", ...getters, run:vi.fn() }];
     const ui = createReaderUi(f.options); ui.openMenu();
+    for (const getter of Object.values(getters)) expect(getter).toHaveBeenCalledTimes(1);
     const button = f.root.querySelector<HTMLButtonElement>('[data-reader-action="bookmark"]')!;
     const text = button.querySelector<HTMLElement>(".obe-reader-menu-label")!, textNode = text.firstChild;
     const glyph = button.firstElementChild, observer = new MutationObserver(() => {});
@@ -1326,13 +1328,15 @@ describe("createReaderUi", () => {
     style.textContent = `button:focus { box-shadow:0 0 9px red !important; transform:translateY(2px); }\n${readFileSync("styles.css", "utf8")}`;
     f.root.append(style); touchEvent("touchstart",ui.menuButton,[{ clientX:280,clientY:380 }]); click(ui.menuButton,280,380);
     const first = f.root.querySelector<HTMLButtonElement>('[data-reader-action="toc"]')!;
-    // The theme still owns box-shadow. Chromium tests the visible pixels and
-    // the retained keyboard ring with and without this focus mask.
-    expect(getComputedStyle(first).maskImage).toBe("linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0))"); expect(getComputedStyle(first).transform).toBe("none");
+    // A theme may still own box-shadow. Chromium checks pixels on both
+    // sides of the static frame and verifies the inner keyboard ring.
+    expect(getComputedStyle(first.parentElement!).overflow).toBe("clip");
+    expect(getComputedStyle(first).transform).toBe("none");
     expect(getComputedStyle(first).outlineStyle).toBe("none"); expect(getComputedStyle(first).height).toBe("44px");
     first.dispatchEvent(new KeyboardEvent("keydown",{ key:"ArrowDown",bubbles:true }));
     const focused = document.activeElement as HTMLElement;
-    expect(getComputedStyle(focused).maskImage).toBe("linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0))"); expect(getComputedStyle(focused).outlineStyle).toBe("solid");
+    expect(getComputedStyle(focused.parentElement!).overflow).toBe("clip");
+    expect(getComputedStyle(focused).outlineStyle).toBe("solid");
     const outside = document.createElement("button"); document.body.append(outside); outside.focus();
     expect(getComputedStyle(outside).boxShadow).not.toBe("none"); ui.dispose(); outside.remove();
   });
@@ -1386,7 +1390,7 @@ describe("createReaderUi", () => {
     expect(document.activeElement).toBe(ui.menuButton);
     expect(ui.menuButton.dataset.readerMenuInput).toBe(input);
     expect(ui.menuButton.getAttribute("aria-expanded")).not.toBe("true");
-    expect(getComputedStyle(ui.menuButton).maskImage).toBe("linear-gradient(rgb(0, 0, 0), rgb(0, 0, 0))");
+    expect(getComputedStyle(ui.menuButton.parentElement!).overflow).toBe("clip");
     expect(getComputedStyle(ui.menuButton).outlineStyle).toBe(input === "keyboard" ? "solid" : "none");
     ui.menuButton.dispatchEvent(new KeyboardEvent("keydown", { key:"Tab", bubbles:true }));
     expect(ui.menuButton.dataset.readerMenuInput).toBe("keyboard");

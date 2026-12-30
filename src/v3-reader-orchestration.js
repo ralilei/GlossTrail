@@ -498,7 +498,7 @@ export function ensureMobileHighlightPopupController(view) {
 }
 export function mobileHighlightPopupButton(panel, label, icon2, onClick, options = {}) {
   const className = ["obe-hl-mobile-action", "clickable-icon", options.className].filter(Boolean).join(" ");
-  const button = panel.createEl("button", { cls: className, attr: { type: "button" } });
+  const button = panel.createDiv("obe-action-clip").createEl("button", { cls: className, attr: { type: "button" } });
   button.setAttribute("role", options.colorId ? "menuitemradio" : "menuitem");
   button.setAttribute("aria-label", label);
   if (options.hasPopup) {
@@ -5818,15 +5818,16 @@ export function v3PopupPanel(reader, mode) {
   return { popup, panel, mobile };
 }
 export function v3PopupButton(parent, mobile, label, action, options = {}) {
-  const button = v3ActionButton(parent, label, action, {
+  const button = v3ActionButton(mobile ? parent.createDiv("obe-action-clip") : parent, label, action, {
     className: mobile
-      ? "obe-hl-mobile-action clickable-icon" + (options.color ? " obe-hl-mobile-color-option" : "")
+      ? "obe-hl-mobile-action clickable-icon"
       : options.color ? "obe-hl-sw obe-v3-popup-color" : "obe-setup-btn obe-setup-btn-quiet obe-v3-popup-action",
     title: options.title || label,
     disabled: options.disabled,
   });
   if (options.color) {
     if (mobile) {
+      button.addClass("obe-hl-mobile-color-option");
       const dot = createEl(button.ownerDocument, "span");
       dot.className = "obe-hl-mobile-color-dot";
       dot.style.background = options.color.css;

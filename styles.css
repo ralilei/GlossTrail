@@ -2187,6 +2187,21 @@ body .modal-container.obe-fullscreen-container,
   flex-wrap:nowrap;
   justify-content:stretch;
 }
+/* Clip theme shadows at a fixed boundary. A focus change only repaints
+   the native button, without a mask, scroll container or new tab stop. */
+.obe-action-clip {
+  display: flex;
+  min-width: 0;
+  overflow: clip;
+  border-radius: 10px;
+}
+
+@supports not (overflow: clip) {
+  .obe-action-clip { overflow:hidden; }
+}
+
+.obe-reader-back-clip { border-radius:12px; }
+
 .obe-hl-mobile-panel {
   display:flex;
   flex-direction:column;
@@ -2199,10 +2214,19 @@ body .modal-container.obe-fullscreen-container,
   width:100%;
   gap:4px;
 }
-.obe-hl-mobile-panel-root .obe-hl-mobile-action {
-  width:auto;
+
+.obe-hl-mobile-panel .obe-action-clip {
+  border-radius: 8px;
+  transition: transform .1s;
+}
+
+.obe-hl-mobile-panel-root .obe-action-clip {
   min-width:44px;
   flex:1 1 0;
+}
+
+.obe-hl-mobile-panel-root .obe-hl-mobile-action {
+  min-width:44px;
   justify-content:center;
   padding:8px;
   border-bottom:0;
@@ -2216,12 +2240,17 @@ body .modal-container.obe-fullscreen-container,
   padding:4px;
   gap:4px;
 }
+
+.obe-hl-mobile-panel-colors .obe-action-clip {
+  flex:0 0 44px;
+  border-radius:50%;
+}
+
 .obe-hl-mobile-panel-colors .obe-hl-mobile-action {
   width:44px;
   height:44px;
   min-width:44px;
   min-height:44px;
-  flex:0 0 44px;
   justify-content:center;
   padding:0;
   border-bottom:0;
@@ -2250,7 +2279,9 @@ body .modal-container.obe-fullscreen-container,
   appearance:none;
   border:0;
   min-height:44px;
-  transition:background .13s, color .13s, transform .1s;
+  isolation:isolate;
+  transition:background .13s, color .13s, transform .1s, mask-image 0s .1s;
+  transition-behavior:normal, normal, normal, allow-discrete;
 }
 .obe-hl-mobile-action {
   --obe-control-fill:transparent;
@@ -2275,19 +2306,36 @@ body .modal-container.obe-fullscreen-container,
 .obe-hl-mobile-action-label { min-width:0; flex:1; overflow-wrap:anywhere; }
 /* The checked dot marks selection. Submenus only flash during a press. */
 .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:hover:not(:active),
-:is(.obe-hl-mobile-panel-more,.obe-hl-mobile-panel-removal) > .obe-hl-mobile-action:is(:hover,:focus):not(:active) {
+:is(.obe-hl-mobile-panel-more,.obe-hl-mobile-panel-removal) .obe-hl-mobile-action:is(:hover,:focus):not(:active) {
   --obe-control-fill:transparent;
 }
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:focus,
-.obe-hl-popup.obe-hl-popup-mobile :is(.obe-hl-mobile-panel-more,.obe-hl-mobile-panel-removal) > .obe-hl-mobile-action:focus:not(:active) {
+.obe-hl-popup.obe-hl-popup-mobile :is(.obe-hl-mobile-panel-more,.obe-hl-mobile-panel-removal) .obe-hl-mobile-action:focus:not(:active) {
   outline:none;
 }
 .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option.is-checked:not(:active) {
   --obe-control-fill:color-mix(in srgb, var(--obe-hl-mobile-accent) 12%, transparent);
 }
+
+/* Scale the clipping edge with the pressed control. */
+.obe-hl-mobile-panel .obe-action-clip:active { transform:scale(.98); }
+
+/* Space activates just the button. Clip it until its scale returns to 1. */
+.obe-hl-mobile-panel .obe-action-clip:not(:active) > .obe-hl-mobile-action:active {
+  transform:scale(.98);
+  mask-image:linear-gradient(#000, #000);
+  transition:background .13s, color .13s, transform .1s;
+}
+
+/* Older WebViews cannot delay removing the mask through key release. */
+@supports not (transition-behavior: allow-discrete) {
+  .obe-hl-mobile-action:focus {
+    mask-image:linear-gradient(#000, #000);
+  }
+}
+
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:active {
   --obe-control-fill:color-mix(in srgb, var(--obe-hl-mobile-text) 12%, transparent);
-  transform:scale(.98);
 }
 .obe-hl-mobile-color-dot {
   width:20px;
@@ -2597,7 +2645,12 @@ body .modal-container.obe-fullscreen-container,
   cursor:pointer; pointer-events:auto; transition:opacity 160ms ease;
 }
 .obe-reader-v2 .obe-reader-close-button { grid-column:4; justify-self:end; margin-left:auto; }
-.obe-reader-v2 .obe-reader-menu-button { margin-left:auto; }
+
+.obe-reader-v2 .obe-reader-trigger-clip {
+  margin-left: auto;
+  border-radius: 50%;
+}
+
 .obe-reader-v2 .obe-reader-hit-target svg { width:20px; height:20px; flex:none; }
 .obe-reader-v2 .obe-reader-return-slot { grid-column:1; grid-row:1; justify-self:start; min-width:0; max-width:100%; pointer-events:auto; }
 .obe-reader-v2 .obe-reader-return-slot:empty { display:none; }
@@ -2657,7 +2710,6 @@ body .modal-container.obe-fullscreen-container,
   margin:4px 0 8px; padding:8px 12px; border:1px solid var(--obe-border); border-radius:10px;
   color:var(--obe-text); font:400 13px/1.5 system-ui,sans-serif; white-space:pre-wrap; overflow-wrap:anywhere;
 }
-.obe-reader-v2 .obe-reader-reading-state-notice .obe-reader-menu-item { margin-top:6px; }
 .obe-v3-state-copy-warning {
   flex:none; margin:8px 24px; padding:10px 12px; border:1px solid var(--obe-lib-border,var(--background-modifier-border));
   border-radius:10px; color:var(--obe-lib-text,var(--text-normal)); font:400 13px/1.5 system-ui,sans-serif;
@@ -2682,7 +2734,10 @@ body .modal-container.obe-fullscreen-container,
 }
 .obe-reader-v2 .obe-reader-menu-label { flex:1; min-width:0; text-align:start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .obe-reader-v2 .obe-reader-menu-item > svg,.obe-reader-v2 .obe-reader-menu-more > svg { width:20px; height:20px; flex:none; }
-.obe-reader-v2 .obe-reader-menu-item[data-reader-group="primary"] + .obe-reader-menu-item[data-reader-group="primary"] {
+
+.obe-reader-primary-clip + .obe-reader-primary-clip { border-radius:0; }
+
+.obe-reader-v2 .obe-reader-menu .obe-reader-primary-clip + .obe-reader-primary-clip > button {
   border-top:1px solid var(--obe-border); border-radius:0;
 }
 .obe-reader-v2 .obe-reader-menu-navigation {
@@ -2707,21 +2762,9 @@ body .modal-container.obe-fullscreen-container,
 .obe-reader-v2 .obe-reader-menu-back::before { transform:rotate(135deg); }
 .obe-reader-v2 .obe-reader-menu-item[aria-checked="true"] > svg { color:var(--obe-accent); }
 .obe-reader-v2 .obe-reader-menu-item:disabled { opacity:.4; cursor:default; }
-/* Keep the focus indicator inside the button. Limit focus paint to the
-   hit box so a theme's outer glow cannot mark a neighbouring action. */
-.obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action,
-.obe-reader-v2 .obe-reader-menu button,
-.obe-reader-v2 .obe-reader-menu-button {
-  /* Keep the stacking context stable when the focus mask changes. */
-  isolation: isolate;
-}
-
 .obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:focus,
 .obe-reader-v2 .obe-reader-menu button:focus,
-.obe-reader-v2 .obe-reader-menu-button:focus {
-  box-shadow: none;
-  mask-image: linear-gradient(#000, #000);
-}
+.obe-reader-v2 .obe-reader-menu-button:focus { box-shadow:none; }
 .obe-reader-v2 .obe-reader-menu button:focus,
 .obe-reader-v2 .obe-reader-menu-button:focus { outline:none; transform:none; }
 .obe-reader-v2 .obe-reader-menu[data-reader-menu-input="keyboard"] button:focus-visible {
