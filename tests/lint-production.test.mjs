@@ -85,9 +85,13 @@ test("mobile manifest requires explicit desktop guards for Node imports in sourc
   assert.notEqual(loaders, source);
   assert.deepEqual(await check(loaders), []);
   for (const specifier of ["node:fs", "node:path"]) {
-    const call = `require("${specifier}")`;
-    const unguarded = loaders.replace(`Platform.isDesktopApp ? ${call}`, `true ? ${call}`);
-    assert.notEqual(unguarded, loaders);
+    // ESLint only inspects literal module names. Specialize the shared loader
+    // for each built-in and verify that removing its own guard is detected.
+    const guarded = loaders.replace("require(id)", `require("${specifier}")`);
+    assert.notEqual(guarded, loaders);
+    assert.deepEqual(await check(guarded), []);
+    const unguarded = guarded.replace("if (Platform.isDesktopApp)", "if (true)");
+    assert.notEqual(unguarded, guarded);
     const messages = await check(unguarded);
     assert.equal(messages.length, 1);
     assert.ok(messages[0].message.includes('"' + specifier + '"'), specifier);

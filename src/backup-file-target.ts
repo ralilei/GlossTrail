@@ -3,7 +3,7 @@
  * and validate it before reporting a completed backup or offering it to system share. */
 
 import { sha256Hex } from "./data/source-bytes";
-import { desktopHostModules } from "./desktop-host-modules";
+import { desktopModuleLoader } from "./desktop-host-modules";
 
 export interface BackupReadableFile {
   /** Snapshot byte length captured when the output was closed. */
@@ -511,13 +511,13 @@ function changedNativeFile(): BackupFileTargetError {
 }
 
 async function loadNativeDriver(view: Window): Promise<BackupNativeFileDriver | null> {
-  const modules = desktopHostModules(view);
-  if (!modules) return null;
+  const loadModule = desktopModuleLoader(view);
+  if (!loadModule) return null;
 
   let selectedDialog: Record<string, unknown> | undefined;
 
   try {
-    const remoteModule = objectRecord(modules.electronRemote());
+    const remoteModule = objectRecord(loadModule('@electron/remote'));
     const remoteDialog = objectRecord(remoteModule?.dialog);
     if (typeof remoteDialog?.showSaveDialog === 'function') selectedDialog = remoteDialog;
   } catch (cause) {
@@ -528,7 +528,7 @@ async function loadNativeDriver(view: Window): Promise<BackupNativeFileDriver | 
 
   if (selectedDialog === undefined) {
     try {
-      const electronModule = objectRecord(modules.electron());
+      const electronModule = objectRecord(loadModule('electron'));
       const remote = objectRecord(electronModule?.remote);
       const electronDialog = objectRecord(remote?.dialog);
       if (typeof electronDialog?.showSaveDialog === 'function') selectedDialog = electronDialog;
@@ -545,7 +545,7 @@ async function loadNativeDriver(view: Window): Promise<BackupNativeFileDriver | 
 
   let filesystemModule: Record<string, unknown> | undefined;
   try {
-    filesystemModule = objectRecord(modules.fs()?.promises);
+    filesystemModule = objectRecord(loadModule('node:fs')?.promises);
   } catch (cause) {
     if (isModuleMissing(cause)) return null;
     throw fail(cause, 'Native filesystem capability could not be loaded');

@@ -1,19 +1,20 @@
 import type { DataAdapter } from "obsidian";
-import { desktopHostModules } from "../src/desktop-host-modules";
+import { desktopModuleLoader } from "../src/desktop-host-modules";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseBackupFileTarget, probeBackupFileTargetCapability } from "../src/backup-file-target";
 import { DesktopEmptyDirectoryRemoval } from "../src/data/desktop-empty-directory";
 import { createDesktopWorkspaceInspection } from "../src/data/desktop-workspace-inspection";
 
-const { platform } = vi.hoisted(() => ({ platform: { isDesktopApp: true } }));
+const { platform } = vi.hoisted(() => ({ platform: { isDesktopApp: true, isDesktop: true } }));
 vi.mock("obsidian", () => ({ Platform: platform }));
 
+const moduleIds = ["node:path", "node:fs", "@electron/remote", "electron"] as const;
 const suggestedName = "test-backup.zip";
 const select = (view: Window, desktopApp = true) =>
   chooseBackupFileTarget({ view, desktopApp, suggestedName, signal: new AbortController().signal });
 
 describe("desktop host module isolation", () => {
-  beforeEach(() => { platform.isDesktopApp = true; });
+  beforeEach(() => { platform.isDesktopApp = true; platform.isDesktop = true; });
 
   it("does not read the Window loader on mobile even when a caller passes the desktop flag", async () => {
     platform.isDesktopApp = false;
@@ -32,11 +33,23 @@ describe("desktop host module isolation", () => {
     expect(getRequire).not.toHaveBeenCalled();
   });
 
+  it("keeps native modules available when the desktop app emulates the mobile layout", () => {
+    platform.isDesktop = false;
+    const load = vi.fn((id: string) => id);
+    const loadModule = desktopModuleLoader({ require: load } as unknown as Window)!;
+    expect(load).not.toHaveBeenCalled();
+    for (const id of moduleIds) {
+      expect(loadModule(id)).toBe(id);
+    }
+  });
+
   it("checks the desktop host again when a retained loader is invoked", () => {
     const load = vi.fn();
-    const modules = desktopHostModules({ require: load } as unknown as Window)!;
+    const loadModule = desktopModuleLoader({ require: load } as unknown as Window)!;
     platform.isDesktopApp = false;
-    for (const open of Object.values(modules)) expect(open()).toBeUndefined();
+    for (const id of moduleIds) {
+      expect(loadModule(id)).toBeUndefined();
+    }
     expect(load).not.toHaveBeenCalled();
   });
 
@@ -51,14 +64,14 @@ describe("desktop host module isolation", () => {
     });
     const getter = vi.fn(() => load);
     Object.defineProperty(owner, "require", { get: getter });
-    const modules = desktopHostModules(owner)!;
+    const loadModule = desktopModuleLoader(owner)!;
 
     expect(load).not.toHaveBeenCalled();
-    expect(modules.fs()).toBe(fs);
-    expect(modules.path()).toBe(path);
+    expect(loadModule("node:fs")).toBe(fs);
+    expect(loadModule("node:path")).toBe(path);
     platform.isDesktopApp = false;
-    expect(modules.fs()).toBeUndefined();
-    expect(modules.path()).toBeUndefined();
+    expect(loadModule("node:fs")).toBeUndefined();
+    expect(loadModule("node:path")).toBeUndefined();
     expect(getter).toHaveBeenCalledOnce();
     expect(load.mock.calls).toEqual([["node:fs"], ["node:path"]]);
     expect(load.mock.contexts).toEqual([owner, owner]);
