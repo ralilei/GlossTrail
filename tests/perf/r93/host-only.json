@@ -1,0 +1,96 @@
+{
+  "enabled": [],
+  "version": "G4 Renderer Smoke Book - vault - Obsidian 1.15.1",
+  "data": [
+    {
+      "wait": 0,
+      "noteDownToInput": 43,
+      "undo": [
+        "q",
+        ""
+      ]
+    },
+    {
+      "wait": 300,
+      "noteDownToInput": 329,
+      "undo": [
+        ""
+      ]
+    },
+    {
+      "wait": 300,
+      "noteDownToInput": 332,
+      "undo": [
+        ""
+      ]
+    },
+    {
+      "wait": 0,
+      "noteDownToInput": 26,
+      "undo": [
+        "q",
+        ""
+      ]
+    },
+    {
+      "wait": 0,
+      "noteDownToInput": 26,
+      "undo": [
+        "q",
+        ""
+      ]
+    },
+    {
+      "wait": 300,
+      "noteDownToInput": 326,
+      "undo": [
+        ""
+      ]
+    },
+    {
+      "wait": 300,
+      "noteDownToInput": 329,
+      "undo": [
+        ""
+      ]
+    },
+    {
+      "wait": 0,
+      "noteDownToInput": 30,
+      "undo": [
+        "q",
+        ""
+      ]
+    },
+    {
+      "wait": 0,
+      "noteDownToInput": 29,
+      "undo": [
+        "q",
+        ""
+      ]
+    },
+    {
+      "wait": 300,
+      "noteDownToInput": 335,
+      "undo": [
+        ""
+      ]
+    },
+    {
+      "wait": 300,
+      "noteDownToInput": 326,
+      "undo": [
+        ""
+      ]
+    },
+    {
+      "wait": 0,
+      "noteDownToInput": 24,
+      "undo": [
+        "q",
+        ""
+      ]
+    }
+  ]
+}

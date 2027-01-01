@@ -1,0 +1,119 @@
+{
+  "feedbackSha256": "be8d52d1b36b01732149213a374c1a8df5ca9590afeed4d62a3f0dc4bbb7e9b3",
+  "product": "6e5ea2d",
+  "build": {
+    "main.js": "25c5dea44430eddd35ddc698a13ec9475069506e947904a5ee727b9fdd4d4d0a",
+    "styles.css": "235f254a6e9f26d6a0d70ed7a92c01e9cc58801c07ae34bed3c954d58d622cc2",
+    "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6"
+  },
+  "link": {
+    "version": "Library - vault - Obsidian 1.15.1",
+    "protocolCalls": 5,
+    "mdUnchanged": true,
+    "actions": [
+      {
+        "key": "kLast",
+        "id": "4b5dfb43-7329-4faf-acb9-928023889337",
+        "page": 2,
+        "mark": "kLast",
+        "visible": true
+      },
+      {
+        "key": "zMiddle",
+        "id": "84150e47-d2a4-4d53-9569-e622ab8d8809",
+        "page": 0,
+        "mark": "zMiddle",
+        "visible": true
+      },
+      {
+        "key": "aMiddle",
+        "id": "023d4e65-cc0e-4e23-bf48-9db68716426d",
+        "page": 1,
+        "mark": "aMiddle",
+        "visible": true
+      },
+      {
+        "key": "zFirst",
+        "id": "d3b94280-ff89-4d3b-bb59-173bc9c40cb9",
+        "page": 0,
+        "mark": "zFirst",
+        "visible": true
+      },
+      {
+        "key": "zLast",
+        "id": "d50ec99a-86a7-49b8-8ccf-3827d03fc61d",
+        "page": 0,
+        "mark": "zLast",
+        "visible": true
+      }
+    ]
+  },
+  "min-confirm": {
+    "version": "Library - vault - Obsidian 1.13.4",
+    "protocolCalls": 5,
+    "mdUnchanged": true,
+    "actions": [
+      {
+        "key": "kLast",
+        "id": "4b5dfb43-7329-4faf-acb9-928023889337",
+        "page": 2,
+        "mark": "kLast",
+        "visible": true
+      },
+      {
+        "key": "zMiddle",
+        "id": "84150e47-d2a4-4d53-9569-e622ab8d8809",
+        "page": 0,
+        "mark": "zMiddle",
+        "visible": true
+      },
+      {
+        "key": "aMiddle",
+        "id": "023d4e65-cc0e-4e23-bf48-9db68716426d",
+        "page": 1,
+        "mark": "aMiddle",
+        "visible": true
+      },
+      {
+        "key": "zFirst",
+        "id": "d3b94280-ff89-4d3b-bb59-173bc9c40cb9",
+        "page": 0,
+        "mark": "zFirst",
+        "visible": true
+      },
+      {
+        "key": "zLast",
+        "id": "d50ec99a-86a7-49b8-8ccf-3827d03fc61d",
+        "page": 0,
+        "mark": "zLast",
+        "visible": true
+      }
+    ]
+  },
+  "minNarrow": {
+    "version": "G4 Renderer Smoke Book - vault - Obsidian 1.13.4",
+    "paneWidth": 136,
+    "scrollLeft": 0,
+    "hits": 30,
+    "md": [
+      "95d3e9f7a3f4bc293c890f2a90f7bfd84224d07fe47f408acc2426aa066d6de2",
+      "cd2c5ddc200724fff3b1fe8689a48baba28e3f802294abda4b1ad487118c221e",
+      "020b7c17d397c69d8e2d2a357b82ddf4554d25d6f7e48580d10111e07f653b95",
+      "f24d4056dc8047a7ec57bf424c4bdfde3087ef98299437ed222de1d26b2068e8",
+      "55feec64ebf580af125530e14ed779183e60ba249276e1e4b0452ffbab1293ac",
+      "9d5758cafa400aebcaab1ca5ae8051614e59a16de689545194949a86bd75f372"
+    ]
+  },
+  "node": {
+    "pass": 28,
+    "logSha": "eca638d489c0510d3eb38023cf23751a7bb69e04eba8388b44d61e7c58aaeaa5"
+  },
+  "renderer": {
+    "pass": 145,
+    "logSha": "175b44ee991b0fe088775b807da8aee03a5c138d1c4b4755b4607689bbd4a56b"
+  },
+  "vitest": {
+    "pass": 893,
+    "logSha": "c24956b38dc36102438fc571efa2e8d17f57f3b773ffeb16085b77177820e57d"
+  }
+}
