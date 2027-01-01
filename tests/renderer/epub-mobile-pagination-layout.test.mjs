@@ -530,7 +530,7 @@ test('long desktop turns animate a single spread without losing deep glyphs, jum
         await p.build(area, book, opts, 999);
         const x = () => p.flow.getBoundingClientRect().left - p.clip.getBoundingClientRect().left;
         const landed = () => x() === -p.spread * p.sw && !p.flow.getAnimations().length;
-        const ready = landed();
+        const ready = landed() && !p.flow.classList.contains('obe-flow-long');
         const attr = p.flow.hasAttribute('data-obe-page');
         const initialStyle = p.flow.getAttribute('style');
         p.next();
@@ -557,7 +557,7 @@ test('long desktop turns animate a single spread without losing deep glyphs, jum
         });
         const end = landed() && p.spread === last;
         await p.build(area, book, { ...opts, readMode: 'scroll' }, 0);
-        const scrolled = getComputedStyle(p.flow).transform === 'none';
+        const scrolled = getComputedStyle(p.flow).transform === 'none' && !p.flow.classList.contains('obe-flow-long');
         await p.build(area, book, { ...opts, pageTurnAnimation: false }, 999);
         p.next();
         return { total:p.total, attr, stable, cleared:!p.flow.hasAttribute('data-obe-page'), ready, properties, midway, reversed, returned, jumped, hit, end, scrolled, instant:landed() };

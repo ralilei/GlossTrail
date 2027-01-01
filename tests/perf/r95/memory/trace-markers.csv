@@ -1,0 +1,109 @@
+run,phase,ms,duration,event,count
+candidate-trace-3-both,open,109.716,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+candidate-trace-3-both,open,118.247,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+candidate-trace-3-both,open,796.056,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+candidate-trace-3-both,open,796.135,587.087,UpdateLayoutTree,12020
+candidate-trace-3-both,open,1383.244,1022.808,Layout,24017
+candidate-trace-3-both,open,2406.742,390.519,PrePaint,
+candidate-trace-3-both,open,2835.03,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+candidate-trace-3-both,open,2896.411,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+candidate-trace-3-both,open,2937.801,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long obe-flow-anim"",""page"":""2"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+candidate-trace-3-both,open,2939.118,474.495,UpdateLayoutTree,12057
+candidate-trace-3-both,open,3420.343,292.903,PrePaint,
+candidate-trace-3-geo,open,125.387,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+candidate-trace-3-geo,open,133.72,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+candidate-trace-3-geo,open,769.613,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+candidate-trace-3-geo,open,769.671,493.188,UpdateLayoutTree,12020
+candidate-trace-3-geo,open,1262.919,985.347,Layout,24017
+candidate-trace-3-geo,open,2249.014,407.431,PrePaint,
+candidate-trace-3-geo,open,2700.586,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+candidate-trace-3-geo,open,2701.417,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+candidate-trace-3-geo,open,2713.611,290.147,PrePaint,
+candidate-trace-3-geo,open,3053.589,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+candidate-trace-3-geo,open,3101.697,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long obe-flow-anim"",""page"":""2"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+candidate-trace-3-geo,open,3103.235,533.524,UpdateLayoutTree,12057
+candidate-trace-3-geo,open,3645.549,312.889,PrePaint,
+marker-3-r91,open,105.776,0.0,"R95 {""class"":""view-content obe-view obe-reader-v2 node-insert-event obe-reader-ui-visible""}",
+marker-3-r91,open,786.113,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""x"":"""",""transform"":""translateX(0px)""}",
+marker-3-r91,open,786.17,484.546,UpdateLayoutTree,12010
+marker-3-r91,open,1270.784,1069.251,Layout,24017
+marker-3-r91,open,2340.79,407.703,PrePaint,
+marker-3-r91,open,2792.242,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""x"":"""",""transform"":""translateX(0px)""}",
+marker-3-r91,open,2858.882,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""x"":"""",""transform"":""translateX(0px)""}",
+marker-3-r91,open,2896.458,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-anim"",""x"":"""",""transform"":""translateX(-1360px)""}",
+marker-3-r91,open,2897.841,488.087,UpdateLayoutTree,12051
+marker-3-r91,open,3392.871,281.406,PrePaint,
+marker-3-r92,open,116.831,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+marker-3-r92,open,125.693,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+marker-3-r92,open,772.148,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r92,open,772.201,494.698,UpdateLayoutTree,12016
+marker-3-r92,open,1266.917,994.201,Layout,24017
+marker-3-r92,open,2261.933,419.11,PrePaint,
+marker-3-r92,open,2724.0,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r92,open,2724.688,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r92,open,2736.281,286.243,PrePaint,
+marker-3-r92,open,3070.542,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r92,open,3110.522,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long obe-flow-anim"",""page"":""2"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r92,open,3111.923,472.279,UpdateLayoutTree,12057
+marker-3-r92,open,3591.341,312.106,PrePaint,
+marker-3-r93,open,117.672,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+marker-3-r93,open,126.758,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+marker-3-r93,open,851.855,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r93,open,851.978,626.0,UpdateLayoutTree,12020
+marker-3-r93,open,1477.997,1090.263,Layout,24017
+marker-3-r93,open,2569.276,445.333,PrePaint,
+marker-3-r93,open,3060.191,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r93,open,3060.924,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r93,open,3073.146,283.349,PrePaint,
+marker-3-r93,open,3408.081,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r93,open,3470.56,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long obe-flow-anim"",""page"":""2"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r93,open,3473.061,825.869,UpdateLayoutTree,12057
+marker-3-r93,open,4308.5,363.135,PrePaint,
+marker-3-r94c,open,134.206,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+marker-3-r94c,open,143.054,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+marker-3-r94c,open,739.611,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r94c,open,739.69,505.392,UpdateLayoutTree,12020
+marker-3-r94c,open,1245.1,839.318,Layout,24017
+marker-3-r94c,open,2085.123,419.362,PrePaint,
+marker-3-r94c,open,2555.586,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r94c,open,2556.507,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r94c,open,2567.631,281.011,PrePaint,
+marker-3-r94c,open,2898.87,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r94c,open,2934.443,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long obe-flow-anim"",""page"":""2"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+marker-3-r94c,open,2935.666,461.933,UpdateLayoutTree,12057
+marker-3-r94c,open,3404.92,266.285,PrePaint,
+open-trace-3-open,open,136.192,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+open-trace-3-open,open,144.752,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+open-trace-3-open,open,773.911,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+open-trace-3-open,open,774.012,566.125,UpdateLayoutTree,12020
+open-trace-3-open,open,1340.164,1154.459,Layout,24017
+open-trace-3-open,open,2495.416,439.114,PrePaint,
+open-trace-3-open,open,2977.028,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+open-trace-3-open,open,3048.787,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+open-trace-3-open,open,3117.504,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long obe-flow-anim"",""page"":""2"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+open-trace-3-open,open,3119.543,585.174,UpdateLayoutTree,12057
+open-trace-3-open,open,3714.936,347.435,PrePaint,
+open-trace-3-r94c,open,130.424,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+open-trace-3-r94c,open,138.694,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+open-trace-3-r94c,open,791.141,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+open-trace-3-r94c,open,791.206,530.609,UpdateLayoutTree,12020
+open-trace-3-r94c,open,1321.834,876.753,Layout,24017
+open-trace-3-r94c,open,2199.364,394.754,PrePaint,
+open-trace-3-r94c,open,2640.458,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+open-trace-3-r94c,open,2641.197,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+open-trace-3-r94c,open,2652.555,284.14,PrePaint,
+open-trace-3-r94c,open,2986.369,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+open-trace-3-r94c,open,3027.947,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long obe-flow-anim"",""page"":""2"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+open-trace-3-r94c,open,3029.518,547.199,UpdateLayoutTree,12057
+open-trace-3-r94c,open,3584.633,324.939,PrePaint,
+trace-3-main,open,702.618,513.799,UpdateLayoutTree,12010
+trace-3-main,open,1216.454,993.94,Layout,24017
+trace-3-main,open,2211.138,403.329,PrePaint,
+trace-3-main,open,2767.698,469.258,UpdateLayoutTree,12051
+trace-3-main,open,3244.987,326.144,PrePaint,
+trace-3-r94c,open,714.359,568.886,UpdateLayoutTree,12020
+trace-3-r94c,open,1283.266,1003.151,Layout,24017
+trace-3-r94c,open,2287.167,392.443,PrePaint,
+trace-3-r94c,open,2730.146,284.51,PrePaint,
+trace-3-r94c,open,3111.015,487.151,UpdateLayoutTree,12057
+trace-3-r94c,open,3605.683,290.015,PrePaint,

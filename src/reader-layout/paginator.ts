@@ -724,8 +724,6 @@ export class Paginator implements ReaderLayoutEngine {
       this.cols = cols;
       this.columnPitch = slot;
       this.total = Math.max(1, Math.ceil(occupied / cols));
-      // Transitioning transform on a long book paints every column.
-      flow.classList.toggle("obe-flow-long", this.total >= LONG_DESKTOP_SPREADS && Boolean(flow.style.getPropertyValue("--obe-page-x")));
       return true;
     }
 
@@ -758,9 +756,11 @@ export class Paginator implements ReaderLayoutEngine {
     const indexed = flow.style.getPropertyValue("--obe-page-x");
     const turning = animate && this.animatePages;
     if (flow.style.top !== top) flow.style.top = top;
-    if (flow.classList.contains("obe-flow-anim") !== turning) {
-      flow.classList.toggle("obe-flow-anim", turning);
-      if (turning) flow.getBoundingClientRect();
+    if (turning && !flow.classList.contains("obe-flow-anim")) {
+      this.enablePageAnimation(flow, indexed);
+      flow.getBoundingClientRect();
+    } else if (!turning && flow.classList.contains("obe-flow-anim")) {
+      flow.classList.remove("obe-flow-anim");
     }
     if (indexed && flow.hasAttribute("data-obe-page")) flow.dataset.obePage = String(this.spread);
     else if (indexed) flow.style.setProperty("--obe-page-x", String(this.spread));
@@ -768,8 +768,15 @@ export class Paginator implements ReaderLayoutEngine {
     if (!building && !turning && this.animatePages) {
       // Commit a jump with the transition disabled before re-arming it.
       flow.getBoundingClientRect();
-      flow.classList.add("obe-flow-anim");
+      this.enablePageAnimation(flow, indexed);
     }
+  }
+
+  private enablePageAnimation(flow: HTMLElement, indexed: string): void {
+    // Mark long books only when arming transitions. A separate class change
+    // between measurement and position restoration repaints every column.
+    if (indexed && this.total >= LONG_DESKTOP_SPREADS) flow.classList.add("obe-flow-long", "obe-flow-anim");
+    else flow.classList.add("obe-flow-anim");
   }
 
   private verticalSpreadOffset(): number {
