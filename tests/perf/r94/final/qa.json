@@ -1,0 +1,108 @@
+{
+ "product": "de1f09a",
+ "build": {
+  "main.js": "bd94778e17f1df66f00247ed6bc8e2d9f88278195c9e56859441ade490c0084e",
+  "styles.css": "5f5302ce0cbab0d00eac0a3b2938f2442adb3b36aaa1355667a0bebb5200418c",
+  "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6"
+ },
+ "typecheck": "pass, unchanged TypeScript",
+ "lint": {
+  "errors": 0,
+  "warnings": 9,
+  "phase": "r94a"
+ },
+ "vitest": {
+  "sourcePhase": "r94a",
+  "standard": [
+   8201,
+   8
+  ],
+  "flow": [
+   1937,
+   6
+  ],
+  "columns": [
+   "pass",
+   "skipped"
+  ],
+  "flowShardsByIndex": [
+   125,
+   132,
+   152,
+   145,
+   218,
+   172,
+   122,
+   198,
+   170,
+   160,
+   182,
+   161
+  ],
+  "first": [
+   10138,
+   14
+  ],
+  "optInRechecked": 8,
+  "remainingFixtureSkips": [
+   "local EPUB field fixture: notes projects the complete book, preserves note actions, and resolves specific original image occurrences",
+   "local EPUB field fixture: album projects the complete book, preserves note actions, and resolves specific original image occurrences",
+   "field book: read card, jump to the title leaf, then keep turning pages (mobile=false)",
+   "field book: read card, jump to the title leaf, then keep turning pages (mobile=true)",
+   "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=false)",
+   "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=true)"
+  ],
+  "artifactOnlyExtra": [
+   "production artifact ordinary Library card opens original Reader Session pages visible body and saves through UI (mobile=false)",
+   "production artifact ordinary Library card opens original Reader Session pages visible body and saves through UI (mobile=true)",
+   "P0 first-failure evidence through the candidate production artifact (not a Native root-cause reproduction) copies a controlled original-UI first exception before owned close and recovers cleanly (mobile=false)",
+   "P0 first-failure evidence through the candidate production artifact (not a Native root-cause reproduction) copies a controlled original-UI first exception before owned close and recovers cleanly (mobile=true)",
+   "artifact standard Web API and SDK model contracts preserves identity matrix data and excludes Node-specific globals",
+   "artifact standard Web API and SDK model contracts models Component lifecycle and DOM helper return/callback contracts without changing hook order"
+  ],
+  "finalArtifactChecks": 8,
+  "finalCSSFileChecks": 1375,
+  "finalCSSFiles": 22,
+  "retryNotes": [
+   "Aborted overloaded early parallel run. Main campaign used 3+3 workers.",
+   "Cold-open opt-in first lacked exposed GC. Passed with --execArgv=--expose-gc.",
+   "F08 initial browser setup unsuccessful. Both Chromium cases passed using the renderer test environment."
+  ]
+ },
+ "node": {
+  "passed": 28,
+  "failed": 0
+ },
+ "renderer": {
+  "passed": 145,
+  "failed": 0
+ },
+ "reportsSHA256": {
+  "limited/group1.json": "a471934f12204d83f670ab20dfc6a7252c3e10a267adc5c0a6c7843e0c6d2b7a",
+  "limited/group0.json": "6a0109870896efb01b19f97814a95e284858fe90bdb1f2bf5c2a7d70ffcc0233",
+  "limited/group2.json": "aa186da9262739c7c5300f109dd4594d5465cc385731d29909260f862d20080e",
+  "limited/group3.json": "807a019d01397ea0541c920ccb60deb781f2244f3737f27685e8b33e5a7fad17",
+  "limited/group5.json": "83071cd67bf30c6d90f119f21876ad1b87c5100ae813d506ceba93869d4df846",
+  "limited/group4.json": "b1df0d5fd3187fcd3a191eced0eb088f4939fc3a34033a79a60977784b0f2283",
+  "limited/bench.json": "db981bbfe6629d9cfdc9a2e902281e0d4bc03a780cc534944d679ddd781daf78",
+  "limited/optin.json": "191dea26e97a5bbdbd1c46f484ab6a0b9b805c6b6e81ec0d57b4b23ec31c1d70",
+  "limited/group6.json": "f9d772f0ae1d7f0fc576ec6201904ea9b41402b858dcbc8b4f8781cdabb57d44",
+  "limited/group7.json": "24c1b94ca9436f928f036fe89d1804a247476d650b65ed33c76b5c4cc13d6dfd",
+  "limited/group8.json": "b1d30a94eb9971e8905b85dc58541c0ae23783270042ca7508d072158c3fc9b4",
+  "limited/standard.json": "7bc2bdd29b35a4648271ea1a7f76187291ef2cb2306594c39e1c420e137efd91",
+  "limited/f08.json": "01d4d45444e55c42b22c8bcfb4a4f7cfeeb9d77da10df4ca00a87d6d6dec1fc0",
+  "limited/gc.json": "947bd360f47e8f6eb6843cd14f7ce9cc1fafcf1518c6c1b1087496ddbd2fa1a2",
+  "limited/flow.json": "dbcc8c59de5c746094bc3af18f56be616b2cd45db166fa1966c799b362c7fb21",
+  "limited/group10.json": "01f3bfb0abeb07a9de348fb3407ff89b16652f8004d82be314af37dcde947f59",
+  "limited/group11.json": "5aa1e71f094f0668a66f56ff943f2545bf57a5b0c7e08bf781e280eb2a26d30e",
+  "limited/group9.json": "b2a644e920674b51c0e8f5726294235139ae5392828ba3cc15e0a65a2d743d3b",
+  "limited/art.json": "47cb90ddd1ba4cf7f5a9873ec040a59693074082fdc850126526a9dc48a4b36a",
+  "limited/lint.log": "967e4f89292f5a79187811814c65ff970b0a57712d10345dc942e82babe1e35a",
+  "limited/typecheck.log": "67f082f80553ed3247aba46ca39347278eab019577f6ffb96ecf2165b9da2d83",
+  "final/art.json": "53094df501a5604f104792639d01dfeb1d4a3299c2c006a5abb508275ec831ef",
+  "final/boundCSS.json": "82e7c80d1517e1e76a079ede193cdac9b62db1cd4b8c84ede895faab0ddd7331",
+  "final/node.log": "2c0f8a73a8f9e3dd024bdec9ade850ce7a26f1e066e7d9e0219d744ef356bb7b",
+  "final/renderer.log": "0774b326ba9bf9b1db3512f14482add147a1aad00434a8bb5772d07ae5d5fabe",
+  "final/bound/run.json": "90ebe8047c811aeeb3cb5fb70bc6f28e6f4eae81ee5e3a9fa0ca1e6fb78945ce"
+ }
+}
