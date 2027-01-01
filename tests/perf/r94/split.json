@@ -1,0 +1,506 @@
+{
+ "p-cur-0-r93": {
+  "version": "GlossTrail - vault - Obsidian 1.15.1",
+  "build": {
+   "main.js": "25c5dea44430eddd35ddc698a13ec9475069506e947904a5ee727b9fdd4d4d0a",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "235f254a6e9f26d6a0d70ed7a92c01e9cc58801c07ae34bed3c954d58d622cc2"
+  },
+  "check": {
+   "side": 0,
+   "before": [
+    "67e084acad9bc27d049b76d3e116593b462f78d15a3b814c29f53424c5954126",
+    "f9b95be18d2e8d7218c4cf48e5418f7bc7cc620b052235b794e56567efea5c31"
+   ],
+   "g": {
+    "active": 0,
+    "btn": [
+     [
+      [
+       586,
+       147.90625,
+       630,
+       191.90625
+      ],
+      [
+       "notice-message",
+       "notice-message",
+       "notice-message",
+       "hit",
+       "notice-message"
+      ]
+     ],
+     [
+      [
+       884,
+       147.90625,
+       928,
+       191.90625
+      ],
+      [
+       "hit",
+       "hit",
+       "hit",
+       "hit",
+       "hit"
+      ]
+     ]
+    ],
+    "notices": [
+     [
+      574,
+      32,
+      874,
+      81.78125
+     ],
+     [
+      574,
+      95.78125,
+      874,
+      145.5625
+     ],
+     [
+      574,
+      159.5625,
+      874,
+      192.453125
+     ]
+    ]
+   },
+   "after": [
+    "67e084acad9bc27d049b76d3e116593b462f78d15a3b814c29f53424c5954126",
+    "f9b95be18d2e8d7218c4cf48e5418f7bc7cc620b052235b794e56567efea5c31"
+   ],
+   "taps": [
+    [
+     true,
+     "notice"
+    ]
+   ],
+   "written": false,
+   "otherDraft": false,
+   "open": 2
+  },
+  "noticeClick": null
+ },
+ "p-cur-0-r94a": {
+  "version": "GlossTrail - vault - Obsidian 1.15.1",
+  "build": {
+   "main.js": "a5fc7f93286a0996099f83a03762811576aa75c16bfe558b492212d91ae4e396",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "86481db6ee9e47f034b9a30d54fc282d7b240d5b407fd749bf370fe5b1d3d7e4"
+  },
+  "check": {
+   "side": 0,
+   "before": [
+    "67e084acad9bc27d049b76d3e116593b462f78d15a3b814c29f53424c5954126",
+    "f9b95be18d2e8d7218c4cf48e5418f7bc7cc620b052235b794e56567efea5c31"
+   ],
+   "g": {
+    "active": 0,
+    "btn": [
+     [
+      [
+       586,
+       147.90625,
+       630,
+       191.90625
+      ],
+      [
+       "hit",
+       "hit",
+       "hit",
+       "hit",
+       "hit"
+      ]
+     ],
+     [
+      [
+       884,
+       147.90625,
+       928,
+       191.90625
+      ],
+      [
+       "hit",
+       "hit",
+       "hit",
+       "hit",
+       "hit"
+      ]
+     ]
+    ],
+    "notices": [
+     [
+      276,
+      32,
+      576,
+      81.78125
+     ],
+     [
+      276,
+      95.78125,
+      576,
+      145.5625
+     ],
+     [
+      276,
+      159.5625,
+      576,
+      192.453125
+     ]
+    ]
+   },
+   "after": [
+    "753f698f6390b446920227c400e7bc77a748fb7389c186c40ed9e60919bea627",
+    "f9b95be18d2e8d7218c4cf48e5418f7bc7cc620b052235b794e56567efea5c31"
+   ],
+   "taps": [
+    [
+     true,
+     "obe-setup-btn obe-setup-btn-primary obe-reader-note-done obe-reader-sheet-action obe-reader-sheet-primary"
+    ]
+   ],
+   "written": true,
+   "otherDraft": true,
+   "open": 1
+  },
+  "noticeClick": true
+ },
+ "p-cur-1-r94a": {
+  "version": "GlossTrail - vault - Obsidian 1.15.1",
+  "build": {
+   "main.js": "a5fc7f93286a0996099f83a03762811576aa75c16bfe558b492212d91ae4e396",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "86481db6ee9e47f034b9a30d54fc282d7b240d5b407fd749bf370fe5b1d3d7e4"
+  },
+  "check": {
+   "side": 1,
+   "before": [
+    "67e084acad9bc27d049b76d3e116593b462f78d15a3b814c29f53424c5954126",
+    "f9b95be18d2e8d7218c4cf48e5418f7bc7cc620b052235b794e56567efea5c31"
+   ],
+   "g": {
+    "active": 1,
+    "btn": [
+     [
+      [
+       586,
+       147.90625,
+       630,
+       191.90625
+      ],
+      [
+       "hit",
+       "hit",
+       "hit",
+       "hit",
+       "hit"
+      ]
+     ],
+     [
+      [
+       884,
+       147.90625,
+       928,
+       191.90625
+      ],
+      [
+       "hit",
+       "hit",
+       "hit",
+       "hit",
+       "hit"
+      ]
+     ]
+    ],
+    "notices": [
+     [
+      276,
+      32,
+      576,
+      81.78125
+     ],
+     [
+      276,
+      95.78125,
+      576,
+      145.5625
+     ],
+     [
+      276,
+      159.5625,
+      576,
+      192.453125
+     ]
+    ]
+   },
+   "after": [
+    "67e084acad9bc27d049b76d3e116593b462f78d15a3b814c29f53424c5954126",
+    "d99f7159215e27b4844299531a5d6d40fee033e816dfa5810b18696b1b43d8e5"
+   ],
+   "taps": [
+    [
+     true,
+     "obe-setup-btn obe-setup-btn-primary obe-reader-note-done obe-reader-sheet-action obe-reader-sheet-primary"
+    ]
+   ],
+   "written": true,
+   "otherDraft": true,
+   "open": 1
+  },
+  "noticeClick": true
+ },
+ "p-min-0-r93": {
+  "version": "GlossTrail - vault - Obsidian 1.13.4",
+  "build": {
+   "main.js": "25c5dea44430eddd35ddc698a13ec9475069506e947904a5ee727b9fdd4d4d0a",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "235f254a6e9f26d6a0d70ed7a92c01e9cc58801c07ae34bed3c954d58d622cc2"
+  },
+  "check": {
+   "side": 0,
+   "before": [
+    "67e084acad9bc27d049b76d3e116593b462f78d15a3b814c29f53424c5954126",
+    "f9b95be18d2e8d7218c4cf48e5418f7bc7cc620b052235b794e56567efea5c31"
+   ],
+   "g": {
+    "active": 0,
+    "btn": [
+     [
+      [
+       586,
+       147.90625,
+       630,
+       191.90625
+      ],
+      [
+       "notice",
+       "notice",
+       "notice",
+       "hit",
+       "notice-message"
+      ]
+     ],
+     [
+      [
+       884,
+       147.90625,
+       928,
+       191.90625
+      ],
+      [
+       "hit",
+       "hit",
+       "hit",
+       "hit",
+       "hit"
+      ]
+     ]
+    ],
+    "notices": [
+     [
+      574,
+      32,
+      874,
+      85.28125
+     ],
+     [
+      574,
+      99.28125,
+      874,
+      152.5625
+     ],
+     [
+      574,
+      166.5625,
+      874,
+      202.953125
+     ]
+    ]
+   },
+   "after": [
+    "67e084acad9bc27d049b76d3e116593b462f78d15a3b814c29f53424c5954126",
+    "f9b95be18d2e8d7218c4cf48e5418f7bc7cc620b052235b794e56567efea5c31"
+   ],
+   "taps": [
+    [
+     true,
+     "notice"
+    ]
+   ],
+   "written": false,
+   "otherDraft": false,
+   "open": 2
+  },
+  "noticeClick": null
+ },
+ "p-min-0-r94a": {
+  "version": "GlossTrail - vault - Obsidian 1.13.4",
+  "build": {
+   "main.js": "a5fc7f93286a0996099f83a03762811576aa75c16bfe558b492212d91ae4e396",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "86481db6ee9e47f034b9a30d54fc282d7b240d5b407fd749bf370fe5b1d3d7e4"
+  },
+  "check": {
+   "side": 0,
+   "before": [
+    "67e084acad9bc27d049b76d3e116593b462f78d15a3b814c29f53424c5954126",
+    "f9b95be18d2e8d7218c4cf48e5418f7bc7cc620b052235b794e56567efea5c31"
+   ],
+   "g": {
+    "active": 0,
+    "btn": [
+     [
+      [
+       586,
+       147.90625,
+       630,
+       191.90625
+      ],
+      [
+       "hit",
+       "hit",
+       "hit",
+       "hit",
+       "hit"
+      ]
+     ],
+     [
+      [
+       884,
+       147.90625,
+       928,
+       191.90625
+      ],
+      [
+       "hit",
+       "hit",
+       "hit",
+       "hit",
+       "hit"
+      ]
+     ]
+    ],
+    "notices": [
+     [
+      276,
+      32,
+      576,
+      85.28125
+     ],
+     [
+      276,
+      99.28125,
+      576,
+      152.5625
+     ],
+     [
+      276,
+      166.5625,
+      576,
+      202.953125
+     ]
+    ]
+   },
+   "after": [
+    "753f698f6390b446920227c400e7bc77a748fb7389c186c40ed9e60919bea627",
+    "f9b95be18d2e8d7218c4cf48e5418f7bc7cc620b052235b794e56567efea5c31"
+   ],
+   "taps": [
+    [
+     true,
+     "obe-setup-btn obe-setup-btn-primary obe-reader-note-done obe-reader-sheet-action obe-reader-sheet-primary"
+    ]
+   ],
+   "written": true,
+   "otherDraft": true,
+   "open": 1
+  },
+  "noticeClick": true
+ },
+ "p-min-1-r94a": {
+  "version": "GlossTrail - vault - Obsidian 1.13.4",
+  "build": {
+   "main.js": "a5fc7f93286a0996099f83a03762811576aa75c16bfe558b492212d91ae4e396",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "86481db6ee9e47f034b9a30d54fc282d7b240d5b407fd749bf370fe5b1d3d7e4"
+  },
+  "check": {
+   "side": 1,
+   "before": [
+    "67e084acad9bc27d049b76d3e116593b462f78d15a3b814c29f53424c5954126",
+    "f9b95be18d2e8d7218c4cf48e5418f7bc7cc620b052235b794e56567efea5c31"
+   ],
+   "g": {
+    "active": 1,
+    "btn": [
+     [
+      [
+       586,
+       147.90625,
+       630,
+       191.90625
+      ],
+      [
+       "hit",
+       "hit",
+       "hit",
+       "hit",
+       "hit"
+      ]
+     ],
+     [
+      [
+       884,
+       147.90625,
+       928,
+       191.90625
+      ],
+      [
+       "hit",
+       "hit",
+       "hit",
+       "hit",
+       "hit"
+      ]
+     ]
+    ],
+    "notices": [
+     [
+      276,
+      32,
+      576,
+      85.28125
+     ],
+     [
+      276,
+      99.28125,
+      576,
+      152.5625
+     ],
+     [
+      276,
+      166.5625,
+      576,
+      202.953125
+     ]
+    ]
+   },
+   "after": [
+    "67e084acad9bc27d049b76d3e116593b462f78d15a3b814c29f53424c5954126",
+    "d99f7159215e27b4844299531a5d6d40fee033e816dfa5810b18696b1b43d8e5"
+   ],
+   "taps": [
+    [
+     true,
+     "obe-setup-btn obe-setup-btn-primary obe-reader-note-done obe-reader-sheet-action obe-reader-sheet-primary"
+    ]
+   ],
+   "written": true,
+   "otherDraft": true,
+   "open": 1
+  },
+  "noticeClick": true
+ }
+}

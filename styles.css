@@ -2898,22 +2898,26 @@
 body:not(.is-mobile) .obe-reader-v2:has(> .obe-reader-note-sheet:not([hidden])) {
   overflow:clip;
 }
-/* Keep stacked desktop notices clear of the active reader control. Only the
-   stack moves, so individual notices retain their timers and click targets. */
+/* A split can have two note sheets. Keep separate anchors for the focused
+   and background controls so the last element in DOM order cannot win both. */
 .obe-reader-v2 .obe-reader-note-sheet:not([hidden]) .obe-reader-note-done,
 .obe-reader-v2 .obe-hl-popup-on {
   anchor-name: --obe-reader-action;
 }
+.obe-reader-v2 .obe-reader-note-sheet:focus-within .obe-reader-note-done,
+.obe-reader-v2 .obe-hl-popup-on:focus-within {
+  anchor-name: --obe-reader-focused-action;
+}
 body:not(.is-mobile):has(.obe-reader-v2 > :is(.obe-reader-note-sheet:not([hidden]), .obe-hl-popup-on)) > .notice-container {
   right:64px;
   max-width:calc(100vw - 64px);
-  right:anchor(--obe-reader-action left, 64px);
+  right:max(anchor(--obe-reader-focused-action left, 0px), anchor(--obe-reader-action left, 0px));
   position-try-fallbacks:flip-inline, --obe-reader-below-action;
   transition-property:opacity;
 }
 @position-try --obe-reader-below-action {
   right:0;
-  top:anchor(--obe-reader-action bottom);
+  top:max(anchor(--obe-reader-focused-action bottom, 0px), anchor(--obe-reader-action bottom, 0px));
 }
 .obe-reader-v2 .obe-reader-note-actions { grid-column:3; grid-row:1; display:flex; align-items:center; justify-content:flex-end; gap:4px; }
 .obe-reader-v2 .obe-reader-note-sheet .obe-reader-sheet-body {

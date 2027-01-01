@@ -165,7 +165,30 @@ test("stacked desktop notices leave the reader Save button clickable without dis
       assert.deepEqual(result, { aligned: true, hits: true, onScreen: true, notices: true }, JSON.stringify({ width, pane, result }));
       await page.locator(".obe-reader-note-done").click({ timeout: 1500 });
     }
-    await page.evaluate(() => { document.querySelector(".obe-reader-note-sheet").hidden = true; });
+    // Two simultaneously open books have independent drafts and Save actions.
+    await page.setViewportSize({ width: 940, height: 850 });
+    await page.evaluate(() => {
+      const left = document.querySelector(".obe-reader-v2");
+      const right = left.cloneNode(true);
+      left.after(right);
+      for (const [i, root] of [left, right].entries()) {
+        Object.assign(root.style, { position: "absolute", left: (344 + i * 298) + "px", width: "298px" });
+        const field = document.createElement("textarea");
+        field.value = "draft " + i;
+        root.querySelector(".obe-reader-note-sheet").append(field);
+      }
+    });
+    const save = page.locator(".obe-reader-note-done");
+    for (const i of [1, 0, 1]) {
+      await page.locator("textarea").nth(i).focus();
+      for (const button of await save.all()) {
+        await button.click({ trial: true, timeout: 1500 });
+      }
+      assert.deepEqual(await page.locator("textarea").evaluateAll(fields => fields.map(field => field.value)),
+        ["draft 0", "draft 1"]);
+    }
+    await page.locator(".notice").last().click({ timeout: 1500 });
+    await page.evaluate(() => { for (const sheet of document.querySelectorAll(".obe-reader-note-sheet")) sheet.hidden = true; });
     await page.waitForFunction(() => document.querySelector(".notice-container").getBoundingClientRect().right === innerWidth);
   } finally { await browser.close(); }
 });
