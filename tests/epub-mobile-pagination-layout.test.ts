@@ -33,7 +33,7 @@ test.each([false, true])("a narrow EPUB leaf keeps its pitch and the host's pain
       const provisional = mobile && strip.style.width === `${4000 * width - 52}px`;
       if (provisional) strip.scrollLeft = width;
       const pages = provisional ? total - 1 : total;
-      return makeRect((pages - 1) * width + 2 - strip.scrollLeft, strip.style.width === "338px" ? 338 : width);
+      return makeRect((pages - 1) * width + 2 - strip.scrollLeft, mobile ? 338 : width);
     }
     return makeRect(0, width);
   });
@@ -89,7 +89,8 @@ test.each([false, true])("a narrow EPUB leaf keeps its pitch and the host's pain
     expect(pager.flow.style.transform).toBe(translation(-780));
     expect(pager.flow.classList.contains("obe-flow-anim")).toBe(false);
     expect([pager.flow.style.width, pager.flow.style.columnGap, pager.flow.style.left])
-      .toEqual([mobile ? `${total * width - 52}px` : "338px", "52px", "26px"]);
+      .toEqual(mobile ? [`${total * width - 52}px`, "52px", "26px"] : ["390px", "0px", "0px"]);
+    expect(pager.flow.style.getPropertyValue("--obe-flow-section-pad")).toBe(mobile ? "0px" : "26px");
     expect(pager.flow.querySelector("blockquote p").textContent).toBe("Quote");
   } finally {
     host.remove();
@@ -116,11 +117,13 @@ test("an empty structured publication keeps a usable first page and resets pagin
     expect(pager.next()).toEqual([0, 1]);
     expect(pager.prev()).toEqual([0, 1]);
     style.setProperty("outline", "1px solid red");
-    expect([style.columnCount, style.left, style.willChange]).toEqual(["2", "24px", "auto"]);
+    expect([style.columnCount, style.left, style.willChange]).toEqual(["2", "0px", "auto"]);
+    expect([style.columnGap, style.getPropertyValue("--obe-flow-section-pad")]).toEqual(["0px", "24px"]);
     host.classList.add("obe-v3-reader-modal");
     width = 390;
     expect(await pager.build(host, sections, settings, 1)).toEqual([0, 1]);
     expect(pager.flow).toBe(flow);
+    expect(style.getPropertyValue("--obe-flow-section-pad")).toBe("0px");
     expect([style.columnCount, style.columnWidth, style.overflow]).toEqual(["auto", "338px", "clip"]);
     expect(await pager.build(host, sections, { ...settings, readMode: "scroll" }, 1)).toEqual([0, 1]);
     expect(pager.flow).toBe(flow);

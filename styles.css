@@ -1469,6 +1469,7 @@
 
 .obe-flow .obe-section {
   display: block;
+  padding-inline: var(--obe-flow-section-pad, 0px);
   overflow: visible;
   contain: none;
   break-inside: auto;

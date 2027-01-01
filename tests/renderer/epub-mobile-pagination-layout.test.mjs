@@ -386,6 +386,64 @@ test('desktop cover following a hidden title occupies its own leaf and is captur
   } finally { await browser.close(); }
 });
 
+test('desktop page turns keep adjacent columns contiguous without moving text, images or anchors', async () => {
+  const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
+  try {
+    for (const [width, columns, inset] of [[365, 1, 26], [362, 1, 26], [1201, 2, 24]]) {
+      const page = await fixture(browser, width, false);
+      const book = [
+        { sourceHref: 'long.xhtml', epubPresentation: { primary: true }, nodes: [
+          tag('p', text('Read near the end of a long passage. '.repeat(300))),
+          tag('blockquote', tag('p', text('Indented passage'))), tag('ul', tag('li', text('List entry'))),
+          tag('table', tag('tbody', tag('tr', tag('td', text('Cell'))))), illustration,
+        ] },
+        { sourceHref: 'last.xhtml', epubPresentation: { primary: true }, nodes: [tag('h1', text('Last chapter'))] },
+      ];
+      const result = await page.evaluate(async ({ preferences, book, columns, inset }) => {
+        const pager = window.createPager();
+        await pager.build(document.querySelector('#area'), book, { ...preferences, columns: String(columns) }, 0);
+        const { flow, clip, total, sw } = pager;
+        await flow.querySelector('img').decode();
+        const gap = getComputedStyle(flow).columnGap;
+        const origin = clip.getBoundingClientRect().left;
+        const snapshot = () => {
+          const range = new Range();
+          const lines = [...flow.querySelectorAll('p,li,td,img,h1')].flatMap(node => {
+            range.selectNodeContents(node);
+            return [...(node.tagName === 'IMG' ? node : range).getClientRects()]
+              .map(r => [r.left - origin, r.top, r.width, r.height]);
+          });
+          const last = window.measureToc(pager)(flow.querySelector('h1'));
+          const end = Math.round((flow.lastElementChild.getBoundingClientRect().left - flow.getBoundingClientRect().left) / sw);
+          return { lines, last, end };
+        };
+        const current = snapshot();
+        pager.jumpTo(total - 2);
+        pager.next();
+        await Promise.all(flow.getAnimations().map(animation => animation.finished));
+        const title = flow.querySelector('h1');
+        const glyph = new Range();
+        glyph.selectNodeContents(title);
+        const box = glyph.getClientRects()[0];
+        const hit = document.elementFromPoint(box.left + 3, box.top + box.height / 2) === title;
+        pager.jumpTo(0);
+        // Compare against the previous layout on the very same fonts and content.
+        flow.style.setProperty('--obe-flow-section-pad', '0px');
+        Object.assign(flow.style, { width: (sw - 2 * inset) + 'px', left: inset + 'px',
+          columnWidth: (sw / columns - 2 * inset) + 'px', columnGap: (2 * inset) + 'px' });
+        return { current, previous: snapshot(), total, gap, sw, hit };
+      }, { preferences, book, columns, inset });
+      assert.equal(result.gap, '0px');
+      assert.ok(result.hit, 'the last chapter must be hittable after the animated turn');
+      assert.equal(result.sw, width);
+      assert.ok(result.total > 4);
+      assert.equal(result.current.last, result.total - 1);
+      assert.deepEqual(result.current, result.previous);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
 test('desktop two-column spreads retain their width and horizontal margins', async () => {
   const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
   try {

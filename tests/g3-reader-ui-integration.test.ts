@@ -1488,11 +1488,12 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
         expect(flow.style.height).toBe(`${height}px`);
         expect(flow.style.getPropertyValue("--obe-flow-block-pad")).toBe(`${horizontal - gutter}px`);
         expect(readFileSync("styles.css", "utf8")).toContain("padding-inline: var(--obe-flow-block-pad");
-        expect(flow.style.left).toBe(`${gutter}px`);
-        expect(flow.style.columnGap).toBe(`${2 * gutter}px`);
+        expect(flow.style.left).toBe("0px");
+        expect(flow.style.columnGap).toBe("0px");
+        expect(flow.style.getPropertyValue("--obe-flow-section-pad")).toBe(`${gutter}px`);
         expect(reader.pager.sw).toBe(width);
         expect(flow.style.columnCount).toBe("1");
-        expect(flow.style.width).toBe(`${width - 2 * gutter}px`);
+        expect(flow.style.width).toBe(`${width}px`);
         expect(reader.pager.builtHeight).toBe(height);
       } else {
         expect(flow.style.paddingBlock).toBe("20px");

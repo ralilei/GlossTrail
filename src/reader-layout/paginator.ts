@@ -589,7 +589,11 @@ export class Paginator implements ReaderLayoutEngine {
     const font = settings.fontFamily ?? defaults.fontFamily;
     const lineHeight = String(settings.lineHeight ?? defaults.lineHeight);
     const gutter = epubPages && width <= 600 ? Math.min(pad, Math.max(0, (columnWidth - 1) / 2)) : 0;
-    const columnGap = gap + 2 * gutter;
+    // Separated columns make Chromium build a fragmented hit-test region for
+    // the whole animated book. Keep the same inset inside each desktop section.
+    const desktopPages = epubPages && !mobileStrip;
+    const inset = gap / 2 + gutter;
+    const columnGap = desktopPages ? 0 : 2 * inset;
 
     const vertical = container.closest(".obe-view") ? 0 : Math.min(20, Math.floor(height / 4));
     const textHeight = Math.max(1, height - 2 * vertical);
@@ -597,7 +601,7 @@ export class Paginator implements ReaderLayoutEngine {
 
     flow.dir = "ltr";
     if (structured) {
-      const flowW = scroll ? width : (epubPages && !mobileStrip ? cols : 4000) * slot - columnGap;
+      const flowW = scroll ? width : (desktopPages ? cols : 4000) * slot - columnGap;
       flow.classList.remove("obe-flow-anim");
       Object.assign(flow.style, {
         width: scroll ? `${width}px` : `${flowW}px`,
@@ -610,18 +614,19 @@ export class Paginator implements ReaderLayoutEngine {
         margin: "0px",
         padding: scroll ? `${vertical}px 0` : "0px",
         columnWidth: scroll ? "auto" : `${slot - columnGap}px`,
-        columnCount: scroll ? "auto" : epubPages && !mobileStrip ? String(cols) : "auto",
+        columnCount: scroll ? "auto" : desktopPages ? String(cols) : "auto",
         columnGap: scroll ? "normal" : `${columnGap}px`,
         columnFill: scroll ? "balance" : "auto",
         orphans: "1",
         widows: "1",
         overflow: scroll ? "visible" : mobileStrip ? "clip" : "visible",
-        willChange: epubPages && !mobileStrip ? "auto" : "transform",
+        willChange: desktopPages ? "auto" : "transform",
         transform: scroll ? "none" : "translateX(0px)",
         fontFamily: resolveFontStack(font),
         fontSize: `${fontSize}px`,
         lineHeight,
       });
+      flow.style.setProperty("--obe-flow-section-pad", `${desktopPages ? inset : 0}px`);
       flow.style.setProperty("--obe-flow-block-pad", `${gutter ? 0 : pad}px`);
     } else if (content) {
       Object.assign(flow.style, {
