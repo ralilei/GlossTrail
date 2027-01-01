@@ -116,3 +116,50 @@ test("Android covers only the OS insets during loading and hidden reading, leavi
     }), true);
   } finally { await browser.close(); }
 });
+
+test("stacked desktop notices leave the reader Save button clickable without dismissing notices", async () => {
+  const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><style>
+      body { margin:0 }
+      .obe-reader-v2 { position:relative; height:630px; top:80px; }
+      .notice-container { position:fixed; top:22px; right:0; width:320px; padding:10px; box-sizing:border-box;
+        z-index:60; overflow:hidden; pointer-events:none; transition:all 150ms }
+      .notice { height:50px; pointer-events:auto; margin-bottom:14px; background:black; color:white }
+      ${css}</style>
+      <div class="obe-reader-v2">
+        <div class="obe-reader-sheet obe-reader-note-sheet" hidden>
+          <div class="obe-reader-sheet-header"><div class="obe-reader-note-actions">
+            <button class="obe-reader-sheet-action obe-reader-note-done">Save</button>
+          </div></div>
+        </div>
+      </div>
+      <div class="notice-container"><div class="notice">Highlight saved</div><div class="notice">Highlight saved</div><div class="notice">Note saved</div></div>`);
+    for (const [width, pane] of [[1024, 1024], [1024, 735], [1024, 320], [620, 340], [360, 360]]) {
+      await page.setViewportSize({ width, height: 800 });
+      const result = await page.evaluate(pane => {
+        const root = document.querySelector(".obe-reader-v2");
+        const sheet = root.querySelector(".obe-reader-note-sheet");
+        const button = root.querySelector("button");
+        const stack = document.querySelector(".notice-container");
+        root.style.width = pane + "px";
+        sheet.hidden = false;
+        const b = button.getBoundingClientRect();
+        const box = stack.getBoundingClientRect();
+        return {
+          hits: [6,22,38].every(y => button.contains(document.elementFromPoint(b.left + 22, b.top + y))),
+          onScreen: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight,
+          notices: [...stack.children].every(el => {
+            const n = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(n.left + 8, n.top + 8));
+          }),
+        };
+      }, pane);
+      assert.deepEqual(result, { hits:true, onScreen:true, notices:true }, JSON.stringify({ width, pane, result }));
+      await page.locator("button").click({ timeout:1500 });
+    }
+    await page.evaluate(() => { document.querySelector(".obe-reader-note-sheet").hidden = true; });
+    await page.waitForFunction(() => document.querySelector(".notice-container").getBoundingClientRect().right === innerWidth);
+  } finally { await browser.close(); }
+});

@@ -1,0 +1,610 @@
+{
+ "baseline-mouse": {
+  "version": "1.15.1",
+  "build": "7df3e46ee53eedf5bd47c92b157e3f3372325a33da009a207f1cc805315878e4",
+  "trusted": 3,
+  "notices": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5,
+   4
+  ],
+  "readback": [
+   "792b56203bb7aab48e2db2df60c9cac23a4459515d71a7b187ccbfc1c92cad1d",
+   "6fd233eaf6336db89d597bea46868f167c222765ab04ebf0fe9a7fee8c6dcf5f",
+   "105b74f5a05a3e82aff344fff1581edff7e891dece77331670e66f39c6015470"
+  ]
+ },
+ "baseline-key": {
+  "version": "1.15.1",
+  "build": "7df3e46ee53eedf5bd47c92b157e3f3372325a33da009a207f1cc805315878e4",
+  "trusted": 8,
+  "notices": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   6
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5,
+   4,
+   3,
+   3,
+   3,
+   1
+  ],
+  "readback": [
+   "54e751c76fd065c71dc4f57a56ea78683f7952b2c39b86f7c29f659fa8dc6d9e",
+   "f5191f6d4950b4151a2345f0ea299564044afe9109cb9699b4afef9389117cc4",
+   "de53b418f17c05bdf57ca66c2c804e49e9d6c4c5deba3bf6bd3c795577858845",
+   "19ef526fa13410d628c35e76e1416dec55759340ee9e0182c56a6d3ab7b13737",
+   "6efc56a89f0b6a0fe543b419487df8377d6d4b31d0f800412bbfb5562cfdcf96",
+   "0565427e20899c2ae3f68ab16264bd248aa373f6d237177d256111bf9a57b94a",
+   "62063ab9a201dc3fd0ff4833bd0c11e610b05e9f5566da9558bbbb386d50d92b",
+   "a166a169f0fe94560845ec6f545550100db06900595fb64dfb52486a70d6e326"
+  ]
+ },
+ "baseline-stack": {
+  "version": "1.15.1",
+  "build": "7df3e46ee53eedf5bd47c92b157e3f3372325a33da009a207f1cc805315878e4",
+  "trusted": 0,
+  "notices": [
+   3
+  ],
+  "hitsOf5": [
+   1
+  ],
+  "readback": []
+ },
+ "final-mouse": {
+  "version": "1.15.1",
+  "build": "dd833859af994ffeea4feb0c5b647a8d88805205b7751f0eca2b259c5aacd9ed",
+  "trusted": 20,
+  "notices": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   6,
+   6,
+   6,
+   5,
+   5,
+   5,
+   5,
+   5,
+   6,
+   5,
+   5,
+   5,
+   6
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "readback": [
+   "ecb1a059ad2d3afc65dea24998c2daed37b329a00ba55b0f1e81dc83887bb2f3",
+   "c55fce61dec8cdd2b5b47fce95b60910facb077fbd7858f81fc360dca3f1d9e4",
+   "4313828708e692afc569b47673a141f575edc86dea6ac6c29748f57beb592073",
+   "8d05036d6df6c14e19acf9f20466fc81a013a01ee4f2a010eead3f81844cda01",
+   "1b82291f72bc767d2553f36adcbd7b7aeb019a50818a445ff16dbbb3d5337a5c",
+   "201cdd816ee6a6c216a2ecff879f273d265731d1d5ea0cf2807ce4958e2a4bfd",
+   "0673b12d78243fb5bcc3281e88d65c3145aa4414fa80736c35f8023a05eab3f1",
+   "3063e47a61f7af35420f92a743f03ddd99ed8891c5d44f739406cb21f4544e2c",
+   "2d23dd9b731a9a23462ffc3009ff6d7d74f06122685c23747fe294ec48a6635e",
+   "fef951be557774fb3ab1c945ab744c3e578f1602d6741ffa3160acc87653df00",
+   "0ec3422d9e4a9aababf6638c2530426963bdceede6e24d98b0cada74472aecd5",
+   "66fe28b088f7987b77eeed1d812bc3617a07729d3d352a1fbd3281397a711200",
+   "a963459bf9075df3a7b1f1625a9dca1ca2cac5275f4cb2ecd492b8145fefc045",
+   "de4ff8043268a23b1c2fa7645df70e48fa48ba6836be970c1b04ae21c7955399",
+   "b895db34cc32bef2adc9c619ce9760248e0417d092169bd89af65331992d2594",
+   "01d9407fc13ccad1cb5309833527a531e9811c3369bf2ddd15b954530ce68b4f",
+   "a0474d4f8c0569b51dcab935e3fc6bbd683774e76cee8ae433d91ad95aedfcd0",
+   "f662276c86534d47310113bedfdb72a4d3afc8c84bf3919d64749d9dd02554ad",
+   "b5601dd12a1c0b91857c596a681546c332059ba03176b84f97c72b7c13fe2f0a",
+   "c75d6e527eb57f4ec002b576b5843d26b92a367f4c65d202ba6a876510e3e50f"
+  ]
+ },
+ "final-key": {
+  "version": "1.15.1",
+  "build": "dd833859af994ffeea4feb0c5b647a8d88805205b7751f0eca2b259c5aacd9ed",
+  "trusted": 20,
+  "notices": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   6,
+   6,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "readback": [
+   "5bb3fdc4cd1ff60dc297d2c95be0d8e1ed8d2f164d74efa4625b0115b042f754",
+   "bf751a7f2b22d001e47dda4a27379781ca3bccc110f338ebfcb511a93a459490",
+   "2a6ebaa99b6f1f78874a1900b06d8b92f421259e14523bd633213777123e8aaf",
+   "258ce788968c4cffa2c4d4126f93eed518c154949407ae483498bb5ffe776f96",
+   "d186523412d2010336e9be271da6eefd1255f8a2c21e546a76abd1a13d3ad54d",
+   "20a431efbc522c14e8b4a9b3d24ae8f14156a2f7f820b36d604eca135ebf393e",
+   "9b28a59de713805d47cea5c7937fe076b699cc632975f734bea3a53bff992cf7",
+   "45a5d32eb6d4daa2f281bb8b4ff42d48ada7e5514b5127c6f59ef5f6c1442ee9",
+   "2f51cc1ab33e1422ee10de8547ae36b0bb8b4d983011b9c73389d418f7d8e1b3",
+   "1673147e193efed7da28173055d94d1728949bcd247043380f3405c249b26acc",
+   "5bb754622ab799ee2fa9f215285e491ec9c5e8a45cfc0ca68783cc3fe597a960",
+   "60d29136a66e51161419d1edfe6bb74e43aaf1332983fb1a0a57e72f5ee96991",
+   "b80054b9a917af56f8b67a53dbcdd96012edc6bc984bbc24fbd698600d6c9ffa",
+   "2a1997f1109a933c11c71970d669fe1e409413e34be4e9cd6a5672896aadd250",
+   "f8d21c729e1e0ffbb7c939379b768349647f467eef6f16910f657aaf25c3c11f",
+   "5c61754254a98184d74f41e004e60ecc2455132cdfc9527e8cead1d6557f6021",
+   "6b033bc375980439f9cc8a0d479c695bb0ea4f24978e040478ceb35ceebc67a7",
+   "7badfedecc73c283ce204d281aea1bd22361782260745ecd96b1f4584b7d0218",
+   "2c5726e7245935ad1d6213577816a6462c67d27ec5a063ebf8638ce38f272f28",
+   "103b459ce7c3bd7f6cfee05694c74a5e1176ab41102b2a394754f350ea27b21a"
+  ]
+ },
+ "final-stack": {
+  "version": "1.15.1",
+  "build": "dd833859af994ffeea4feb0c5b647a8d88805205b7751f0eca2b259c5aacd9ed",
+  "trusted": 3,
+  "notices": [
+   3,
+   4,
+   5
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5
+  ],
+  "readback": [
+   "bb1a7d38c978c9445cabd99d24d155c5eb86c95ca4d2e8c361c7ee3ea751bfce",
+   "52d4d28fc45fdcf0a4c5678f770959cda6f489790f7aa7c3b475c11faabad41d",
+   "97200610cdc474a0012adc77f0838879f3eea213c336fef9abd4ae764dcf642e"
+  ]
+ },
+ "min-mouse": {
+  "version": "1.13.4",
+  "build": "dd833859af994ffeea4feb0c5b647a8d88805205b7751f0eca2b259c5aacd9ed",
+  "trusted": 20,
+  "notices": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   5,
+   5,
+   4,
+   4,
+   3,
+   3,
+   4,
+   5,
+   6,
+   6,
+   5,
+   6,
+   5,
+   5
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "readback": [
+   "ac6546b7f6dd0ba5d76be911eaef42faf6e2de671243e2cdcffbc0ad6010315b",
+   "c16d7a98df6d8c9655bc02f5deb01a1bf854a76b3322673df5e69d5f4a00d504",
+   "d97d62daf887333dbc6f2c728325147dfd3bf68f6b0275839d71b313aa45d48e",
+   "6f73cfde40762415f4867b38d391f514311191328f817d36a2ef7fc3cf2fef97",
+   "4efa3f943bd6046ab589a62557b69920ec5845a9e6b3ff6e68ece20460e8acd0",
+   "5b606b7f168b084c34d52ac4861b2a666f6eb4d2c52ebde962da8713e076acc4",
+   "721927687923b919edfa25206220fa85759a7ef433ccbf429397648493d84b94",
+   "d411fa9f1996b31acabfa61c90e93dc1150dda188453cd5f098f0d04811ebc31",
+   "efe162e96ab5acc2e9c6a92028850c3c6e3e1cb1860c1f7aab1c659efd346e97",
+   "96c7d319ddff3dc2e969732295ba37c4215c90d92917cd0c2135ecfafea61fd5",
+   "c7d21d38ee562343dfa15f1c1d33c7a768f6a653785110c7050a874ccf90aaf3",
+   "32485d5cbf9935678170ed9d2261c562eb8b27f58400d2c700b142fd4b06fb97",
+   "863b7e143b04d7dc1f7d696e306a26bd8263808035ead2ca2ae4111ede9cc18e",
+   "f181823b8669becd24352a6ae223966998aad8a57dd5fd61a80cfc89c7e56d83",
+   "e2b890c4b7acd805d85efac65e1758c38f4655f3f2a08ac17e0b7869288f7362",
+   "67ab65b56a83dd018f44116134cda3a042b867f303033bfb7b2255724648d64b",
+   "d0a1a1af30106bdce04676b1df6dad88e4828764ba2ba960a32f4e118d1af597",
+   "f290b6947826c5473d3869d00ce9ffaf5d341ceeabb5f3b2fa35808813cfa9a7",
+   "875540616b10769c3e5a678664ca98332efc4713860a7f6c80cbf1552c6937cb",
+   "22eaef848342214297daf2e717b40ea2d89bc9eb949b84ab45b184c56c76366b"
+  ]
+ },
+ "min-key": {
+  "version": "1.13.4",
+  "build": "dd833859af994ffeea4feb0c5b647a8d88805205b7751f0eca2b259c5aacd9ed",
+  "trusted": 20,
+  "notices": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   6,
+   6,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7,
+   7
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "readback": [
+   "a8c73212df5082780c833a20703648973afd689288ed8f5674cc70a51718727b",
+   "57e95dd0b32bdaab2f650e3e20aeb2ac172a18dbec54fef064760d6422f545c0",
+   "b26da882dd097770f348209c6ab6e90ec0319e90e269be266df674505d63666b",
+   "7a68d7f0275f12fccdef5f6cb674c88deef9f70dd208a28b03db479639279904",
+   "80d69eac0312f9d3096e4c0fbcf1dc45db205a2cf4351f5c52c6074d49fa189d",
+   "2420fedce44926963880d72422774c7b0b0aeee5db80a06ce1b0a942c1e4d944",
+   "b20e67997e36b2f104d7e310ad0c59d59aa67f25924f847ccb45a5ed7d8e59be",
+   "22d210c8da2c55f8582f7ef4301e16a3bdb06078fb422d73a6d0f2a2a7121f7c",
+   "b8f91aba232d0ed4fa6ac825235d1fc9b511a2ae84ad57fb3bbe40a751b29c07",
+   "687e4f9994811d805032d6a08113c9220cc1341b39b05db6d10ad8f31fa3c113",
+   "6c6321008578c340494c5dec1627a4994added6be66bc94456222bb4b46c6431",
+   "62f38bfd28d0dc2b4fa812238f3495d472649ba307dc4d23aef8998b2a3951a4",
+   "5f780d9f4b914910f00785cdabede493caa6fb06f6fed0804880ad6bb2e0a48d",
+   "15cb276916709e18dcb4176a380ed741a3187283713e80876bb10e12ec2bfb0c",
+   "ac94e485d6c709750ecae32cc6c5792a39f8a328119bb1fc0d0cbcaa0fcb62c9",
+   "12760163144dfca836cb32033ec818667d996f018890f6387dcc8d2917341012",
+   "e5d8f6fdad7ffb1220d4deccc37185febcdafc2b6acef19cb92c6d8ec862f1bd",
+   "5d3bf49a832e863d8709779f1a98362583c162eb6cf5bad974b93a04ecc4d62c",
+   "b348e5c17ce75db30a7210f6d4ebea35fb5a0bd8f67e1e6182de25660c730f2a",
+   "8b8b2650f5cd769937b5182cac9ff557691aa69e7c991593193b1eccc1048f97"
+  ]
+ },
+ "min-stack": {
+  "version": "1.13.4",
+  "build": "dd833859af994ffeea4feb0c5b647a8d88805205b7751f0eca2b259c5aacd9ed",
+  "trusted": 3,
+  "notices": [
+   3,
+   4,
+   5
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5
+  ],
+  "readback": [
+   "d647a744d4c0e79b85f4c860d2585a07a26aee26a4c848074bca13bb08d15a63",
+   "0e22516082c68296573e279b9effa3be956762abae2431acbf9e8945a09804ae",
+   "d11bedd11375cff568bb07d1f9c4ba22af69f0d9326bc7d3949ea46eaf5052fa"
+  ]
+ },
+ "tiny": {
+  "version": "1.15.1",
+  "build": "dd833859af994ffeea4feb0c5b647a8d88805205b7751f0eca2b259c5aacd9ed",
+  "trusted": 0,
+  "notices": [
+   3
+  ],
+  "hitsOf5": [
+   4
+  ],
+  "readback": [],
+  "btn": [
+   "obe-setup-btn obe-setup-btn-primary obe-reader-note-done obe-reader-sheet-action obe-reader-sheet-primary",
+   323,
+   136.25,
+   44,
+   44
+  ],
+  "pane": [
+   "view-content obe-view obe-reader-v2 node-insert-event",
+   344,
+   77.828125,
+   136,
+   642.171875
+  ],
+  "left": [
+   "tree-item nav-file",
+   56,
+   137.875,
+   276,
+   24.890625
+  ]
+ },
+ "oldtiny": {
+  "version": "1.15.1",
+  "build": "7df3e46ee53eedf5bd47c92b157e3f3372325a33da009a207f1cc805315878e4",
+  "trusted": 0,
+  "notices": [
+   3
+  ],
+  "hitsOf5": [
+   2
+  ],
+  "readback": [],
+  "btn": [
+   "obe-setup-btn obe-setup-btn-primary obe-reader-note-done obe-reader-sheet-action obe-reader-sheet-primary",
+   323,
+   136.25,
+   44,
+   44
+  ],
+  "pane": [
+   "view-content obe-view obe-reader-v2 node-insert-event",
+   344,
+   77.828125,
+   136,
+   642.171875
+  ],
+  "left": [
+   "tree-item nav-file",
+   56,
+   137.875,
+   276,
+   24.890625
+  ]
+ },
+ "slim": {
+  "version": "1.15.1",
+  "build": "dd833859af994ffeea4feb0c5b647a8d88805205b7751f0eca2b259c5aacd9ed",
+  "trusted": 6,
+  "notices": [
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "readback": [
+   "eeb74d8aefe3e2ddaeb58c9f08904c75b5ed5a025496785dcd2822f71c6f763d",
+   "1974cf8d894bb86aed22c94656adb2e42f29f265b51c7defce281283a1f96a93",
+   "61880d0c877e9a13e1881371b42ce9152cf17e5fa1b20c4931250112f9e1574e",
+   "c694fb72aa994ccad65690eae1fdebcc3ed0253028f592071c3d78d37f516cbc",
+   "584ccc096f0846801b1b30607cce8776800109c805d66741f35515868ea0256f",
+   "68d1e6445daa7129bccbb8b58a1eceb648b16f02af053f724a47346a7ff4db74"
+  ]
+ },
+ "slim620": {
+  "version": "1.15.1",
+  "build": "dd833859af994ffeea4feb0c5b647a8d88805205b7751f0eca2b259c5aacd9ed",
+  "trusted": 6,
+  "notices": [
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "readback": [
+   "124f955fe0d300047a172a2866fb0347ca6a074f57e5cf6b4792e2cb52f2fa8e",
+   "6aec8a29d4d47c06a0a2e18fc3dcc98a6d8b063c6e65a82d0a4fc620ed83decd",
+   "d105f2803b38117c4d99719f1ce09fcb3ca944596d62cfa03ee3b5b3dabb275c",
+   "22824a2646a557350723915bf98c0991d1fad66edd077dc7fee0ba3eb79bde07",
+   "d47bbdc7dbaa8f6bced6f2564d228f1d7bda0e5c1468e19c329db3074bc642e7",
+   "1af92ac29833ef84678c7bb4f988d8cef22ac5c0e16e0ff0533c17e296616ba8"
+  ]
+ },
+ "check-medium": {
+  "version": "1.15.1",
+  "build": "dd833859af994ffeea4feb0c5b647a8d88805205b7751f0eca2b259c5aacd9ed",
+  "trusted": 6,
+  "notices": [
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "hitsOf5": [
+   5,
+   5,
+   5,
+   5,
+   5,
+   5
+  ],
+  "readback": [
+   "b01dc083e7ec0b5be6185b19ab55cbcd42e18dade08aaba6b745d184796f0d2c",
+   "c60f8cdfe0708656c2243e5727c9ea960759b84b38a04faa3ec921c16d823004",
+   "ce029e3283f7e671f427b0c22d502d7a46e778fd5e89c2874fdbdca3b6603f16",
+   "97283ec4c6bba7a02a2f15a12acdc26b873b13369280238d84c72835b0383880",
+   "3ebbb6e575bb566324eb08b54534a83f7cf2cadbbf2ce0619a426c4cc435bd8c",
+   "10db6e4339402826947c2a29ac0db6a6c59b9db1067eec0ff56be4bc9e02b775"
+  ]
+ },
+ "diagnostic136": [
+  [
+   [
+    "obe-setup-btn obe-setup-btn-primary obe-reader-note-done obe-reader-sheet-action obe-reader-sheet-primary",
+    323,
+    136.25,
+    44,
+    44
+   ],
+   44,
+   0,
+   "44px"
+  ],
+  [
+   [
+    "obe-reader-note-actions",
+    323,
+    136.25,
+    44,
+    44
+   ],
+   44,
+   0,
+   "auto"
+  ],
+  [
+   [
+    "obe-reader-sheet-header",
+    243,
+    128.25,
+    136,
+    60
+   ],
+   136,
+   0,
+   "0px"
+  ],
+  [
+   [
+    "obe-reader-note-sheet obe-reader-sheet",
+    243,
+    128.25,
+    136,
+    579.75
+   ],
+   136,
+   0,
+   "0px"
+  ],
+  [
+   [
+    "view-content obe-view obe-reader-v2 node-insert-event",
+    344,
+    77.828125,
+    136,
+    642.171875
+   ],
+   237,
+   101,
+   "0px"
+  ]
+ ]
+}

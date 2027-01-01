@@ -2893,6 +2893,23 @@
 .obe-reader-v2 .obe-reader-find-sheet .obe-find-chapter { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .obe-reader-v2 .obe-reader-find-sheet .obe-find-page { flex:none; white-space:nowrap; }
 .obe-reader-v2 .obe-reader-note-time { margin-left:8px; color:var(--obe-muted); font:400 13px/1.5 system-ui,sans-serif; }
+/* Keep stacked desktop notices clear of the active reader control. Only the
+   stack moves, so individual notices retain their timers and click targets. */
+.obe-reader-v2 .obe-reader-note-sheet:not([hidden]) .obe-reader-note-done,
+.obe-reader-v2 .obe-hl-popup-on {
+  anchor-name: --obe-reader-action;
+}
+body:not(.is-mobile):has(.obe-reader-v2 > :is(.obe-reader-note-sheet:not([hidden]), .obe-hl-popup-on)) > .notice-container {
+  right:64px;
+  max-width:calc(100vw - 64px);
+  right:anchor(--obe-reader-action left, 64px);
+  position-try-fallbacks:flip-inline, --obe-reader-below-action;
+  transition-property:opacity;
+}
+@position-try --obe-reader-below-action {
+  right:0;
+  top:anchor(--obe-reader-action bottom);
+}
 .obe-reader-v2 .obe-reader-note-actions { grid-column:3; grid-row:1; display:flex; align-items:center; justify-content:flex-end; gap:4px; }
 .obe-reader-v2 .obe-reader-note-sheet .obe-reader-sheet-body {
   display:flex; flex-direction:column; gap:12px; padding:12px 16px calc(12px + var(--obe-reader-safe-bottom));
