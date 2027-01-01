@@ -372,6 +372,40 @@ describe("G4 visible bookmark point", () => {
     return { clip, flow, node: flow.firstChild! };
   }
 
+  it("skips the chapter probe only for a single plain long flow and leaves the live selection intact", () => {
+    const f = pointFixture("xx😀abc"), section = document.createElement("section");
+    section.className = "obe-section";
+    section.append(f.node);
+    f.flow.classList.add("obe-flow-long");
+    f.flow.append(section, document.createElement("div"));
+    const fragments = vi.spyOn(section, "getClientRects").mockReturnValue(
+      [new DOMRect(-500, 0, 20, 20)] as unknown as DOMRectList);
+    const selection = document.getSelection()!;
+    selection.collapse(f.node, 1);
+    try {
+      const point = visibleReaderTextPoint(f.flow, f.clip)!;
+      expect([point.startContainer, point.startOffset]).toEqual([f.node, 2]);
+      expect(fragments).not.toHaveBeenCalled();
+      expect([selection.anchorNode, selection.anchorOffset]).toEqual([f.node, 1]);
+      expect(visibleReaderTextPoint(f.flow, f.clip, () => true)).toBeNull();
+      expect(fragments).toHaveBeenCalledTimes(1);
+      const other = document.createElement("p");
+      other.textContent = "other text";
+      f.flow.lastElementChild!.append(other);
+      expect(visibleReaderTextPoint(f.flow, f.clip)?.startContainer).toBe(other.firstChild);
+      other.remove();
+      const hidden = document.createElement("span");
+      hidden.hidden = true;
+      hidden.textContent = "not visible";
+      const style = document.createElement("style");
+      style.textContent = "/* not a glyph */";
+      section.prepend(style, hidden);
+      expect(visibleReaderTextPoint(f.flow, f.clip)?.startContainer).toBe(f.node);
+      hidden.hidden = false;
+      expect(visibleReaderTextPoint(f.flow, f.clip)?.startContainer).toBe(hidden.firstChild);
+    } finally { selection.removeAllRanges(); f.clip.remove(); }
+  });
+
   it("checks a visible leading glyph without a full prefix search", () => {
     const f = pointFixture("a".repeat(512));
     let probes = 0;

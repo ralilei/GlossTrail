@@ -2011,7 +2011,13 @@ export function visibleReaderTextPoint(flow: HTMLElement, clip: HTMLElement,
   };
   const skipped: Element[] = [];
   function findText(root: Element): Range | null {
-    const walker = doc.createTreeWalker(root, 1 | 4 /* elements and text */, { acceptNode(node) {
+    // With a single text chapter and an empty end marker, skipping that
+    // chapter would only retry it on a miss. Keep the filtered path for
+    // image priority, hidden subtrees and multiple chapters.
+    const direct = root === flow && !beforeCheckingOtherChapters && flow.classList.contains("obe-flow-long")
+      && flow.childNodes.length === 2 && flow.firstChild?.nodeType === 1 && flow.lastChild?.nodeType === 1
+      && !flow.lastChild.hasChildNodes() && !flow.querySelector("style,[hidden]");
+    const walker = direct ? doc.createTreeWalker(root, 4) : doc.createTreeWalker(root, 1 | 4 /* elements and text */, { acceptNode(node) {
       if (node.nodeType === 3) return 1;
       const el = node as Element;
       if (el.tagName === "STYLE" || el.hasAttribute("hidden")) return 2;
