@@ -1,0 +1,62 @@
+{
+  "main": "2ae6875725ef077c4f2932c9941adfaba0f29b50",
+  "releaseTrio": {
+    "main.js": "ec12aa028e16cf70c12fa2e262b92a262b0da64fb9a1422fc212d035b3ae5599",
+    "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+    "styles.css": "84701049260d6b579e3eea504944dafe5b9e997e418054d1acff3cd02573ffd4"
+  },
+  "vitest": {
+    "first": {
+      "passed": 10138,
+      "skipped": 14,
+      "failed": 2
+    },
+    "shards": 12,
+    "shardDisjointByIndex": true,
+    "retryFailures": [
+      "P0 through the complete plugin module and registered host lifecycle U7 Cancel before consent performs zero recovery or Vault I/O (mobile=false)",
+      "P0 through the complete plugin module and registered host lifecycle G3 buffered actions through the original Reader UI HLR-P0-CREATE-DELETE-IO records new-format imports and normal body-menu I/O, separating first/follow-up highlights, receipts, and Reader settlement (1 books)"
+    ],
+    "retryRunsPassingFourRelatedCases": {
+      "base": 2,
+      "trio": 2
+    },
+    "enabledAfterInitialSkips": 8,
+    "unavailable": [
+      "projects the complete book, preserves note actions, and resolves specific original image occurrences",
+      "projects the complete book, preserves note actions, and resolves specific original image occurrences",
+      "field book: read card, jump to the title leaf, then keep turning pages (mobile=false)",
+      "field book: read card, jump to the title leaf, then keep turning pages (mobile=true)",
+      "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=false)",
+      "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=true)"
+    ],
+    "uniquePassedWithRetries": 10148
+  },
+  "node": {
+    "tests": 28,
+    "pass": 28,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "renderer": {
+    "tests": 142,
+    "pass": 141,
+    "fail": 1,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "rendererPreflight": "Missing artifact environment. Rerun with bound main.js, styles.css, and new evidence directory.",
+  "rendererBoundRetry": {
+    "tests": 1,
+    "pass": 1,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "warnings": 9,
+    "errors": 0
+  },
+  "typecheck": "pass"
+}

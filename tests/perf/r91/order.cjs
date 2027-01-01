@@ -5,8 +5,9 @@ const vault=path.join(root,"vault/GlossTrail");
 function single(dir){return path.join(vault,dir,fs.readdirSync(path.join(vault,dir))[0]);}
 const md=single("notes"),book=single("workspace/books");
 const source=fs.readFileSync(single("library"));
-const seq=["kLast","zLast","aMiddle","zFirst","zMiddle"];
-const expected=["zFirst","zMiddle","zLast","aMiddle","kLast"];
+const append=process.env.FREE_AREA==="1";
+const seq=append?["kLast","zLast"]:["kLast","zLast","aMiddle","zFirst","zMiddle"];
+const expected=append?seq:["zFirst","zMiddle","zLast","aMiddle","kLast"];let before;
 let page;
 const log={build:JSON.parse(fs.readFileSync(path.join(root,"build.json"))),actions:[]};
 const seen=new Map(),notes=new Map();
@@ -22,6 +23,7 @@ const inspect=(what)=>{
    if(notes.has(key))assert.ok(raw.includes(notes.get(key))&&raw.includes('note:start annotationId="'+id+'"')&&raw.includes('note:end annotationId="'+id+'"'));
    return key;
  });
+ if(before&&seen.size===2)assert.ok(s.startsWith(before));
  assert.deepEqual(positions,expected.filter(x=>seen.has(x)));
  assert.equal(b.annotations.length,seen.size);
  assert.equal((s.match(/ob-ebook:note:start/g)||[]).length,notes.size);
@@ -51,6 +53,10 @@ async function run(){
  return [v.pager.total,v.pager.flow.innerText.slice(0,220)];}));
  async function saveStep(what){const order=inspect(what);const state=await page.evaluate(()=>({statuses:statuses.splice(0),popups:popups.splice(0)}));console.log(what,JSON.stringify(state));log.actions.push({what,order,...state});}
  for(const key of seq){
+ if(append&&key==="zLast"){
+   fs.appendFileSync(md,"\n## Personal\nPreserve this section.\n");before=fs.readFileSync(md,'utf8');
+   await page.waitForTimeout(1000);
+ }
  await page.evaluate(key=>{
  const walker=document.createTreeWalker(v.pager.flow,NodeFilter.SHOW_TEXT);
  let t;while((t=walker.nextNode())&&!t.data.includes(key)){}
@@ -80,6 +86,22 @@ async function run(){
  await page.waitForFunction(()=>!app.workspace.getLeavesOfType('ob-ebook-reader').length);
  await page.evaluate(()=>app.workspace.setActiveLeaf(app.workspace.getLeavesOfType('ob-ebook-library')[0],{focus:true}));
  await card.click({timeout:12000});await ready(seen.size);log.reopen=inspect('reopen');
+ if(append){
+ const id=seen.get('zLast');
+ const mark=page.locator('[data-obe-v3-highlight="'+id+'"]').first();
+ await mark.evaluate(m=>m.focus({preventScroll:true}));await page.keyboard.press('Enter');
+ await page.locator('.obe-hl-popup-on .obe-hl-note[role=button],.obe-hl-popup-on [aria-label="Note"],.obe-hl-popup-on [aria-label="Edit note"]').first().click({timeout:5500});
+ const editor=page.locator('textarea.obe-cmt-input:visible').first();
+ await editor.fill('local pending draft');
+ const external=fs.readFileSync(md,'utf8').replace(notes.get('zLast'),'external note 🌿');assert.ok(external.includes('external note 🌿'));
+ fs.writeFileSync(md,external);
+ await editor.press('Control+Enter');
+ await page.waitForFunction(()=>document.body.innerText.includes('Shared note changed')||document.body.innerText.includes('Could not save the note'),null,{timeout:9000});
+ assert.equal(fs.readFileSync(md,'utf8'),external);
+ log.conflict=await page.evaluate(()=>({messages:document.body.innerText.split('\n').filter(s=>/Shared note changed|Could not save the note|changed externally|Save my edited text instead/.test(s)),draft:[...document.querySelectorAll('textarea')].some(e=>e.value==='local pending draft')||document.body.innerText.includes('local pending draft')}));
+ console.log(log.conflict);
+ assert.ok(log.conflict.draft);
+ }
  fs.writeFileSync(path.join(root,'samples.json'),JSON.stringify(log,null,2));
  }catch(e){console.error(await page.evaluate(()=>[document.body.innerText.slice(-650),window.statuses,window.popups]));throw e;}
  finally{await cdp.send('Browser.close').catch(()=>{});await browser.close().catch(()=>{});}
