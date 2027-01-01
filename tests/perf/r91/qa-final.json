@@ -1,0 +1,56 @@
+{
+  "main": "2ae6875725ef077c4f2932c9941adfaba0f29b50",
+  "releaseTrio": {
+    "main.js": "efc902afb9185f9faa0f775365bd280cab3b51c5e75ea0dfe708076c3feafc51",
+    "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+    "styles.css": "84701049260d6b579e3eea504944dafe5b9e997e418054d1acff3cd02573ffd4"
+  },
+  "vitest": {
+    "first": {
+      "passed": 10134,
+      "skipped": 14,
+      "failed": 4
+    },
+    "shards": 12,
+    "shardDisjointByIndex": true,
+    "retryFailures": [
+      "G4 navigation return and target feedback G4 navigation reflow restores the semantic return without writing position (mobile=true)",
+      "P0 through the complete plugin module and registered host lifecycle U2 review suppresses held thrown apply failure feedback after newer owner (replacement=true mobile=false)",
+      "P0 through the complete plugin module and registered host lifecycle U7 real delayed BookNotes notification after recovery cleanup respects runtime origin (partial new-Note mobile=false)",
+      "G5 backup and restore experience G5 recovery copy blocks a mode change before confirmation (mobile=false)"
+    ],
+    "retryRunsPassing22RelatedCases": {
+      "base": 2,
+      "vp": 2
+    },
+    "enabledAfterInitialSkips": 8,
+    "unavailable": [
+      "projects the complete book, preserves note actions, and resolves specific original image occurrences",
+      "projects the complete book, preserves note actions, and resolves specific original image occurrences",
+      "field book: read card, jump to the title leaf, then keep turning pages (mobile=false)",
+      "field book: read card, jump to the title leaf, then keep turning pages (mobile=true)",
+      "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=false)",
+      "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=true)"
+    ],
+    "uniquePassedWithRetries": 10146
+  },
+  "node": {
+    "tests": 28,
+    "pass": 28,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "renderer": {
+    "tests": 142,
+    "pass": 142,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "warnings": 9,
+    "errors": 0
+  },
+  "typecheck": "pass"
+}
