@@ -5622,6 +5622,16 @@ describe("V3 workspace binding original UI", () => {
         const docs = [document, popout.window.document, opened.window.document];
         const marked = (doc: Document) => doc.body.classList.contains("obe-v3-hide-workspace");
         expect(docs.map(marked)).toEqual([supported, supported, false]);
+        const handle = f.plugin._v3WorkspaceExplorerVisibility.handles.get(document);
+        const apply = vi.spyOn(handle, "setHidden");
+        const rule = document.querySelector("style[data-obe-workspace-visibility]")?.firstChild;
+        f.workspace.trigger("layout-change");
+        expect(apply).toHaveBeenCalledTimes(1);
+        if (supported) {
+          expect(rule).toBeTruthy();
+          expect(document.querySelector("style[data-obe-workspace-visibility]")?.firstChild).toBe(rule);
+        }
+        apply.mockRestore();
         f.workspace.trigger("window-open", {}, opened.window);
         expect(docs.map(marked)).toEqual([supported, supported, supported]);
         const before = g4Bytes(f.vault);

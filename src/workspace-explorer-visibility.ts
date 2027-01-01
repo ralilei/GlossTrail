@@ -66,7 +66,8 @@ export function installWorkspaceExplorerVisibility(
   const renderRule = (): void => {
     const target = JSON.stringify(`${workspaceRoot}/workspace`);
     const root = JSON.stringify(workspaceRoot);
-    style.textContent = `body.${WORKSPACE_EXPLORER_HIDDEN_CLASS}[${ROOT_ATTRIBUTE}=${root}] .workspace-leaf-content[data-type="file-explorer"] .nav-folder:has(> .nav-folder-title[data-path=${target}]) { display: none !important; }`;
+    const rule = `body.${WORKSPACE_EXPLORER_HIDDEN_CLASS}[${ROOT_ATTRIBUTE}=${root}] .workspace-leaf-content[data-type="file-explorer"] .nav-folder:has(> .nav-folder-title[data-path=${target}]) { display: none !important; }`;
+    if (style.textContent !== rule) style.textContent = rule;
   };
 
   renderRule();

@@ -1,0 +1,362 @@
+{
+ "build": {
+  "main.js": "0a4e2e14a2c9e956352f8a22a0693a2ea25401a51bbfd1372c0035292da705c4",
+  "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+  "styles.css": "84701049260d6b579e3eea504944dafe5b9e997e418054d1acff3cd02573ffd4"
+ },
+ "actions": [
+  {
+   "what": "add kLast",
+   "order": [
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Preparing highlight…",
+     "Preparing highlight…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Saving changes…",
+     "Saving changes…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved; display is updating…",
+     "Highlight saved; display is updating…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved",
+     "Highlight saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "note kLast 1",
+   "order": [
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Note saved",
+     "Note saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "add zLast",
+   "order": [
+    "zLast",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Preparing highlight…",
+     "Preparing highlight…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Saving changes…",
+     "Saving changes…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved; display is updating…",
+     "Highlight saved; display is updating…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved",
+     "Highlight saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "note zLast 1",
+   "order": [
+    "zLast",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Note saved",
+     "Note saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "note zLast 2",
+   "order": [
+    "zLast",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Note saved",
+     "Note saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "note zLast 3",
+   "order": [
+    "zLast",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Note saved",
+     "Note saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "add aMiddle",
+   "order": [
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Preparing highlight…",
+     "Preparing highlight…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Saving changes…",
+     "Saving changes…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved; display is updating…",
+     "Highlight saved; display is updating…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved",
+     "Highlight saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "note aMiddle 1",
+   "order": [
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Note saved",
+     "Note saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "add zFirst",
+   "order": [
+    "zFirst",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Preparing highlight…",
+     "Preparing highlight…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Saving changes…",
+     "Saving changes…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved; display is updating…",
+     "Highlight saved; display is updating…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved",
+     "Highlight saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "note zFirst 1",
+   "order": [
+    "zFirst",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Note saved",
+     "Note saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "add zMiddle",
+   "order": [
+    "zFirst",
+    "zMiddle",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Preparing highlight…",
+     "Preparing highlight…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Saving changes…",
+     "Saving changes…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved; display is updating…",
+     "Highlight saved; display is updating…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved",
+     "Highlight saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "note zMiddle 1",
+   "order": [
+    "zFirst",
+    "zMiddle",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Note saved",
+     "Note saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  }
+ ],
+ "reopen": [
+  "zFirst",
+  "zMiddle",
+  "zLast",
+  "aMiddle",
+  "kLast"
+ ]
+}

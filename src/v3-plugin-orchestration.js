@@ -214,17 +214,18 @@ export const v3PluginMethods = {
     const apply = handle => {
       const runtime = this._v3RuntimeState;
       const root = runtime?.enabled && runtime.application?.vaultAdapter?.workspaceRoot || this._v3WorkspaceBinding?.root || "ob-ebook";
-      handle.setRoot?.(root);
+      handle.setRoot(root);
       handle.setHidden(current() && this._v3WorkspaceBinding?.kind !== "invalid" && this.settings.showTechnicalWorkspace !== true);
     };
-    const include = doc => {
+    const include = (doc, opened) => {
       if (!current() || !doc?.body || closed.has(doc) || doc.defaultView?.closed) return;
       let handle = handles.get(doc);
       if (!handle) {
         handle = installWorkspaceExplorerVisibility({ doc, defaultHidden: this.settings.showTechnicalWorkspace !== true, isCurrent: current });
         handles.set(doc, handle);
       }
-      apply(handle);
+      // A layout refresh applies each document once, regardless of its leaf count.
+      if (opened) apply(handle);
     };
     state.refresh = () => {
       if (state.disposed) return;
@@ -239,7 +240,7 @@ export const v3PluginMethods = {
       handles.clear();
       if (this._v3WorkspaceExplorerVisibility === state) this._v3WorkspaceExplorerVisibility = null;
     };
-    this.registerEvent(workspace.on("window-open", (_window, view) => { if (!state.disposed) include(view?.document); }));
+    this.registerEvent(workspace.on("window-open", (_window, view) => include(view?.document, true)));
     this.registerEvent(workspace.on("window-close", (_window, view) => {
       const doc = view?.document;
       if (doc) { closed.add(doc); handles.get(doc)?.dispose(); handles.delete(doc); }
