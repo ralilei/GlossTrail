@@ -1,0 +1,29 @@
+run,phase,ms,duration,event,count
+close-1-r94c,close,124.936,125.865,Layout,4888
+close-1-walk,close,133.715,162.25,Layout,4888
+close-2-r94c,close,148.441,191.285,Layout,4888
+close-2-walk,close,143.969,146.375,Layout,4888
+final-r94c,open,124.677,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+final-r94c,open,132.895,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+final-r94c,open,685.767,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+final-r94c,open,685.835,491.772,UpdateLayoutTree,12020
+final-r94c,open,1177.656,923.807,Layout,24017
+final-r94c,open,2102.229,387.444,PrePaint,
+final-r94c,open,2525.741,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+final-r94c,open,2526.581,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+final-r94c,open,2540.002,272.353,PrePaint,
+final-r94c,open,2858.947,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+final-r94c,open,2899.378,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long obe-flow-anim"",""page"":""2"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+final-r94c,open,2900.679,453.222,UpdateLayoutTree,12057
+final-r94c,open,3360.974,270.733,PrePaint,
+final-walk,open,135.517,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+final-walk,open,143.002,0.0,"R95 {""chrome"":""visible"",""class"":""view-content obe-view obe-reader-v2 node-insert-event""}",
+final-walk,open,731.794,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+final-walk,open,731.851,515.516,UpdateLayoutTree,12020
+final-walk,open,1247.383,794.747,Layout,24017
+final-walk,open,2042.72,366.376,PrePaint,
+final-walk,open,2439.844,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+final-walk,open,2485.273,0.0,"R95 {""class"":""obe-flow obe-epub-presentation"",""page"":""0"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+final-walk,open,2530.846,0.0,"R95 {""class"":""obe-flow obe-epub-presentation obe-flow-long obe-flow-anim"",""page"":""2"",""x"":""attr(data-obe-page type(<number>), 0)"",""transform"":""translateX(calc(var(--obe-page-x) * -680px))""}",
+final-walk,open,2532.037,445.521,UpdateLayoutTree,12057
+final-walk,open,2984.113,263.812,PrePaint,

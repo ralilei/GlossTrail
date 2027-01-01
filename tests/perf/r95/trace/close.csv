@@ -1,0 +1,9 @@
+arm,event,ms,dirty_or_styles,parent,line,col,flow_attributes,flow_content
+close-1-r94c,Layout,125.865,4888,app.js,12,38932,0,0
+close-1-r94c,UpdateLayoutTree,39.342,2548,app.js,12,38932,0,0
+close-1-walk,Layout,162.25,4888,app.js,12,38932,0,0
+close-1-walk,UpdateLayoutTree,46.674,2548,app.js,12,38932,0,0
+close-2-r94c,Layout,191.285,4888,app.js,12,38932,0,0
+close-2-r94c,UpdateLayoutTree,52.433,2548,app.js,12,38932,0,0
+close-2-walk,Layout,146.375,4888,app.js,12,38932,0,0
+close-2-walk,UpdateLayoutTree,44.809,2548,app.js,12,38932,0,0
