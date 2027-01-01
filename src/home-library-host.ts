@@ -235,7 +235,7 @@ export function createHomeLibraryHost(options: HomeLibraryHostOptions): HomeLibr
   async function queryNotes(id: string, token: object) {
     const owns = () => current() && rows.has(id) && notesTokens.get(id) === token;
     if (!owns() || !options.service.queryBook) return;
-    const result = await options.service.queryBook(id, context("notes", id), "summary");
+    const result = await options.service.queryBook(id, context("notes", id));
     if (!owns()) return;
     const row = rows.get(id)!;
     summaryCoverage.delete(id);

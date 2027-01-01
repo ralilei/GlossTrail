@@ -2888,7 +2888,7 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
     };
   }
 
-  async function queryProjection(bookId: BookId, context: OperationContext, purpose?: 'summary'): Promise<Result<ReaderBookProjection>> {
+  async function queryProjection(bookId: BookId, context: OperationContext): Promise<Result<ReaderBookProjection>> {
     const read = await readDocument(bookId, context);
     if (!read.ok) return read;
 
@@ -2897,13 +2897,11 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
 
     const observed = notes.ok ? notes.value.aggregate.coverage : undefined;
     let coverage: ProjectionCoverageV1 | undefined;
-    // Only consumers that can acknowledge later notifications need this extra proof.
-    // Keep the semantic read and the final full-document comparison for every caller.
-    if (observed && purpose !== 'summary') {
+    if (observed) {
       try {
         const authority = await dependencies.workspaceStore.readBookNoteBinding?.(bookId, context);
         if (
-          isResult(authority) && authority.ok &&
+          authority && isResult(authority) && authority.ok &&
           !validateBookNoteBinding(authority.value) &&
           authority.value.bookId === bookId &&
           authority.value.workspaceId === observed.workspaceId &&
@@ -5977,11 +5975,11 @@ export function createV3ReaderDataService(dependencies: V3ReaderDataDependencies
       }
     },
 
-    queryBook(bookId: BookId, context: OperationContext, purpose?: 'summary'): Promise<Result<ReaderBookProjection>> {
+    queryBook(bookId: BookId, context: OperationContext): Promise<Result<ReaderBookProjection>> {
       const inputError = validateScopedContext(bookId, context);
       if (inputError) return Promise.resolve(errorResult(context?.operationId, inputError));
       const captured = { ...context };
-      return enqueue(bookId, captured, () => queryProjection(bookId, captured, purpose), undefined, 'read-only');
+      return enqueue(bookId, captured, () => queryProjection(bookId, captured), undefined, 'read-only');
     },
 
     confirmBookmarkMutation(intent, context: OperationContext): Promise<Result<BookmarkMutationObservation>> {

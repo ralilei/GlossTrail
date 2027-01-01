@@ -1,0 +1,70 @@
+{
+ "build": {
+  "main.js": "ec12aa028e16cf70c12fa2e262b92a262b0da64fb9a1422fc212d035b3ae5599",
+  "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+  "styles.css": "84701049260d6b579e3eea504944dafe5b9e997e418054d1acff3cd02573ffd4"
+ },
+ "host": {
+  "protocolVersion": "1.3",
+  "product": "Chrome/150.0.7871.250",
+  "revision": "@890858cefc089b8747693707494cc68b9f8f6ddc",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) obsidian/1.15.1 Chrome/150.0.7871.250 Electron/43.8.9 Safari/537.36",
+  "jsVersion": "15.0.245.31"
+ },
+ "n": 3000,
+ "panels": [],
+ "diag": [
+  [
+   364.50950999999986,
+   [
+    false,
+    null,
+    null,
+    null,
+    "Opening book…",
+    null
+   ]
+  ],
+  [
+   1174.6883409999996,
+   [
+    false,
+    null,
+    null,
+    null,
+    "Opening book…",
+    null
+   ]
+  ],
+  [
+   318291.073859,
+   [
+    false,
+    3000,
+    3000,
+    true,
+    "Opening book…",
+    null
+   ]
+  ],
+  [
+   319959.785101,
+   [
+    true,
+    3000,
+    3000,
+    true,
+    "Opening book…",
+    null
+   ]
+  ]
+ ],
+ "ok": true,
+ "open": 319989.01130199997,
+ "openMem": [
+  [
+   408.9921875,
+   493.515625
+  ]
+ ]
+}

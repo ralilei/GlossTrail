@@ -973,34 +973,6 @@ describe("G4 coverage service authority and conservative notification forwarding
     f.aggregates.set(bookId, { ...f.aggregates.get(bookId)!, coverage });
     return { ...f, coverage };
   }
-  it("returns the same verified summary without issuing optional reader coverage", async () => {
-    const f = await covered();
-    const summary = await f.service.queryBook!(bookId, context(), "summary");
-    expect(f.notes.load).toHaveBeenCalledOnce();
-    expect(f.store.readBook).toHaveBeenCalledTimes(2);
-    expect(f.store.readBookNoteBinding).not.toHaveBeenCalled();
-    const reader = await f.service.queryBook!(bookId, context());
-    if (!reader.ok || !summary.ok) throw Error("Read failed");
-    const { coverage, ...projection } = reader.value;
-    expect(coverage).toEqual(f.coverage);
-    expect(summary.value).toStrictEqual(projection);
-    expect(f.store.readBookNoteBinding).toHaveBeenCalledOnce();
-  });
-  it("still rejects malformed aggregate evidence and intervening edits in summaries", async () => {
-    const f = await covered();
-    f.coverage.bookId = otherBookId;
-    expect(await f.service.queryBook!(bookId, context(), "summary")).toMatchObject({ ok: false, error: { code: "security-rejected" } });
-    f.coverage.bookId = bookId;
-    const load = f.notes.load.getMockImplementation()!;
-    f.notes.load.mockImplementationOnce(async (id, ctx) => {
-      const result = await load(id, ctx);
-      const current = f.documents.get(id)!;
-      f.documents.set(id, { ...current, annotations: current.annotations.map(item => ({ ...item, color: "green" })) });
-      return result;
-    });
-    expect(await f.service.queryBook!(bookId, context(), "summary")).toMatchObject({ ok: false, error: { code: "conflict" } });
-    expect(f.store.writeBook).not.toHaveBeenCalled();
-  });
   it("retains exact coverage only after independently validating workspace and full book", async () => {
     const f = await covered(), result = await f.service.queryBook!(bookId, context());
     expect(result).toMatchObject({ ok: true, value: { coverage: f.coverage } });

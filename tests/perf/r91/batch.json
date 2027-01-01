@@ -1,0 +1,56 @@
+{
+ "actions": [
+  {
+   "what": "cold reboot",
+   "order": [
+    "zFirst",
+    "zMiddle",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [],
+   "popups": []
+  },
+  {
+   "what": "cancel",
+   "order": [
+    "zFirst",
+    "zMiddle",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [],
+   "popups": []
+  },
+  {
+   "what": "remove selected",
+   "order": [
+    "zFirst",
+    "zLast",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Deleted {0}; awaiting confirmation or recovery {1}; not processed {2}",
+     "Deleted 2; awaiting confirmation or recovery 0; not processed 0",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  }
+ ],
+ "dialogs": [
+  "Delete 2 selected records?\nDelete 2 selected records?\n\nAttached notes will also be deleted. This cannot be undone.\n\nCancel\nDelete",
+  "Delete 2 selected records?\nDelete 2 selected records?\n\nAttached notes will also be deleted. This cannot be undone.\n\nCancel\nDelete"
+ ],
+ "reopen": [
+  "zFirst",
+  "zLast",
+  "kLast"
+ ]
+}

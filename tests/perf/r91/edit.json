@@ -1,0 +1,106 @@
+{
+ "actions": [
+  {
+   "what": "cold reboot",
+   "order": [
+    "zFirst",
+    "zMiddle",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [],
+   "popups": []
+  },
+  {
+   "what": "color",
+   "order": [
+    "zFirst",
+    "zMiddle",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [
+    [
+     "Preparing highlight…",
+     "Preparing highlight…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Saving changes…",
+     "Saving changes…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved; display is updating…",
+     "Highlight saved; display is updating…",
+     true,
+     "status",
+     "polite",
+     "true"
+    ],
+    [
+     "Highlight saved",
+     "Highlight saved",
+     true,
+     "status",
+     "polite",
+     "true"
+    ]
+   ],
+   "popups": []
+  },
+  {
+   "what": "cancel remove",
+   "order": [
+    "zFirst",
+    "zMiddle",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [],
+   "popups": []
+  },
+  {
+   "what": "remove note",
+   "order": [
+    "zFirst",
+    "zMiddle",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [],
+   "popups": []
+  },
+  {
+   "what": "remove highlight",
+   "order": [
+    "zFirst",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "statuses": [],
+   "popups": []
+  }
+ ],
+ "dialogs": [
+  "Remove note?\nRemove note?\n\nThe highlight will stay in the book.\n\nCancel\nRemove note",
+  "Remove note?\nRemove note?\n\nThe highlight will stay in the book.\n\nCancel\nRemove note"
+ ],
+ "reopen": [
+  "zFirst",
+  "zLast",
+  "aMiddle",
+  "kLast"
+ ]
+}
