@@ -123,12 +123,13 @@ test("stacked desktop notices leave the reader Save button clickable without dis
     const page = await browser.newPage();
     await page.setContent(`<!doctype html><style>
       body { margin:0 }
-      .obe-reader-v2 { position:relative; height:630px; top:80px; }
+      .obe-reader-v2 { position:relative; height:630px; top:80px; overflow:hidden; }
       .notice-container { position:fixed; top:22px; right:0; width:320px; padding:10px; box-sizing:border-box;
         z-index:60; overflow:hidden; pointer-events:none; transition:all 150ms }
       .notice { height:50px; pointer-events:auto; margin-bottom:14px; background:black; color:white }
       ${css}</style>
       <div class="obe-reader-v2">
+        <button class="wide-control" style="position:absolute;left:220px">More</button>
         <div class="obe-reader-sheet obe-reader-note-sheet" hidden>
           <div class="obe-reader-sheet-header"><div class="obe-reader-note-actions">
             <button class="obe-reader-sheet-action obe-reader-note-done">Save</button>
@@ -136,19 +137,24 @@ test("stacked desktop notices leave the reader Save button clickable without dis
         </div>
       </div>
       <div class="notice-container"><div class="notice">Highlight saved</div><div class="notice">Highlight saved</div><div class="notice">Note saved</div></div>`);
-    for (const [width, pane] of [[1024, 1024], [1024, 735], [1024, 320], [620, 340], [360, 360]]) {
+    for (const [width, pane] of [[480, 136], [1024, 1024], [1024, 735], [1024, 320], [620, 340], [360, 360]]) {
       await page.setViewportSize({ width, height: 800 });
       const result = await page.evaluate(pane => {
         const root = document.querySelector(".obe-reader-v2");
         const sheet = root.querySelector(".obe-reader-note-sheet");
-        const button = root.querySelector("button");
+        const button = root.querySelector(".obe-reader-note-done");
         const stack = document.querySelector(".notice-container");
         root.style.width = pane + "px";
+        root.style.marginLeft = pane === 136 ? "344px" : "0";
+        sheet.hidden = true;
+        root.scrollLeft = 101;
+        const before = root.scrollLeft;
         sheet.hidden = false;
         const b = button.getBoundingClientRect();
         const box = stack.getBoundingClientRect();
         return {
-          hits: [6,22,38].every(y => button.contains(document.elementFromPoint(b.left + 22, b.top + y))),
+          aligned: (pane !== 136 || before === 101) && sheet.getBoundingClientRect().left === root.getBoundingClientRect().left,
+          hits: [6, 22, 38].every(y => button.contains(document.elementFromPoint(b.left + 22, b.top + y))),
           onScreen: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight,
           notices: [...stack.children].every(el => {
             const n = el.getBoundingClientRect();
@@ -156,8 +162,8 @@ test("stacked desktop notices leave the reader Save button clickable without dis
           }),
         };
       }, pane);
-      assert.deepEqual(result, { hits:true, onScreen:true, notices:true }, JSON.stringify({ width, pane, result }));
-      await page.locator("button").click({ timeout:1500 });
+      assert.deepEqual(result, { aligned: true, hits: true, onScreen: true, notices: true }, JSON.stringify({ width, pane, result }));
+      await page.locator(".obe-reader-note-done").click({ timeout: 1500 });
     }
     await page.evaluate(() => { document.querySelector(".obe-reader-note-sheet").hidden = true; });
     await page.waitForFunction(() => document.querySelector(".notice-container").getBoundingClientRect().right === innerWidth);

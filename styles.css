@@ -2893,6 +2893,11 @@
 .obe-reader-v2 .obe-reader-find-sheet .obe-find-chapter { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .obe-reader-v2 .obe-reader-find-sheet .obe-find-page { flex:none; white-space:nowrap; }
 .obe-reader-v2 .obe-reader-note-time { margin-left:8px; color:var(--obe-muted); font:400 13px/1.5 system-ui,sans-serif; }
+/* Focusing a wide control can scroll an overflow:hidden reader under its
+   sidebar. Keep the sheet inside the pane and let the editor scroll itself. */
+body:not(.is-mobile) .obe-reader-v2:has(> .obe-reader-note-sheet:not([hidden])) {
+  overflow:clip;
+}
 /* Keep stacked desktop notices clear of the active reader control. Only the
    stack moves, so individual notices retain their timers and click targets. */
 .obe-reader-v2 .obe-reader-note-sheet:not([hidden]) .obe-reader-note-done,
