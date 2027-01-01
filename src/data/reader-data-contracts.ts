@@ -1771,8 +1771,8 @@ export interface ReaderDataService {
   continueRestoreActivation?(previewId: string, context: OperationContext, onProgress?: BackupProgressObserver, expectedWorkspaceId?: string): Promise<Result<ActivatedRestoreNew>>;
   importBook(input: EpubImportInput, context: OperationContext): Promise<Result<EpubImportOutcome>>;
   loadBook(bookId: BookId, context: OperationContext): Promise<Result<BookSnapshot>>;
-  /** Optional for G1/G2 callers; G3 reads current Markdown authority without repairing it. */
-  queryBook?(bookId: BookId, context: OperationContext): Promise<Result<ReaderBookProjection>>;
+  /** Summary consumers read current Markdown without requesting a notification coverage proof. */
+  queryBook?(bookId: BookId, context: OperationContext, purpose?: 'summary'): Promise<Result<ReaderBookProjection>>;
   /** No writes or rebase. An intervening full-document/source change remains unconfirmed. */
   confirmBookmarkMutation?(intent: AddBookmarkIntent | RemoveBookmarkIntent, context: OperationContext): Promise<Result<BookmarkMutationObservation>>;
   subscribeBook?(bookId: BookId, listener: (notification: DirectNotification) => void, context: OperationContext): Result<Unsubscribe>;

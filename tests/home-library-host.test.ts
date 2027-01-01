@@ -228,6 +228,7 @@ describe("home/library real-service host", () => {
       { annotationId: "deleted", state: "tombstoned" },
     ] }));
     f.host.ensureNotes([id, id]); await settle();
+    expect(f.service.queryBook).toHaveBeenCalledWith(id, expect.objectContaining({ bookId: id }), "summary");
     expect(f.host.getSnapshot().books[0].notes).toEqual({ status: "ready", value: { highlights: 2, withNotes: 1 } });
     f.host.ensureNotes([id]); await settle(); expect(f.service.queryBook).toHaveBeenCalledTimes(1);
     f.host.ensureNotes([id], true); await settle(); expect(f.service.queryBook).toHaveBeenCalledTimes(2);
