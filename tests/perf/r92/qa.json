@@ -1,0 +1,136 @@
+{
+  "baseline": "a71026f",
+  "tested": {
+    "main.js": "b63ecf7fc5a9718e30df3e3c5493a38180ea387e43391332efc1459a98856ee3",
+    "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+    "styles.css": "01931c5fafe08c5698e04d1ec4f07e977ee571a505c0daea0478beeed2c544ed"
+  },
+  "vitest": {
+    "first": {
+      "passed": 10137,
+      "failed": 1,
+      "skipped": 14
+    },
+    "shards": 12,
+    "disjoint": true,
+    "failed": [
+      "INIT W1 fixed location / production host INIT W1 restores a custom-root full backup into an independent custom target and reads notes after fresh modules"
+    ],
+    "isolatedRechecksEach": {
+      "R91": 2,
+      "long": 2
+    },
+    "initiallySkipped": [
+      "manifest-backed product display name installs the selected package manifest and injects its exact CSS bytes in the SDK model",
+      "field book: read card, jump to the title leaf, then keep turning pages (mobile=false)",
+      "field book: read card, jump to the title leaf, then keep turning pages (mobile=true)",
+      "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=false)",
+      "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=true)",
+      "measures large EPUB card-to-ready and memory on the first open",
+      "local EPUB field fixture: notes projects the complete book, preserves note actions, and resolves specific original image occurrences",
+      "local EPUB field fixture: album projects the complete book, preserves note actions, and resolves specific original image occurrences",
+      "F08 actual Chromium / production paginator reflow anchor preserves the original passage through strictly serial single 18→19 and consecutive 19→12 settings",
+      "F08 actual Chromium / production paginator reflow anchor preserves the original character after text-width changes and narrower/wider reader surfaces",
+      "benchmarks a 300-hit search of a 3,000-paragraph EPUB",
+      "measures the retained heap of a closed 300-hit search",
+      "reader position benchmarks consecutive page turns and block lookups",
+      "reader position benchmarks resolving EPUB highlights and reading positions"
+    ],
+    "passedWithOptInsAndRetry": 10146,
+    "leftUnrun": [
+      "field book: read card, jump to the title leaf, then keep turning pages (mobile=false)",
+      "field book: read card, jump to the title leaf, then keep turning pages (mobile=true)",
+      "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=false)",
+      "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=true)",
+      "local EPUB field fixture: notes projects the complete book, preserves note actions, and resolves specific original image occurrences",
+      "local EPUB field fixture: album projects the complete book, preserves note actions, and resolves specific original image occurrences"
+    ]
+  },
+  "renderer": {
+    "tests": 144,
+    "pass": 144,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "node": {
+    "tests": 28,
+    "pass": 28,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "errors": 0,
+    "warnings": 9
+  },
+  "typecheck": "pass",
+  "nativeOrderAndMessages": {
+    "a1-columns": {
+      "reference": "a1-base",
+      "actions": 6,
+      "includingReopen": true,
+      "sameResultSha256": "44ae4108433932f532fa3e94ebc6fb4710967ef068264c89de0f0a3ccf5e480c"
+    },
+    "a1-long": {
+      "reference": "a1-base",
+      "actions": 6,
+      "includingReopen": true,
+      "sameResultSha256": "44ae4108433932f532fa3e94ebc6fb4710967ef068264c89de0f0a3ccf5e480c"
+    },
+    "cold1-long": {
+      "reference": "cold1-base",
+      "actions": 1,
+      "includingReopen": true,
+      "sameResultSha256": "b17ba00836877efab3473ecbf722e13a1435ebeffc72c7ed9e52a2600aefdea3"
+    },
+    "disk1-long": {
+      "reference": "disk1-base",
+      "actions": 12,
+      "includingReopen": true,
+      "sameResultSha256": "af4773e474908d6d261dfdaa46f6a891a4d186aa85f1e00284e4cedcba27dea2"
+    },
+    "immediate1-long": {
+      "reference": "immediate1-base",
+      "actions": 12,
+      "includingReopen": true,
+      "sameResultSha256": "af4773e474908d6d261dfdaa46f6a891a4d186aa85f1e00284e4cedcba27dea2"
+    },
+    "mina-long": {
+      "reference": "a1-base",
+      "actions": 6,
+      "includingReopen": true,
+      "sameResultSha256": "44ae4108433932f532fa3e94ebc6fb4710967ef068264c89de0f0a3ccf5e480c"
+    },
+    "mino-long": {
+      "reference": "o1-base",
+      "actions": 12,
+      "includingReopen": true,
+      "sameResultSha256": "bb846df61a1c2e87c66818416a51b127f63dd08b0f9a721defbca3b8158de903"
+    },
+    "o1-columns": {
+      "reference": "o1-base",
+      "actions": 12,
+      "includingReopen": true,
+      "sameResultSha256": "bb846df61a1c2e87c66818416a51b127f63dd08b0f9a721defbca3b8158de903"
+    },
+    "o1-long": {
+      "reference": "o1-base",
+      "actions": 12,
+      "includingReopen": true,
+      "sameResultSha256": "bb846df61a1c2e87c66818416a51b127f63dd08b0f9a721defbca3b8158de903"
+    },
+    "retrywindowsbatch2-long": {
+      "reference": "windowsbatch2-base",
+      "actions": 3,
+      "includingReopen": true,
+      "sameResultSha256": "00581778d49b1eeae891a26587b2c2161ce938ec8b4401fbc591804ab8400d19"
+    },
+    "retrywindowsedit4-long": {
+      "reference": "windowsedit4-base",
+      "actions": 5,
+      "includingReopen": true,
+      "sameResultSha256": "f6aed4f7e1b0c67f947eb02fd7deb5889ebe8efe405785b2fd463e990cd3fa09"
+    }
+  }
+}

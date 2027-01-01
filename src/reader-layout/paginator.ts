@@ -32,6 +32,7 @@ interface MountedChapter {
 const EPSILON = 0.5;
 const SCROLL_BLOCK_EPSILON = 0.05;
 const SCROLL_DEBOUNCE_MS = 140;
+const LONG_DESKTOP_SPREADS = 1024;
 const MOBILE_STRIP_HOST = ".obe-v3-reader-modal, body.is-mobile";
 const MOBILE_UNPAGINATED_WIDTH = "calc(100% + 8192px)";
 
@@ -568,7 +569,7 @@ export class Paginator implements ReaderLayoutEngine {
     const cols: 1 | 2 = !scroll && settings.columns === "2" && !narrow ? 2 : 1;
     const gap = cols === 2 ? 48 : 0;
     const slot = width / cols;
-    const columnWidth = scroll ? width : slot - gap;
+    const columnWidth = slot - gap;
     const side = cols === 2 ? 48 : width <= 600 ? 26 : width <= 820 ? 42 : 60;
     const maxCh = Number(settings.maxLineCh) || 0;
     const fontSize = Number(settings.fontSize) || defaults.fontSize;
@@ -593,7 +594,7 @@ export class Paginator implements ReaderLayoutEngine {
     // the whole animated book. Keep the same inset inside each desktop section.
     const desktopPages = epubPages && !mobileStrip;
     const inset = gap / 2 + gutter;
-    const columnGap = desktopPages ? 0 : 2 * inset;
+    const columnGap = mobileStrip ? 2 * inset : 0;
 
     const vertical = container.closest(".obe-view") ? 0 : Math.min(20, Math.floor(height / 4));
     const textHeight = Math.max(1, height - 2 * vertical);
@@ -601,27 +602,31 @@ export class Paginator implements ReaderLayoutEngine {
 
     flow.dir = "ltr";
     if (structured) {
-      const flowW = scroll ? width : (desktopPages ? cols : 4000) * slot - columnGap;
-      flow.classList.remove("obe-flow-anim");
+      const flowW = mobileStrip ? 4000 * slot - columnGap : width;
+      flow.classList.remove("obe-flow-anim", "obe-flow-long");
+      // Prime the spread before layout. Switching transforms after measuring
+      // the book makes Chromium revisit all fragments on open or first turn.
+      const indexed = desktopPages && this.animatePages && typeof CSSPropertyRule === "function";
+      flow.style.setProperty("--obe-page-x", indexed ? "0" : "");
       Object.assign(flow.style, {
-        width: scroll ? `${width}px` : `${flowW}px`,
+        width: `${flowW}px`,
         height: scroll ? "auto" : `${height}px`,
         minHeight: scroll ? "100%" : "0px",
         boxSizing: "content-box",
         position: "relative",
-        left: scroll ? "0px" : `${columnGap / 2}px`,
+        left: `${columnGap / 2}px`,
         top: "0px",
         margin: "0px",
         padding: scroll ? `${vertical}px 0` : "0px",
         columnWidth: scroll ? "auto" : `${slot - columnGap}px`,
-        columnCount: scroll ? "auto" : desktopPages ? String(cols) : "auto",
+        columnCount: desktopPages ? String(cols) : "auto",
         columnGap: scroll ? "normal" : `${columnGap}px`,
         columnFill: scroll ? "balance" : "auto",
         orphans: "1",
         widows: "1",
-        overflow: scroll ? "visible" : mobileStrip ? "clip" : "visible",
+        overflow: mobileStrip ? "clip" : "visible",
         willChange: desktopPages ? "auto" : "transform",
-        transform: scroll ? "none" : "translateX(0px)",
+        transform: scroll ? "none" : indexed ? `translateX(calc(var(--obe-page-x) * -${width}px))` : "translateX(0px)",
         fontFamily: resolveFontStack(font),
         fontSize: `${fontSize}px`,
         lineHeight,
@@ -713,6 +718,8 @@ export class Paginator implements ReaderLayoutEngine {
       this.cols = cols;
       this.columnPitch = slot;
       this.total = Math.max(1, Math.ceil(occupied / cols));
+      // Transitioning transform on a long book paints every column.
+      flow.classList.toggle("obe-flow-long", this.total >= LONG_DESKTOP_SPREADS && Boolean(flow.style.getPropertyValue("--obe-page-x")));
       return true;
     }
 
@@ -742,25 +749,20 @@ export class Paginator implements ReaderLayoutEngine {
     }
     const top = `${this.verticalSpreadOffset()}px`;
     const x = -Math.round(this._spreadOffset());
-    const transform = this._mobileEpubStrip ? `translate3d(${x}px, 0, 0)` : `translateX(${x}px)`;
-    const moved = flow.style.transform !== transform;
+    const indexed = flow.style.getPropertyValue("--obe-page-x");
+    const turning = animate && this.animatePages;
     if (flow.style.top !== top) flow.style.top = top;
-    if (!animate || !this.animatePages) {
-      flow.classList.remove("obe-flow-anim");
-      if (moved) flow.style.transform = transform;
-      if (!building && this.animatePages) {
-        // Commit the jump with the transition disabled. Re-arm it after the
-        // destination settles so the very next turn can animate from there.
-        flow.getBoundingClientRect();
-        flow.classList.add("obe-flow-anim");
-      }
-      return;
+    if (flow.classList.contains("obe-flow-anim") !== turning) {
+      flow.classList.toggle("obe-flow-anim", turning);
+      if (turning) flow.getBoundingClientRect();
     }
-    if (!flow.classList.contains("obe-flow-anim")) {
-      flow.classList.add("obe-flow-anim");
+    if (indexed) flow.style.setProperty("--obe-page-x", String(this.spread));
+    else flow.style.transform = this._mobileEpubStrip ? `translate3d(${x}px, 0, 0)` : `translateX(${x}px)`;
+    if (!building && !turning && this.animatePages) {
+      // Commit a jump with the transition disabled before re-arming it.
       flow.getBoundingClientRect();
+      flow.classList.add("obe-flow-anim");
     }
-    if (moved) flow.style.transform = transform;
   }
 
   private verticalSpreadOffset(): number {

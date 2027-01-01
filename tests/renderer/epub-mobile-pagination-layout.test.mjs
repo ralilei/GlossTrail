@@ -507,3 +507,62 @@ test('deep reading positions follow the first spanning paragraph after host refl
     assert.deepEqual(result, { scroll:[5000,1,4999,5001], pages:[5000,4999,2,1,5000] });
   } finally { await browser.close(); }
 });
+
+test('long desktop turns animate a single spread without losing deep glyphs, jumps or reversals', async () => {
+  const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
+  try {
+    for (const [width, cols, total, supported] of [
+      [365, 1, 1023, true], [365, 1, 1024, false], [365, 1, 1024, true], [1201, 2, 1100, true],
+    ]) {
+      const page = await fixture(browser, width, false);
+      await page.addStyleTag({ content: '.obe-flow { border-inline: 1px solid transparent; }' });
+      if (!supported) await page.evaluate(() => Object.defineProperty(window, 'CSSPropertyRule', { value: undefined }));
+      const book = Array.from({ length: total * cols }, (_, i) => ({
+        sourceHref: i + '.xhtml', epubPresentation: { primary: true }, nodes: [tag('p', text('Leaf ' + i))],
+      }));
+      const state = await page.evaluate(async ({ preferences, cols, book }) => {
+        const area = document.querySelector('#area'), p = window.createPager();
+        const opts = { ...preferences, columns: String(cols) };
+        await p.build(area, book, opts, 999);
+        const x = () => p.flow.getBoundingClientRect().left - p.clip.getBoundingClientRect().left;
+        const landed = () => x() === -p.spread * p.sw && !p.flow.getAnimations().length;
+        const ready = landed();
+        p.next();
+        const animations = p.flow.getAnimations();
+        const properties = animations.map(a => [a.transitionProperty, a.effect.getTiming().duration, a.effect.getTiming().easing]);
+        animations[0].currentTime = 90;
+        const midway = x();
+        p.prev();
+        const reversed = x();
+        await Promise.all(p.flow.getAnimations().map(a => a.finished));
+        const returned = landed() && p.spread === 999;
+        p.next();
+        p.jumpTo(p.total - 2);
+        const jumped = landed();
+        p.next();
+        await Promise.all(p.flow.getAnimations().map(a => a.finished));
+        const last = p.total - 1;
+        const hit = Array.from(p.flow.querySelectorAll('p')).slice(-cols).every(node => {
+          const range = new Range();
+          range.selectNodeContents(node);
+          const box = range.getBoundingClientRect();
+          return window.measureToc(p)(node) === last && document.elementFromPoint(box.left + 3, box.top + box.height / 2) === node;
+        });
+        const end = landed() && p.spread === last;
+        await p.build(area, book, { ...opts, readMode: 'scroll' }, 0);
+        const scrolled = getComputedStyle(p.flow).transform === 'none';
+        await p.build(area, book, { ...opts, pageTurnAnimation: false }, 999);
+        p.next();
+        return { total:p.total, ready, properties, midway, reversed, returned, jumped, hit, end, scrolled, instant:landed() };
+      }, { preferences, cols, book });
+      assert.equal(state.total, total);
+      const property = supported && total >= 1024 ? '--obe-page-x' : 'transform';
+      assert.deepEqual(state.properties, [[property, 180, 'ease-out']]);
+      assert.ok(state.midway > -1000 * width && state.midway < -999 * width);
+      assert.ok(Math.abs(state.reversed - state.midway) < 1, JSON.stringify(state));
+      assert.ok(state.ready && state.returned && state.jumped && state.hit && state.end && state.scrolled && state.instant,
+        JSON.stringify(state));
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});

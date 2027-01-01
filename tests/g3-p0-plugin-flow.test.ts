@@ -24025,6 +24025,8 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
     ("U7 $exit before consent performs zero recovery or Vault I/O (mobile=$mobile)", async ({ mobile, exit }) => {
       const { f, reader, service } = await u7PendingFixture(mobile);
       await openOriginalHighlights(reader);
+      // The failed highlight also refreshes the shelf. Observe only I/O from the recovery dialog.
+      await settleLibrarySummaries(f);
       const reconcile = vi.spyOn(service, "reconcile"), queries = vi.spyOn(reader._v3Session, "queryBook");
       const read = vi.spyOn(f.vault, "readBinary"), rename = vi.spyOn(f.vault, "rename"), create = vi.spyOn(f.vault, "createBinary");
       const before = [...f.vault.bytes].map(([path, value]) => [path, Array.from(value)]);

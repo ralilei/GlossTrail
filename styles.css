@@ -1463,8 +1463,18 @@
   visibility: hidden;
 }
 
+@property --obe-page-x {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 .obe-flow-anim {
   transition: transform 180ms ease-out;
+}
+
+.obe-flow-long.obe-flow-anim {
+  transition-property: --obe-page-x;
 }
 
 .obe-flow .obe-section {
