@@ -172,6 +172,10 @@ test("stacked desktop notices leave the reader Save button clickable without dis
       const right = left.cloneNode(true);
       left.after(right);
       for (const [i, root] of [left, right].entries()) {
+        const tabs = document.createElement("div");
+        tabs.className = "workspace-tabs";
+        root.before(tabs);
+        tabs.append(root);
         Object.assign(root.style, { position: "absolute", left: (344 + i * 298) + "px", width: "298px" });
         const field = document.createElement("textarea");
         field.value = "draft " + i;
@@ -179,8 +183,9 @@ test("stacked desktop notices leave the reader Save button clickable without dis
       }
     });
     const save = page.locator(".obe-reader-note-done");
-    for (const i of [1, 0, 1]) {
-      await page.locator("textarea").nth(i).focus();
+    for (const i of [1, 0, null, 1]) {
+      if (i === null) await page.evaluate(() => document.activeElement.blur());
+      else await page.locator("textarea").nth(i).focus();
       for (const button of await save.all()) {
         await button.click({ trial: true, timeout: 1500 });
       }

@@ -2898,26 +2898,26 @@
 body:not(.is-mobile) .obe-reader-v2:has(> .obe-reader-note-sheet:not([hidden])) {
   overflow:clip;
 }
-/* A split can have two note sheets. Keep separate anchors for the focused
-   and background controls so the last element in DOM order cannot win both. */
+/* Keep a separate anchor for the second pane even if focus moves to
+   the sidebar or a notice. Otherwise the last Save button wins both panes. */
 .obe-reader-v2 .obe-reader-note-sheet:not([hidden]) .obe-reader-note-done,
 .obe-reader-v2 .obe-hl-popup-on {
   anchor-name: --obe-reader-action;
 }
-.obe-reader-v2 .obe-reader-note-sheet:focus-within .obe-reader-note-done,
-.obe-reader-v2 .obe-hl-popup-on:focus-within {
-  anchor-name: --obe-reader-focused-action;
+.workspace-tabs:has(.obe-reader-v2 > :is(.obe-reader-note-sheet:not([hidden]), .obe-hl-popup-on))
+  ~ .workspace-tabs .obe-reader-v2 :is(.obe-reader-note-sheet:not([hidden]) .obe-reader-note-done, .obe-hl-popup-on) {
+  anchor-name: --obe-reader-second-action;
 }
 body:not(.is-mobile):has(.obe-reader-v2 > :is(.obe-reader-note-sheet:not([hidden]), .obe-hl-popup-on)) > .notice-container {
   right:64px;
   max-width:calc(100vw - 64px);
-  right:max(anchor(--obe-reader-focused-action left, 0px), anchor(--obe-reader-action left, 0px));
+  right:max(anchor(--obe-reader-second-action left, 0px), anchor(--obe-reader-action left, 0px));
   position-try-fallbacks:flip-inline, --obe-reader-below-action;
   transition-property:opacity;
 }
 @position-try --obe-reader-below-action {
   right:0;
-  top:max(anchor(--obe-reader-focused-action bottom, 0px), anchor(--obe-reader-action bottom, 0px));
+  top:max(anchor(--obe-reader-second-action bottom, 0px), anchor(--obe-reader-action bottom, 0px));
 }
 .obe-reader-v2 .obe-reader-note-actions { grid-column:3; grid-row:1; display:flex; align-items:center; justify-content:flex-end; gap:4px; }
 .obe-reader-v2 .obe-reader-note-sheet .obe-reader-sheet-body {
