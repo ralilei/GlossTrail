@@ -1,0 +1,113 @@
+{
+  "product": "510081d",
+  "baseline": "a71026f",
+  "dist": {
+    "main.js": "7a0cdb608274c2f0408a46249357b635f83f954cd65d6ed0e77ff85af664b31d",
+    "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+    "styles.css": "7df3e46ee53eedf5bd47c92b157e3f3372325a33da009a207f1cc805315878e4"
+  },
+  "typecheck": "pass",
+  "lint": {
+    "warnings": 9,
+    "errors": 0
+  },
+  "vitest": {
+    "first": {
+      "passed": 10138,
+      "failed": 2,
+      "skipped": 12
+    },
+    "disjointFlowShards": 12,
+    "timeout5000ms": [
+      "G5 backup and restore experience G5 restore UX activates reading-data-only backups without inventing sources and retains notes after restart (mobile=false)",
+      "P1 real selected-book UI integration separates ZIP verification, one-book impact/cancellation and publication in an occupied library (prior backup=true)"
+    ],
+    "isolatedRechecks": {
+      "final": {
+        "runs": 2,
+        "passedEach": 4
+      },
+      "r91": {
+        "runs": 2,
+        "passedEach": 4
+      }
+    },
+    "additionalEnabled": [
+      "benchmarks a 300-hit search of a 3,000-paragraph EPUB",
+      "measures the retained heap of a closed 300-hit search",
+      "reader position benchmarks consecutive page turns and block lookups",
+      "reader position benchmarks resolving EPUB highlights and reading positions",
+      "manifest-backed product display name installs the selected package manifest and injects its exact CSS bytes in the SDK model",
+      "measures large EPUB card-to-ready and memory on the first open"
+    ],
+    "unavailable": [
+      "local EPUB field fixture: notes projects the complete book, preserves note actions, and resolves specific original image occurrences",
+      "local EPUB field fixture: album projects the complete book, preserves note actions, and resolves specific original image occurrences",
+      "field book: read card, jump to the title leaf, then keep turning pages (mobile=false)",
+      "field book: read card, jump to the title leaf, then keep turning pages (mobile=true)",
+      "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=false)",
+      "field book TOC keeps targets stable in translated multi-column layout and routes cover/copyright (mobile=true)"
+    ],
+    "uniquePassedIncludingRetries": 10146
+  },
+  "node": {
+    "tests": 28,
+    "pass": 28,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "renderer": {
+    "tests": 144,
+    "pass": 144,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "fallback": {
+    "tests": 12,
+    "pass": 12,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0
+  },
+  "fallbackIsRendererSubset": true,
+  "unresolvedNative": {
+    "immediate1-final": {
+      "run": "first attempt, no external edit injected",
+      "previousPending": true,
+      "timeoutMs": 7000,
+      "savedToDisk": "edit 2",
+      "editorStillOpen": true,
+      "message": "Note changed externally; your draft was not saved",
+      "laterRuns": "see lifecycle.csv and burst.csv"
+    }
+  },
+  "excludedProofs": {
+    "a9ff3e1": {
+      "pre": {
+        "sha256": "7b6b0b8b0b5e17112da15625f2cd1f80fe28a375a71f1cef75970d6542e65dab",
+        "result": "Tests  1 failed | 81 passed (82)"
+      },
+      "post": {
+        "sha256": "07b136881ddd78e07ec0438793318186a796aff4f4e77015304a8f5f246627c5",
+        "result": "Tests  82 passed (82)"
+      }
+    },
+    "f297283": {
+      "pre": {
+        "sha256": "0349f357dc5853411c7590b12289d81c1ea2fd140d3dd9daa525083911d97ea9",
+        "result": "Tests  3 failed | 1 passed | 1943 skipped (1947)"
+      },
+      "post": {
+        "sha256": "b71c385fb70381567871c84464a4ad34f7de601c6e5b87a9b7548935e532bf99",
+        "result": "Tests  4 passed | 1943 skipped (1947)"
+      }
+    }
+  },
+  "sourceDiffAgainstR91": [
+    "src/reader-layout/paginator.ts",
+    "src/reader-ui.ts",
+    "styles.css"
+  ]
+}
