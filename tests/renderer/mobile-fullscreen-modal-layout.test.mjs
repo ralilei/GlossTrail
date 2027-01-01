@@ -243,7 +243,7 @@ test("desktop EPUB prose allows drag selection across paged and scroll modes und
     await page.setContent(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
       <body style="margin:0;width:100vw;height:100vh;overflow:hidden;user-select:none;-webkit-user-select:none;--obe-bg:#fff;--obe-text:#222;--obe-border:#ddd;--obe-accent:#6046bf;">
         <div class="workspace-leaf-content obe-reader-host-surface" style="width:100%;height:100%;display:flex;flex-direction:column;">
-          <div class="view-content obe-view obe-reader-v2 obe-reader-ui-hidden" style="position:relative;flex:1 1 auto;display:flex;flex-direction:column;width:100%;height:100%;">
+          <div class="view-content obe-view obe-reader-v2" data-obe-chrome="hidden" style="position:relative;flex:1 1 auto;display:flex;flex-direction:column;width:100%;height:100%;">
             <div class="obe-area" style="flex:1 1 auto;min-height:0;display:flex;"></div>
           </div>
         </div>

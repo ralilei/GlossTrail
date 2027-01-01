@@ -8810,7 +8810,7 @@ describe("G4 bookmarks and contents", () => {
     expect(back).not.toBeNull(); back.click();
     await vi.waitFor(() => expect(reader.pager.spread).toBe(0));
     await reader._v3PendingPositionSaves;
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     assertNoLegacy(f);
   });
 });
@@ -9355,7 +9355,7 @@ describe("G4 navigation return and target feedback", () => {
     // The page-2 seed is settled before later NoOp assertions; retain only its verified old-state copy.
     fixture.assertStateWritesOnly();
     expect(reader.pager.currentBlockIndex()).toBe(1);
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     return result;
   }
 
@@ -9514,7 +9514,7 @@ describe("G4 navigation return and target feedback", () => {
     const right = reader.contentEl.querySelector("[data-obe-v3-return-direction=forward]") as HTMLElement;
     expect(right).not.toBeNull(); expect(right.parentElement).toBe(reader._readerUi.forwardReturnSlot);
     expect(reader.contentEl.querySelector("[data-obe-v3-return-direction=back]")).toBeNull();
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     fixture.assertStateWritesOnly();
     assertNoLegacy(fixture.f);
   }
@@ -10029,7 +10029,7 @@ describe("G4 navigation return and target feedback", () => {
     const row = [...reader.tocPan.querySelectorAll(".obe-toc-item")].find((item: any) => item.textContent.includes("Working destination")) as HTMLElement;
     expect(row).toBeDefined(); reader.contentEl.focus(); reader._readerUi.setVisible(false); row.click();
     await vi.waitFor(() => expect(reader.pager.currentBlockIndex()).toBe(1));
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     await expectReturned(fixture, await returnEntry(reader));
 
     action(reader.contentEl, "Search the book").click();
@@ -10039,7 +10039,7 @@ describe("G4 navigation return and target feedback", () => {
     reader.contentEl.focus(); reader._readerUi.setVisible(false);
     (reader.findPan.querySelector(".obe-find-item") as HTMLElement).click();
     await vi.waitFor(() => expect(reader.pager.currentBlockIndex()).toBe(1));
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     const entry = await returnEntry(reader);
     await settleReaderBufferedPositionCommit(reader, "g4-search-target-position");
     expect(state().resume.locator.range.start).toBe(f.vault.books()[0].annotations[1].locator.range.start);
@@ -10058,7 +10058,7 @@ describe("G4 navigation return and target feedback", () => {
     reader.contentEl.focus(); reader._readerUi.setVisible(false);
     f.plugin.protocolHandlers.get("ob-ebook-open")!(params);
     await vi.waitFor(() => expect(reader.pager.currentBlockIndex()).toBe(1));
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     const entry = await returnEntry(reader);
     await settleReaderBufferedPositionCommit(reader, "g4-same-book-backlink-position");
     expect(reader._v3Session).toBe(session);
@@ -10092,7 +10092,7 @@ describe("G4 navigation return and target feedback", () => {
       expect(reader.pager.currentBlockIndex()).toBe(0);
       reader.contentEl.focus(); reader._readerUi.setVisible(false);
       release(); await older;
-      expect(reader.contentEl.classList.contains("obe-reader-ui-hidden")).toBe(true);
+      expect(reader.contentEl.dataset.obeChrome).toBe("hidden");
       expect(reader.contentEl.querySelector("[data-obe-v3-return]")).toBe(entry);
       expect(reader.pager.currentBlockIndex()).toBe(0);
       await settleReaderBufferedPositionCommit(reader, "g4-stale-origin-position");
@@ -10264,7 +10264,7 @@ describe("G4 navigation return and target feedback", () => {
     expect(resolve).not.toHaveBeenCalled();
     go.click();
     await vi.waitFor(() => expect(preview.element.isConnected).toBe(false));
-    await vi.waitFor(() => expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true));
+    await vi.waitFor(() => expect(reader.contentEl.dataset.obeChrome).toBe("visible"));
     expect(resolve).toHaveBeenCalledOnce(); expect(reader.pager.spread).toBe(0);
     expect(reader._v3ReturnHistory?.length || 0).toBe(history);
     assertNoLegacy(f);
@@ -10274,12 +10274,12 @@ describe("G4 navigation return and target feedback", () => {
     const fixture = await setupNavigation(mobile, false, true);
     const { f, reader } = fixture;
     reader.contentEl.focus(); reader._readerUi.setVisible(false);
-    expect(reader.contentEl.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("hidden");
     const { preview, go } = openNavigationFootnotePreview(fixture);
     go.click();
     await vi.waitFor(() => expect(preview.element.isConnected).toBe(false));
     await vi.waitFor(() => expect(reader.pager.currentBlockIndex()).toBe(2));
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     assertNoLegacy(f);
   });
 
@@ -11283,7 +11283,7 @@ describe("G4 Reader UI parity repairs", () => {
     reader.titleEl.textContent = "Long publication title ".repeat(30);
     reader.contentEl.focus({ preventScroll:true }); ui.setVisible(false);
     const slot = reader.contentEl.querySelector(".obe-reader-title-slot") as HTMLElement;
-    expect(reader.contentEl.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("hidden");
     expect(slot.style.getPropertyValue("--obe-reader-title-clearance")).toBe("52px");
     expect(getComputedStyle(slot).left).toBe("50%");
     expect(getComputedStyle(slot).maxWidth).toContain("--obe-reader-title-clearance");
@@ -11569,7 +11569,7 @@ describe("G4 mobile system bars", () => {
         await new Promise(resolve => view.setTimeout(resolve, 260));
         expect(pager.spread).toBe(index === 0 ? initial + 1 : initial);
         expect(next.mock.calls.length + previous.mock.calls.length).toBe(navigationCount + 1);
-        expect(root.classList.contains("obe-reader-ui-visible")).toBe(shown);
+        expect(root.dataset.obeChrome === "visible").toBe(shown);
         expect(doc.body.classList.contains("is-hidden-nav")).toBe(!shown);
         expect(calls).toEqual(expectedBarCalls);
       }
@@ -11594,14 +11594,14 @@ describe("G4 mobile system bars", () => {
     const dirty = vi.spyOn(reader._v3Session, "markReadingStateDirty");
     expect(native.calls).toEqual([]);
     ui.closeButton.focus(); ui.setVisible(false);
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     expect(native.calls).toEqual([]);
     ui.closeButton.blur(); ui.setVisible(false); ui.setVisible(false);
     await vi.waitFor(() => expect(native.calls).toEqual(mobile ? ["hide"] : []));
-    expect(reader.contentEl.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("hidden");
     ui.openMenu();
     await vi.waitFor(() => expect(native.calls).toEqual(mobile ? ["hide", "restore"] : []));
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     ui.closeMenu();
     expect(reader.pager.flow).toBe(flow); expect(reader.pager.spread).toBe(spread);
     expect(navigation).not.toHaveBeenCalled(); expect(dirty).not.toHaveBeenCalled();
@@ -11639,7 +11639,7 @@ describe("G4 mobile system bars", () => {
     click(left + width / 2);
     await vi.waitFor(() => expect(native.calls).toEqual(["hide"]));
     const staysHidden = () => {
-      expect(root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+      expect(root.dataset.obeChrome).toBe("hidden");
       expect(native.calls).toEqual(["hide"]);
     };
     tap(left + width - 2, staysHidden);
@@ -11650,17 +11650,17 @@ describe("G4 mobile system bars", () => {
     expect(reader.pager.spread).toBe(initial);
     staysHidden();
     tap(left + width / 2, staysHidden);
-    expect(root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(root.dataset.obeChrome).toBe("visible");
     await vi.waitFor(() => expect(native.calls).toEqual(["hide", "restore"]));
     const staysVisible = () => {
-      expect(root.classList.contains("obe-reader-ui-visible")).toBe(true);
+      expect(root.dataset.obeChrome).toBe("visible");
       expect(native.calls).toEqual(["hide", "restore"]);
     };
     tap(left + width - 2, staysVisible);
     expect(reader.pager.spread).toBe(initial + 1);
     staysVisible();
     tap(left + width / 2, staysVisible);
-    expect(root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(root.dataset.obeChrome).toBe("hidden");
     await vi.waitFor(() => expect(native.calls).toEqual(["hide", "restore", "hide"]));
     assertNoLegacy(f);
   });
@@ -11698,7 +11698,7 @@ describe("G4 mobile system bars", () => {
     for (const [x, y] of [[2, 69], [398, 69], [2, 631], [398, 631], [200, 650]]) {
       for (const visible of [true, false]) {
         tap(root, x, y); // The blank space skips the pointer-transparent toolbar.
-        expect(root.classList.contains("obe-reader-ui-visible")).toBe(visible);
+        expect(root.dataset.obeChrome === "visible").toBe(visible);
         expectedCalls.push(visible ? "restore" : "hide");
         await vi.waitFor(() => expect(native.calls).toEqual(expectedCalls));
         expect(reader.pager.spread).toBe(initial);
@@ -11744,7 +11744,7 @@ describe("G4 mobile system bars", () => {
       expect(host).not.toHaveBeenCalled();
       fire(area, "mousedown", center); fire(area, "click", center);
       expect(host).toHaveBeenCalledOnce(); expect(frames).toEqual(["hide", "show"]);
-      expect(root.classList.contains("obe-reader-ui-visible")).toBe(true);
+      expect(root.dataset.obeChrome).toBe("visible");
       fire(area, "mousedown", right); expect(host).toHaveBeenCalledTimes(2);
     } finally {
       win.removeEventListener("mousedown", host); document.body.classList.remove("is-hidden-nav");
@@ -11793,7 +11793,7 @@ describe("G4 mobile system bars", () => {
       expect(systemBarVisible).toBe(true);
       click(edgePoint);
       expect(reader.pager.spread).toBe(initial + 1);
-      expect(root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+      expect(root.dataset.obeChrome).toBe("hidden");
       await vi.waitFor(() => expect(systemBarVisible).toBe(!reconcile));
       expect(calls).toEqual(reconcile
         ? ["plugin:hide", externalRestore, "plugin:restore", "plugin:hide"] : ["plugin:hide", externalRestore]);
@@ -11804,7 +11804,7 @@ describe("G4 mobile system bars", () => {
       click({ ...edgePoint, clientX: left + width / 2 });
       await vi.waitFor(() => expect(calls.at(-1)).toBe("plugin:restore"));
       expect(systemBarVisible).toBe(true);
-      expect(root.classList.contains("obe-reader-ui-visible")).toBe(true);
+      expect(root.dataset.obeChrome).toBe("visible");
     } finally {
       document.body.classList.remove("is-hidden-nav");
     }
@@ -11817,9 +11817,9 @@ describe("G4 mobile system bars", () => {
     await reader._v3PendingPositionSaves;
     const before = g4Bytes(f.vault), flow = reader.pager.flow;
     reader._readerUi.setVisible(false);
-    expect(reader.contentEl.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("hidden");
     reader._readerUi.setVisible(true);
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     expect(hide).not.toHaveBeenCalled(); expect(reader.pager.flow).toBe(flow);
     expect(g4Bytes(f.vault)).toEqual(before); assertNoLegacy(f);
   });
@@ -28582,7 +28582,7 @@ describe("G4 reader shell", () => {
     reader._hideHlPopup({ clearNativeSelection: false });
     const navigation = vi.spyOn(reader._v3Session, "recordNavigation");
     const before = g4Bytes(f.vault), spread = reader.pager.spread;
-    const chromeVisible = reader.contentEl.classList.contains("obe-reader-ui-visible");
+    const chromeVisible = reader.contentEl.dataset.obeChrome === "visible";
     const areaRect = reader.areaEl.getBoundingClientRect();
     const clientX = areaRect.left + areaRect.width - 10;
     const pointerErrors: unknown[] = [];
@@ -28599,7 +28599,7 @@ describe("G4 reader shell", () => {
       window.removeEventListener("error", capturePointerError);
     }
     expect(pointerErrors.map(String)).toEqual([]);
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(chromeVisible);
+    expect(reader.contentEl.dataset.obeChrome === "visible").toBe(chromeVisible);
     expect(reader.pager.spread).toBe(spread);
     expect(navigation).not.toHaveBeenCalled();
     expect(g4Bytes(f.vault)).toEqual(before);
@@ -28648,9 +28648,9 @@ describe("G4 reader shell", () => {
       clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
     reader.contentEl.focus();
     tap();
-    expect(reader.contentEl.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("hidden");
     tap();
-    expect(reader.contentEl.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(reader.contentEl.dataset.obeChrome).toBe("visible");
     expect({ area: reader.areaEl, clip: pager.clip, flow: pager.flow, total: pager.total, spread: pager.spread }).toEqual(before);
     expect(build).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
@@ -28671,10 +28671,10 @@ describe("G4 reader shell", () => {
     const build = vi.spyOn(reader.pager, "build");
     reader._readerUi.setVisible(false);
     clickReaderRootBlank(reader, "left");
-    expect(root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(root.dataset.obeChrome).toBe("visible");
     expect(reader.pager.spread).toBe(spread);
     clickReaderRootBlank(reader, "right");
-    expect(root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(root.dataset.obeChrome).toBe("hidden");
     expect(reader.pager.spread).toBe(spread);
     expect(navigation).not.toHaveBeenCalled(); expect(resolve).not.toHaveBeenCalled();
     expect(dirty).not.toHaveBeenCalled(); expect(apply).not.toHaveBeenCalled(); expect(build).not.toHaveBeenCalled();
@@ -28705,9 +28705,9 @@ describe("G4 reader shell", () => {
     clickReaderRootBlank(reader, "left");
     expect(hidePopup).toHaveBeenCalledOnce();
     expect(reader.hlPopup.classList.contains("obe-hl-popup-on")).toBe(false);
-    expect(root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(root.dataset.obeChrome).toBe("hidden");
     clickReaderRootBlank(reader, "right");
-    expect(root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(root.dataset.obeChrome).toBe("visible");
     expect(hidePopup).toHaveBeenCalledOnce();
     expect(navigation).not.toHaveBeenCalled(); expect(resolve).not.toHaveBeenCalled();
     expect(dirty).not.toHaveBeenCalled(); expect(apply).not.toHaveBeenCalled(); expect(build).not.toHaveBeenCalled();
@@ -29094,7 +29094,7 @@ describe("G4 reader feedback", () => {
       expect(reader.pctEl.textContent).toBe("2 / 5");
       clickReaderEdge(reader, "next");
       expect(reader.pager.spread).toBe(1); expect(record).not.toHaveBeenCalled();
-      expect(reader.contentEl.classList.contains("obe-reader-ui-hidden")).toBe(true);
+      expect(reader.contentEl.dataset.obeChrome).toBe("hidden");
       expect(reader.pctEl.hidden).toBe(false); expect(reader.pctEl.textContent).toBe("2 / 5");
       expect(reader._readerUi.positionButton.disabled).toBe(true);
       expect(g4Bytes(f.vault)).toEqual(before); record.mockRestore();
@@ -32368,7 +32368,7 @@ describe("G4 reader overlay", () => {
     reader.contentEl.focus(); clickAt(bounds.right - 70);
     expect(reader.pager.spread).toBe(1); expect(nav).toHaveBeenCalledOnce();
     clickAt(bounds.left + 70); expect(reader.pager.spread).toBe(0); expect(nav).toHaveBeenCalledTimes(2);
-    const chrome = () => reader.contentEl.classList.contains("obe-reader-ui-visible");
+    const chrome = () => reader.contentEl.dataset.obeChrome === "visible";
     const initial = chrome();
     clickAt(bounds.left + bounds.width / 2);
     expect(chrome()).toBe(!initial);
@@ -35320,7 +35320,7 @@ describe("G4 mobile content repair through original UI", () => {
     const before = reader.pager.spread, next = vi.spyOn(reader.pager, "next"), text = reader.pager.flow.querySelector("p")!;
     selectionTouch("touchstart", text, 240); selectionTouch("touchmove", text, 140); selectionTouch("touchend", text, 140);
     await vi.waitFor(() => expect(reader.pager.spread).toBe(before + 1));
-    expect(next).toHaveBeenCalledOnce(); expect(root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(next).toHaveBeenCalledOnce(); expect(root.dataset.obeChrome).toBe("hidden");
     expect(reader._readerUiOverlay).toBeNull(); assertNoLegacy(f);
   });
 });

@@ -1341,7 +1341,7 @@ describe("createReaderUi", () => {
   it("updates pages without forcing title geometry for unchanged controls", () => {
     const f = createFixture(), ui = createReaderUi(f.options);
     const measure = vi.spyOn(ui.closeButton, "getBoundingClientRect").mockImplementationOnce(() => {
-      expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+      expect(f.root.dataset.obeChrome).toBe("visible");
       return new DOMRect(0, 0, 60, 44);
     });
     ui.setVisible(false);
@@ -1552,7 +1552,7 @@ describe("createReaderUi", () => {
     for (const slot of [ui.returnSlot, forward!]) {
       const button = document.createElement("button"); button.textContent = "3"; slot.append(button);
       button.focus(); ui.setVisible(false);
-      expect(f.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+      expect(f.root.dataset.obeChrome).toBe("hidden");
       expect(slot.getAttribute("aria-hidden")).toBe("false"); expect(slot.hasAttribute("inert")).toBe(false);
       expect(button.tabIndex).toBe(0); expect(document.activeElement).toBe(button);
     }
@@ -1586,15 +1586,15 @@ describe("createReaderUi", () => {
   it("toggles safe root and chrome blank clicks without extending edge navigation", () => {
     const f = createFixture(); f.position.navMode = "click"; const ui = createReaderUi(f.options);
     for (const target of [f.root, f.root.querySelector<HTMLElement>(".obe-reader-ui-top")!, f.root.querySelector<HTMLElement>(".obe-reader-ui-bottom")!]) {
-      ui.setVisible(true); click(target, 1, 1); expect(f.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
-      click(target, 299, 1); expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+      ui.setVisible(true); click(target, 1, 1); expect(f.root.dataset.obeChrome).toBe("hidden");
+      click(target, 299, 1); expect(f.root.dataset.obeChrome).toBe("visible");
     }
     expect(f.navigate).not.toHaveBeenCalled(); expect(f.selectionGesture).not.toHaveBeenCalled();
     const unknown = document.createElement("div"), popup = document.createElement("div"); popup.className = "obe-hl-popup";
     f.root.append(unknown, popup);
-    for (const target of [unknown, popup, f.clip]) { click(target); expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true); }
-    f.objectClick.mockReturnValueOnce(true); click(f.root); expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true);
-    click(f.root); expect(f.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    for (const target of [unknown, popup, f.clip]) { click(target); expect(f.root.dataset.obeChrome).toBe("visible"); }
+    f.objectClick.mockReturnValueOnce(true); click(f.root); expect(f.root.dataset.obeChrome).toBe("visible");
+    click(f.root); expect(f.root.dataset.obeChrome).toBe("hidden");
     ui.dispose();
   });
 
@@ -1607,7 +1607,7 @@ describe("createReaderUi", () => {
     };
     if (kind === "mouse") { pointer("pointerdown"); f.root.focus(); pointer("pointerup"); }
     else { touchEvent("touchstart", f.root, [{ clientX:150, clientY:10 }]); touchEvent("touchend", f.root, [{ clientX:150, clientY:10 }]); f.root.focus(); }
-    click(f.root, 150, 10); expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    click(f.root, 150, 10); expect(f.root.dataset.obeChrome).toBe("visible");
     expect(f.navigate).not.toHaveBeenCalled(); expect(f.selectionGesture).not.toHaveBeenCalled(); ui.dispose();
   });
 
@@ -1619,14 +1619,14 @@ describe("createReaderUi", () => {
     const point = [{ clientX: 150, clientY: 80 }];
     touchEvent("touchstart", f.area, point);
     touchEvent("touchend", f.area, point);
-    expect(f.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(f.root.dataset.obeChrome).toBe("hidden");
     vi.advanceTimersByTime(100);
     const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
     outside.dispatchEvent(tab);
     expect(tab.defaultPrevented).toBe(false);
     f.root.focus(); // jsdom does not perform the native sequential Tab move.
     expect(document.activeElement).toBe(f.root);
-    expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(f.root.dataset.obeChrome).toBe("visible");
     expect(ui.closeButton.hasAttribute("inert")).toBe(false);
     ui.dispose();
   });
@@ -1639,7 +1639,7 @@ describe("createReaderUi", () => {
     if (kind === "multi") touchEvent("touchmove", f.root, [{ clientX:150, clientY:10 }, { clientX:160, clientY:10 }]);
     touchEvent(kind === "cancel" ? "touchcancel" : "touchend", f.root, [{ clientX:kind === "move" ? 210 : 150, clientY:10 }]);
     const event = click(f.root, kind === "move" ? 210 : 150, 10);
-    expect(event.defaultPrevented).toBe(true); expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(event.defaultPrevented).toBe(true); expect(f.root.dataset.obeChrome).toBe("visible");
     expect(f.navigate).not.toHaveBeenCalled(); expect(f.selectionGesture).not.toHaveBeenCalled(); ui.dispose();
   });
 
@@ -1653,7 +1653,7 @@ describe("createReaderUi", () => {
     pointer("pointerdown"); if (kind === "move") pointer("pointermove", 210); if (kind === "long") vi.advanceTimersByTime(350);
     pointer(kind === "cancel" ? "pointercancel" : "pointerup", kind === "move" ? 210 : 150);
     expect(click(f.root, kind === "move" ? 210 : 150, 10).defaultPrevented).toBe(true);
-    expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true); expect(f.selectionGesture).not.toHaveBeenCalled();
+    expect(f.root.dataset.obeChrome).toBe("visible"); expect(f.selectionGesture).not.toHaveBeenCalled();
     expect(f.navigate).not.toHaveBeenCalled(); ui.dispose();
   });
 
@@ -1671,8 +1671,8 @@ describe("createReaderUi", () => {
 
   it("keeps blank lifecycle and disposal from creating selection callbacks", () => {
     const f = createFixture(); let current = true; f.options.isCurrent = () => current; const ui = createReaderUi(f.options);
-    current = false; click(f.root); expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true);
-    current = true; ui.setClosing(true); click(f.root); expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    current = false; click(f.root); expect(f.root.dataset.obeChrome).toBe("visible");
+    current = true; ui.setClosing(true); click(f.root); expect(f.root.dataset.obeChrome).toBe("visible");
     ui.setClosing(false); touchEvent("touchstart", f.root, [{ clientX:150, clientY:10 }]); ui.dispose();
     expect(f.selectionGesture).not.toHaveBeenCalled(); expect(f.navigate).not.toHaveBeenCalled();
   });
@@ -1684,8 +1684,8 @@ describe("createReaderUi", () => {
     touchEvent("touchstart", f.root, [{ clientX:150, clientY:10 }]); selection.removeAllRanges();
     touchEvent("touchend", f.root, [{ clientX:150, clientY:10 }]); const event = click(f.root, 150, 10);
     expect(event.defaultPrevented).toBe(true); expect(f.clearSelection).toHaveBeenCalledOnce();
-    expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true); expect(f.selectionGesture).not.toHaveBeenCalled();
-    click(f.root, 150, 10); expect(f.root.classList.contains("obe-reader-ui-hidden")).toBe(true); ui.dispose();
+    expect(f.root.dataset.obeChrome).toBe("visible"); expect(f.selectionGesture).not.toHaveBeenCalled();
+    click(f.root, 150, 10); expect(f.root.dataset.obeChrome).toBe("hidden"); ui.dispose();
   });
 
   it("G4 bookmark menu refreshes a real selected action without reordering or navigation", () => {
@@ -1875,7 +1875,7 @@ describe("createReaderUi", () => {
     ui.setVisible(false);
     dispatchPositionClick();
     expect(fixture.requestPage).toHaveBeenCalledOnce();
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     expect(fixture.navigate).not.toHaveBeenCalled();
     ui.dispose();
 
@@ -1905,7 +1905,7 @@ describe("createReaderUi", () => {
 
     ui.positionButton.focus();
     ui.setVisible(false);
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     expect(ui.positionButton.getAttribute("aria-hidden")).toBe("false");
     expect(ui.positionButton.hasAttribute("inert")).toBe(false);
 
@@ -1944,7 +1944,7 @@ describe("createReaderUi", () => {
     expect(fixture.objectClick).toHaveBeenCalledOnce();
     expect(laterClick).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(true);
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     expect(fixture.navigate).not.toHaveBeenCalled();
     ui.dispose();
   });
@@ -1967,7 +1967,7 @@ describe("createReaderUi", () => {
     expect(fixture.clearSelection).toHaveBeenCalledOnce();
     expect(laterClick).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(true);
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     expect(fixture.navigate).not.toHaveBeenCalled();
     selection?.removeAllRanges();
     ui.dispose();
@@ -2172,7 +2172,7 @@ describe("createReaderUi", () => {
     const ui = createReaderUi(fixture.options);
 
     click(fixture.area);
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     expect(ui.closeButton.getAttribute("tabindex")).toBe("-1");
     expect(fixture.title.hidden).toBe(false);
     expect(fixture.page.hidden).toBe(false);
@@ -2183,11 +2183,11 @@ describe("createReaderUi", () => {
     expect(vi.getTimerCount()).toBe(0);
 
     click(fixture.area);
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     ui.afterPageChange(3, 3);
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     ui.afterPageChange(3, 4);
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     expect(vi.getTimerCount()).toBe(0);
     ui.dispose();
   });
@@ -2196,8 +2196,8 @@ describe("createReaderUi", () => {
     const fixture = createFixture();
     const changes: boolean[] = [];
     fixture.options.onChromeVisibilityChange = (visible) => {
-      expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(visible);
-      expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(!visible);
+      expect(fixture.root.dataset.obeChrome === "visible").toBe(visible);
+      expect(fixture.root.dataset.obeChrome === "hidden").toBe(!visible);
       changes.push(visible);
     };
     const ui = createReaderUi(fixture.options);
@@ -2222,11 +2222,11 @@ describe("createReaderUi", () => {
     const text = f.area.lastElementChild as HTMLElement;
     touchEvent("touchstart", text, [{ clientX: 200, clientY: 80 }]);
     touchEvent("touchmove", text, [{ clientX: 130, clientY: 80 }]);
-    expect(f.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(f.root.dataset.obeChrome).toBe("hidden");
     touchEvent("touchend", text, [{ clientX: 130, clientY: 80 }]);
     expect(f.navigate).toHaveBeenCalledExactlyOnceWith("next");
     expect(f.position.current).toBe(4); expect(changes).toEqual([true, false]);
-    expect(f.root.classList.contains("obe-reader-ui-hidden")).toBe(true); ui.dispose();
+    expect(f.root.dataset.obeChrome).toBe("hidden"); ui.dispose();
   });
 
   it("reports focus-protected visibility rather than the rejected hide request", () => {
@@ -2234,7 +2234,7 @@ describe("createReaderUi", () => {
     fixture.options.onChromeVisibilityChange = changes;
     const ui = createReaderUi(fixture.options);
     ui.closeButton.focus(); ui.afterPageChange(3, 4);
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     expect(changes.mock.calls).toEqual([[true]]);
     ui.closeButton.blur(); ui.setVisible(false); fixture.root.focus();
     expect(changes.mock.calls).toEqual([[true], [false], [true]]);
@@ -2247,9 +2247,9 @@ describe("createReaderUi", () => {
     const changed = vi.fn(() => { throw new Error("observer failed"); });
     fixture.options.onChromeVisibilityChange = changed;
     const ui = createReaderUi(fixture.options);
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     expect(() => ui.setVisible(false)).not.toThrow();
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     ui.setVisible(false); ui.dispose();
     expect(changed.mock.calls).toEqual([[true], [false]]);
     expect(logged).toHaveBeenCalledTimes(2);
@@ -2261,14 +2261,14 @@ describe("createReaderUi", () => {
     ui.closeButton.focus();
     ui.afterPageChange(3, 4);
     expect(document.activeElement).toBe(ui.closeButton);
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
 
     ui.closeButton.blur();
     ui.setVisible(false);
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     fixture.root.focus();
     expect(document.activeElement).toBe(fixture.root);
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     ui.dispose();
   });
 
@@ -2290,14 +2290,14 @@ describe("createReaderUi", () => {
 
     click(fixture.area, 120);
     expect(fixture.navigate).toHaveBeenLastCalledWith("prev");
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     ui.afterPageChange(3, 3); // failed/no-op navigation
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
 
     click(fixture.area, 380);
     expect(fixture.navigate).toHaveBeenLastCalledWith("next");
     ui.afterPageChange(3, 4);
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     ui.dispose();
   });
 
@@ -2357,7 +2357,7 @@ describe("createReaderUi", () => {
 
     expect(edgeClick.defaultPrevented).toBe(false);
     expect(fixture.navigate).not.toHaveBeenCalled();
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     ui.dispose();
   });
 
@@ -2407,7 +2407,7 @@ describe("createReaderUi", () => {
       expect(hostPress).not.toHaveBeenCalled();
       f.clip.dispatchEvent(new Event("scroll")); // Native scroll reset during paged paint.
       expect(chrome).not.toHaveBeenCalled();
-      expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(visible);
+      expect(f.root.dataset.obeChrome === "visible").toBe(visible);
       sendTouch(f.root, 17);
       compat("click", f.root, 17);
       expect(f.navigate).toHaveBeenCalledTimes(2); // Blank strip has no text-edge receipt.
@@ -2436,7 +2436,7 @@ describe("createReaderUi", () => {
       f.clip.dispatchEvent(new Event("scroll"));
       f.root.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
       expect(bars).not.toHaveBeenCalled(); expect(selection.getRangeAt(0)).toBe(range);
-      expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(visible);
+      expect(f.root.dataset.obeChrome === "visible").toBe(visible);
       expect(f.navigate).not.toHaveBeenCalled();
       selection.removeAllRanges();
       touchEvent("touchstart", text, [point]); touchEvent("touchend", text, [point]); click(text);
@@ -2467,9 +2467,9 @@ describe("createReaderUi", () => {
       ui.setVisible(true); tap(text);
       expect(f.navigate.mock.calls).toEqual([["prev"]]);
       ui.bindClip(f.clip); f.clip.dispatchEvent(new Event("scroll"));
-      expect(f.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+      expect(f.root.dataset.obeChrome).toBe("visible");
       f.position.scrollMode = true; f.clip.dispatchEvent(new Event("scroll"));
-      expect(f.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+      expect(f.root.dataset.obeChrome).toBe("hidden");
     } finally { ui.dispose(); vi.useRealTimers(); }
   });
 
@@ -2622,19 +2622,19 @@ describe("createReaderUi", () => {
     ui.bindClip(fixture.clip);
 
     fixture.clip.dispatchEvent(new Event("scroll"));
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     programmatic = false;
     fixture.clip.dispatchEvent(new Event("scroll"));
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
 
     const replacement = document.createElement("div");
     fixture.root.append(replacement);
     ui.bindClip(replacement);
     ui.setVisible(true);
     fixture.clip.dispatchEvent(new Event("scroll"));
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
     replacement.dispatchEvent(new Event("scroll"));
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     ui.dispose();
     replacement.dispatchEvent(new Event("scroll"));
   });
@@ -2976,7 +2976,7 @@ describe("createReaderUi", () => {
     const focus = vi.spyOn(ui.menuButton, "focus");
     ui.releaseOverlay(id, change !== "no-restore", true);
     expect(focus).not.toHaveBeenCalled(); expect(document.activeElement).toBe(active);
-    if (change !== "disposed") expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    if (change !== "disposed") expect(fixture.root.dataset.obeChrome).toBe("hidden");
     other?.dispose(); ui.dispose(); foreign.remove();
   });
 
@@ -3182,7 +3182,7 @@ describe("createReaderUi", () => {
     expect(vi.getTimerCount()).toBe(1);
 
     vi.advanceTimersByTime(350);
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     const end = touchEvent("touchend", object, [{ clientX: 150, clientY: 80 }]);
     expect(end.defaultPrevented).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
@@ -3222,7 +3222,7 @@ describe("createReaderUi", () => {
     pointer("pointermove", 140, 60);
     selectText(target);
     pointer("pointerup", 140, 60);
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     expect(focusMenu).not.toHaveBeenCalled();
     expect(fixture.clearSelection).not.toHaveBeenCalled();
     expect(selection?.toString()).toBe("other passage");
@@ -3232,7 +3232,7 @@ describe("createReaderUi", () => {
     vi.advanceTimersByTime(350);
     selectText(target);
     touchEvent("touchend", target, [{ clientX: 150, clientY: 80 }]);
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     expect(focusMenu).not.toHaveBeenCalled();
     expect(fixture.clearSelection).not.toHaveBeenCalled();
     expect(selection?.toString()).toBe("other passage");
@@ -3373,13 +3373,13 @@ describe("createReaderUi", () => {
     const ghost = click(object, 150, 80);
     expect(ghost.defaultPrevented).toBe(true);
     expect(fixture.objectClick).not.toHaveBeenCalled();
-    expect(fixture.root.classList.contains("obe-reader-ui-visible")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("visible");
 
     touchEvent("touchstart", object, [{ clientX: 180, clientY: 80 }]);
     touchEvent("touchmove", object, [{ clientX: 125, clientY: 82 }]);
     touchEvent("touchend", object, [{ clientX: 125, clientY: 82 }]);
     expect(fixture.navigate).toHaveBeenCalledWith("next");
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     ui.dispose();
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -3410,7 +3410,7 @@ describe("createReaderUi", () => {
 
     expect(move.defaultPrevented).toBe(false);
     expect(fixture.navigate).not.toHaveBeenCalled();
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     ui.dispose();
   });
 
@@ -3486,7 +3486,7 @@ describe("createReaderUi", () => {
     area.dispatchEvent(new frameWindow.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
 
     expect(objectClick).toHaveBeenCalledOnce();
-    expect(root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(root.dataset.obeChrome).toBe("hidden");
     expect(navigate).toHaveBeenCalledWith("next");
     ui.dispose();
   });
@@ -3541,7 +3541,7 @@ describe("reader overlay corrections", () => {
     fixture.navigate.mockClear();
     click(fixture.area, 20 + width / 2);
     expect(fixture.navigate).not.toHaveBeenCalled();
-    expect(fixture.root.classList.contains("obe-reader-ui-hidden")).toBe(true);
+    expect(fixture.root.dataset.obeChrome).toBe("hidden");
     ui.dispose();
   });
 });

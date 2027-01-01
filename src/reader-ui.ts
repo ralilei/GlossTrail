@@ -286,9 +286,8 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     throw new Error("Reader UI area and display nodes must be inside the supplied root.");
   }
   const rootHadScopeClass = root.classList.contains("obe-reader-v2");
-  const originalRootUiClasses = new Map(
-    ["obe-reader-ui-visible", "obe-reader-ui-hidden", "obe-reader-ui-closing"].map((className) => [className, root.classList.contains(className)]),
-  );
+  const originalChrome = root.dataset.obeChrome;
+  const wasClosing = root.classList.contains("obe-reader-ui-closing");
   const pageHadDisplayClass = page.classList.contains("obe-reader-page-display");
   const percentHadDisplayClass = percent.classList.contains("obe-reader-percent-display");
   const originalTabIndex = root.getAttribute("tabindex");
@@ -545,10 +544,9 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     if (!visible && chromeVisible && preserveFocus && focusIsInControls()) visible = true;
     const changed = visible !== chromeVisible;
     chromeVisible = visible;
-    // Read current button bounds before invalidating the whole reader.
     if (changed) updateTitleClearance();
-    root.classList.toggle("obe-reader-ui-visible", visible);
-    root.classList.toggle("obe-reader-ui-hidden", !visible);
+    // A class change on the book's ancestor makes Blink revisit every column.
+    root.dataset.obeChrome = visible ? "visible" : "hidden";
     for (const control of [closeButton, menuButton]) {
       control.setAttribute("aria-hidden", String(!visible));
       control.toggleAttribute("inert", !visible);
@@ -1933,9 +1931,9 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     }
     if (!pageHadDisplayClass) page.classList.remove("obe-reader-page-display");
     if (!percentHadDisplayClass) percent.classList.remove("obe-reader-percent-display");
-    for (const [className, wasPresent] of originalRootUiClasses) {
-      root.classList.toggle(className, wasPresent);
-    }
+    root.classList.toggle("obe-reader-ui-closing", wasClosing);
+    if (originalChrome === undefined) delete root.dataset.obeChrome;
+    else root.dataset.obeChrome = originalChrome;
     if (!rootHadScopeClass) root.classList.remove("obe-reader-v2");
     if (originalTabIndex === null) root.removeAttribute("tabindex");
     else root.setAttribute("tabindex", originalTabIndex);

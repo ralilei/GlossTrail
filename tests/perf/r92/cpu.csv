@@ -1,0 +1,49 @@
+run,samples,leafToRoot
+narrow1-cpu,1607,(idle)
+narrow1-cpu,475,(program)
+narrow1-cpu,440,getBoundingClientRect > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow1-cpu,52,findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow1-cpu,33,nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow1-cpu,29,appendText > walk > walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition
+narrow1-cpu,18,getClientRects > chapterOutsideViewport > acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost
+narrow1-cpu,16,appendText > walk > walk > walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection
+narrow1-cpu,11,getBoundingClientRect > width > updateTitleClearance > setChromeVisible > hideChrome > afterPageChange > navigateV3ReaderHost > navigate > onClick
+narrow1-cpu,11,getClientRects > getState > refreshReaders > refresh > reader2._v3StatsActivity > navigateV3ReaderHost > navigate > onClick
+narrow1-cpu,10,acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow1-cpu,9,walk > walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave
+narrow1-cpu,7,walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost
+narrow1-cpu,7,getBoundingClientRect > width > updateTitleClearance > updatePositionFeedback > refresh > v3ObserveStateCopyCanonicalResult > saveV3ReadingPosition
+narrow1-cpu,6,chapterOutsideViewport > acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate
+narrow1-cpu,6,hasAttribute > acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate
+narrow2-cpu,1660,(idle)
+narrow2-cpu,374,getBoundingClientRect > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow2-cpu,266,(program)
+narrow2-cpu,44,findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow2-cpu,25,nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow2-cpu,21,getClientRects > chapterOutsideViewport > acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost
+narrow2-cpu,20,acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow2-cpu,18,appendText > walk > walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition
+narrow2-cpu,17,appendText > walk > walk > walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection
+narrow2-cpu,8,walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost
+narrow2-cpu,7,getClientRects > getState > refreshReaders > refresh > reader2._v3StatsActivity > navigateV3ReaderHost > navigate > onClick
+narrow2-cpu,7,getBoundingClientRect > width > updateTitleClearance > updatePositionFeedback > refresh > v3ObserveStateCopyCanonicalResult > saveV3ReadingPosition
+narrow2-cpu,6,walk > walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave
+narrow2-cpu,6,isCanonicalBoundary > captureEpubTextLocatorAt > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate
+narrow2-cpu,5,walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate
+narrow2-cpu,2,visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow3-cpu,1759,(idle)
+narrow3-cpu,355,getBoundingClientRect > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow3-cpu,277,(program)
+narrow3-cpu,28,getClientRects > chapterOutsideViewport > acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost
+narrow3-cpu,25,findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow3-cpu,24,nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow3-cpu,16,isCanonicalBoundary > captureEpubTextLocatorAt > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate
+narrow3-cpu,15,appendText > walk > walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition
+narrow3-cpu,12,getClientRects > getState > refreshReaders > refresh > reader2._v3StatsActivity > navigateV3ReaderHost > navigate > onClick
+narrow3-cpu,11,appendText > walk > walk > walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection
+narrow3-cpu,8,acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate > onClick
+narrow3-cpu,8,chapterOutsideViewport > acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate
+narrow3-cpu,8,walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost
+narrow3-cpu,8,walk > walk > walk > captureIndex > captureRenderedEpubText > captureV3Selection > v3SelectionFromRange > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave
+narrow3-cpu,7,hasAttribute > acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate
+narrow3-cpu,6,get nodeType > acceptNode > nextNode > findText > visibleReaderTextPoint > v3CurrentResumeSelection > saveV3ReadingPosition > scheduleV3ReadingPositionSave > navigateV3ReaderHost > navigate

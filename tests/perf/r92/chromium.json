@@ -1,0 +1,514 @@
+{
+  "browser": "143.0.7499.4",
+  "outcomes": [
+    {
+      "variant": "r91",
+      "buildSha256": "efc902afb9185f9faa0f775365bd280cab3b51c5e75ea0dfe708076c3feafc51",
+      "viewport": {
+        "width": 365,
+        "height": 530,
+        "dpr": 2
+      },
+      "fixtureSha256": "68bf98bbf3e4472618b8c60955ff362f5ea0764138d895f2ceeb2de0a1da13f4",
+      "sourceParagraphs": 1200,
+      "initial": {
+        "paragraphs": 6000,
+        "total": 6005,
+        "spread": 5704,
+        "area": [
+          0,
+          0,
+          365,
+          530
+        ],
+        "flow": {
+          "width": "313px",
+          "columnWidth": "313px",
+          "columnGap": "52px",
+          "left": "26px"
+        },
+        "sw": 365
+      },
+      "forward": {
+        "name": "forward",
+        "direction": "next",
+        "target": 5705,
+        "click": {
+          "trusted": true,
+          "dir": "next",
+          "before": 5704,
+          "after": 5705,
+          "dispatchMs": 0.19999980926513672
+        },
+        "after": {
+          "spread": 5705,
+          "total": 6005,
+          "transformX": -2082320,
+          "expectedX": -2082325,
+          "layoutOffset": -2082325,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 2,
+        "pacMaxMs": 9264.67,
+        "pacTotalMs": 9292.277,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 9507.611,
+        "longTasksMs": [
+          9507.611,
+          73.972
+        ]
+      },
+      "reverse": {
+        "name": "reverse",
+        "direction": "prev",
+        "target": 5704,
+        "click": {
+          "trusted": true,
+          "dir": "prev",
+          "before": 5705,
+          "after": 5704,
+          "dispatchMs": 0.2999997138977051
+        },
+        "after": {
+          "spread": 5704,
+          "total": 6005,
+          "transformX": -2081960,
+          "expectedX": -2081960,
+          "layoutOffset": -2081960,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 2,
+        "pacMaxMs": 9520.458,
+        "pacTotalMs": 9566.472,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 9522.124,
+        "longTasksMs": [
+          9522.124,
+          51.443
+        ]
+      },
+      "interrupted": {
+        "name": "reverse-during-forward-animation",
+        "directions": [
+          "next",
+          "prev"
+        ],
+        "clickProof": [
+          {
+            "trusted": true,
+            "dir": "next",
+            "before": 5704,
+            "after": 5705,
+            "dispatchMs": 0.20000028610229492
+          },
+          {
+            "trusted": true,
+            "dir": "prev",
+            "before": 5705,
+            "after": 5704,
+            "dispatchMs": 2.1999998092651367
+          }
+        ],
+        "animationAtReverseInput": {
+          "currentTime": 33.296999745815015,
+          "duration": 180
+        },
+        "after": {
+          "spread": 5704,
+          "total": 6005,
+          "transformX": -2081960,
+          "expectedX": -2081960,
+          "layoutOffset": -2081960,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 2,
+        "pacMaxMs": 8988.329,
+        "pacTotalMs": 9026.782,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 8990.859,
+        "longTasksMs": [
+          8990.859,
+          91.575
+        ]
+      }
+    },
+    {
+      "variant": "columns-only",
+      "buildSha256": "25aa0ece24893ce2fa61b81e69c009c1e4f679226145516255f44f3b7bb2758b",
+      "viewport": {
+        "width": 365,
+        "height": 530,
+        "dpr": 2
+      },
+      "fixtureSha256": "68bf98bbf3e4472618b8c60955ff362f5ea0764138d895f2ceeb2de0a1da13f4",
+      "sourceParagraphs": 1200,
+      "initial": {
+        "paragraphs": 6000,
+        "total": 6005,
+        "spread": 5704,
+        "area": [
+          0,
+          0,
+          365,
+          530
+        ],
+        "flow": {
+          "width": "365px",
+          "columnWidth": "365px",
+          "columnGap": "0px",
+          "left": "0px"
+        },
+        "sw": 365
+      },
+      "forward": {
+        "name": "forward",
+        "direction": "next",
+        "target": 5705,
+        "click": {
+          "trusted": true,
+          "dir": "next",
+          "before": 5704,
+          "after": 5705,
+          "dispatchMs": 0.09999990463256836
+        },
+        "after": {
+          "spread": 5705,
+          "total": 6005,
+          "transformX": -2082320,
+          "expectedX": -2082325,
+          "layoutOffset": -2082325,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 2,
+        "pacMaxMs": 38.67,
+        "pacTotalMs": 57.738,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 257.453,
+        "longTasksMs": [
+          257.453
+        ]
+      },
+      "reverse": {
+        "name": "reverse",
+        "direction": "prev",
+        "target": 5704,
+        "click": {
+          "trusted": true,
+          "dir": "prev",
+          "before": 5705,
+          "after": 5704,
+          "dispatchMs": 0.20000028610229492
+        },
+        "after": {
+          "spread": 5704,
+          "total": 6005,
+          "transformX": -2081960,
+          "expectedX": -2081960,
+          "layoutOffset": -2081960,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 2,
+        "pacMaxMs": 49.594,
+        "pacTotalMs": 86.801,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 50.628,
+        "longTasksMs": [
+          50.628
+        ]
+      },
+      "interrupted": {
+        "name": "reverse-during-forward-animation",
+        "directions": [
+          "next",
+          "prev"
+        ],
+        "clickProof": [
+          {
+            "trusted": true,
+            "dir": "next",
+            "before": 5704,
+            "after": 5705,
+            "dispatchMs": 0.20000028610229492
+          },
+          {
+            "trusted": true,
+            "dir": "prev",
+            "before": 5705,
+            "after": 5704,
+            "dispatchMs": 0.20000028610229492
+          }
+        ],
+        "animationAtReverseInput": {
+          "currentTime": 33.38099981394427,
+          "duration": 180
+        },
+        "after": {
+          "spread": 5704,
+          "total": 6005,
+          "transformX": -2081960,
+          "expectedX": -2081960,
+          "layoutOffset": -2081960,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 2,
+        "pacMaxMs": 66.494,
+        "pacTotalMs": 100.646,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 67.445,
+        "longTasksMs": [
+          67.445
+        ]
+      }
+    },
+    {
+      "variant": "columns-plus-long",
+      "buildSha256": "b63ecf7fc5a9718e30df3e3c5493a38180ea387e43391332efc1459a98856ee3",
+      "viewport": {
+        "width": 365,
+        "height": 530,
+        "dpr": 2
+      },
+      "fixtureSha256": "68bf98bbf3e4472618b8c60955ff362f5ea0764138d895f2ceeb2de0a1da13f4",
+      "sourceParagraphs": 1200,
+      "initial": {
+        "paragraphs": 6000,
+        "total": 6005,
+        "spread": 5704,
+        "area": [
+          0,
+          0,
+          365,
+          530
+        ],
+        "flow": {
+          "width": "365px",
+          "columnWidth": "365px",
+          "columnGap": "0px",
+          "left": "0px"
+        },
+        "sw": 365
+      },
+      "forward": {
+        "name": "forward",
+        "direction": "next",
+        "target": 5705,
+        "click": {
+          "trusted": true,
+          "dir": "next",
+          "before": 5704,
+          "after": 5705,
+          "dispatchMs": 0.09999990463256836
+        },
+        "after": {
+          "spread": 5705,
+          "total": 6005,
+          "transformX": -2082320,
+          "expectedX": -2082325,
+          "layoutOffset": -2082325,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 11,
+        "pacMaxMs": 0.103,
+        "pacTotalMs": 0.824,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 75.161,
+        "longTasksMs": [
+          75.161,
+          51.928
+        ]
+      },
+      "reverse": {
+        "name": "reverse",
+        "direction": "prev",
+        "target": 5704,
+        "click": {
+          "trusted": true,
+          "dir": "prev",
+          "before": 5705,
+          "after": 5704,
+          "dispatchMs": 0.20000028610229492
+        },
+        "after": {
+          "spread": 5704,
+          "total": 6005,
+          "transformX": -2081960,
+          "expectedX": -2081960,
+          "layoutOffset": -2081960,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 11,
+        "pacMaxMs": 0.137,
+        "pacTotalMs": 1.192,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 9.814,
+        "longTasksMs": []
+      },
+      "interrupted": {
+        "name": "reverse-during-forward-animation",
+        "directions": [
+          "next",
+          "prev"
+        ],
+        "clickProof": [
+          {
+            "trusted": true,
+            "dir": "next",
+            "before": 5704,
+            "after": 5705,
+            "dispatchMs": 0.09999990463256836
+          },
+          {
+            "trusted": true,
+            "dir": "prev",
+            "before": 5705,
+            "after": 5704,
+            "dispatchMs": 0.20000028610229492
+          }
+        ],
+        "animationAtReverseInput": {
+          "currentTime": 33.33200000000147,
+          "duration": 180
+        },
+        "after": {
+          "spread": 5704,
+          "total": 6005,
+          "transformX": -2081960,
+          "expectedX": -2081960,
+          "layoutOffset": -2081960,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 5,
+        "pacMaxMs": 0.139,
+        "pacTotalMs": 0.5409999999999999,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 7.727,
+        "longTasksMs": []
+      }
+    },
+    {
+      "variant": "worktree-9befa96-current",
+      "buildSha256": "7a0cdb608274c2f0408a46249357b635f83f954cd65d6ed0e77ff85af664b31d",
+      "viewport": {
+        "width": 365,
+        "height": 530,
+        "dpr": 2
+      },
+      "fixtureSha256": "68bf98bbf3e4472618b8c60955ff362f5ea0764138d895f2ceeb2de0a1da13f4",
+      "sourceParagraphs": 1200,
+      "initial": {
+        "paragraphs": 6000,
+        "total": 6005,
+        "spread": 5704,
+        "area": [
+          0,
+          0,
+          365,
+          530
+        ],
+        "flow": {
+          "width": "365px",
+          "columnWidth": "365px",
+          "columnGap": "0px",
+          "left": "0px"
+        },
+        "sw": 365
+      },
+      "forward": {
+        "name": "forward",
+        "direction": "next",
+        "target": 5705,
+        "click": {
+          "trusted": true,
+          "dir": "next",
+          "before": 5704,
+          "after": 5705,
+          "dispatchMs": 0.40000009536743164
+        },
+        "after": {
+          "spread": 5705,
+          "total": 6005,
+          "transformX": -2082320,
+          "expectedX": -2082325,
+          "layoutOffset": -2082325,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 11,
+        "pacMaxMs": 0.146,
+        "pacTotalMs": 1.222,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 71.6,
+        "longTasksMs": [
+          71.6,
+          55.025
+        ]
+      },
+      "reverse": {
+        "name": "reverse",
+        "direction": "prev",
+        "target": 5704,
+        "click": {
+          "trusted": true,
+          "dir": "prev",
+          "before": 5705,
+          "after": 5704,
+          "dispatchMs": 0.3000001907348633
+        },
+        "after": {
+          "spread": 5704,
+          "total": 6005,
+          "transformX": -2081960,
+          "expectedX": -2081960,
+          "layoutOffset": -2081960,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 11,
+        "pacMaxMs": 0.298,
+        "pacTotalMs": 1.5350000000000004,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 13.8,
+        "longTasksMs": []
+      },
+      "interrupted": {
+        "name": "reverse-during-forward-animation",
+        "directions": [
+          "next",
+          "prev"
+        ],
+        "clickProof": [
+          {
+            "trusted": true,
+            "dir": "next",
+            "before": 5704,
+            "after": 5705,
+            "dispatchMs": 0.3000001907348633
+          },
+          {
+            "trusted": true,
+            "dir": "prev",
+            "before": 5705,
+            "after": 5704,
+            "dispatchMs": 0.09999990463256836
+          }
+        ],
+        "animationAtReverseInput": {
+          "currentTime": 66.64599999999865,
+          "duration": 180
+        },
+        "after": {
+          "spread": 5704,
+          "total": 6005,
+          "transformX": -2081960,
+          "expectedX": -2081960,
+          "layoutOffset": -2081960,
+          "runningAnimations": 0
+        },
+        "pacUpdates": 12,
+        "pacMaxMs": 0.162,
+        "pacTotalMs": 1.4929999999999999,
+        "taskEventName": "RunTask",
+        "taskMaxMs": 16.179,
+        "longTasksMs": []
+      }
+    }
+  ]
+}

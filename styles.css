@@ -2682,7 +2682,7 @@
 .obe-reader-v2 .obe-reader-return-slot:empty { display:none; }
 .obe-reader-v2 .obe-reader-forward-return-slot { grid-column:3; justify-self:end; transform:none; }
 /* The hidden X keeps its track, so the return pill can occupy that edge without reflowing text. */
-.obe-reader-v2.obe-reader-ui-hidden .obe-reader-forward-return-slot { transform:translateX(calc(var(--obe-reader-control-size) + 8px)); }
+.obe-reader-v2[data-obe-chrome="hidden"] .obe-reader-forward-return-slot { transform:translateX(calc(var(--obe-reader-control-size) + 8px)); }
 .obe-reader-v2 .obe-reader-return-slot > .obe-note-back[data-obe-v3-return] {
   appearance:none; position:relative; inset:auto; transform:none; box-shadow:none; animation:none;
   display:flex; align-items:center; justify-content:center; gap:4px;
@@ -2716,9 +2716,9 @@
 }
 .obe-reader-v2 .obe-reader-position-button [hidden] { display:none; }
 .obe-reader-v2 .obe-reader-position-button:disabled { opacity:1; pointer-events:none; cursor:default; }
-.obe-reader-v2.obe-reader-ui-hidden .obe-reader-position-button { pointer-events:none; }
-.obe-reader-v2.obe-reader-ui-hidden .obe-reader-close-button,
-.obe-reader-v2.obe-reader-ui-hidden .obe-reader-menu-button { opacity:0; visibility:hidden; pointer-events:none; }
+.obe-reader-v2[data-obe-chrome="hidden"] .obe-reader-position-button { pointer-events:none; }
+.obe-reader-v2[data-obe-chrome="hidden"] .obe-reader-close-button,
+.obe-reader-v2[data-obe-chrome="hidden"] .obe-reader-menu-button { opacity:0; visibility:hidden; pointer-events:none; }
 .obe-reader-v2 .obe-reader-menu-veil { position:absolute; inset:0; z-index:35; background:rgba(0,0,0,.12); }
 .obe-reader-v2 .obe-reader-menu {
   position:absolute; right:16px; bottom:calc(var(--obe-reader-safe-bottom) + 56px);

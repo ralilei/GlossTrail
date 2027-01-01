@@ -511,12 +511,16 @@ test('deep reading positions follow the first spanning paragraph after host refl
 test('long desktop turns animate a single spread without losing deep glyphs, jumps or reversals', async () => {
   const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
   try {
-    for (const [width, cols, total, supported] of [
-      [365, 1, 1023, true], [365, 1, 1024, false], [365, 1, 1024, true], [1201, 2, 1100, true],
+    for (const [width, cols, total, supported, typed = true] of [
+      [365, 1, 1023, true], [365, 1, 1024, false], [365, 1, 1024, true, false], [365, 1, 1024, true], [1201, 2, 1100, true],
     ]) {
       const page = await fixture(browser, width, false);
       await page.addStyleTag({ content: '.obe-flow { border-inline: 1px solid transparent; }' });
       if (!supported) await page.evaluate(() => Object.defineProperty(window, 'CSSPropertyRule', { value: undefined }));
+      if (!typed) await page.evaluate(() => {
+        const supports = CSS.supports.bind(CSS);
+        CSS.supports = (...args) => args[0] === 'opacity' && args[1]?.includes('attr(') ? false : supports(...args);
+      });
       const book = Array.from({ length: total * cols }, (_, i) => ({
         sourceHref: i + '.xhtml', epubPresentation: { primary: true }, nodes: [tag('p', text('Leaf ' + i))],
       }));
@@ -527,7 +531,10 @@ test('long desktop turns animate a single spread without losing deep glyphs, jum
         const x = () => p.flow.getBoundingClientRect().left - p.clip.getBoundingClientRect().left;
         const landed = () => x() === -p.spread * p.sw && !p.flow.getAnimations().length;
         const ready = landed();
+        const attr = p.flow.hasAttribute('data-obe-page');
+        const initialStyle = p.flow.getAttribute('style');
         p.next();
+        const stable = initialStyle === p.flow.getAttribute('style');
         const animations = p.flow.getAnimations();
         const properties = animations.map(a => [a.transitionProperty, a.effect.getTiming().duration, a.effect.getTiming().easing]);
         animations[0].currentTime = 90;
@@ -553,9 +560,12 @@ test('long desktop turns animate a single spread without losing deep glyphs, jum
         const scrolled = getComputedStyle(p.flow).transform === 'none';
         await p.build(area, book, { ...opts, pageTurnAnimation: false }, 999);
         p.next();
-        return { total:p.total, ready, properties, midway, reversed, returned, jumped, hit, end, scrolled, instant:landed() };
+        return { total:p.total, attr, stable, cleared:!p.flow.hasAttribute('data-obe-page'), ready, properties, midway, reversed, returned, jumped, hit, end, scrolled, instant:landed() };
       }, { preferences, cols, book });
       assert.equal(state.total, total);
+      assert.equal(state.attr, supported && typed);
+      assert.equal(state.stable, supported && typed);
+      assert.ok(state.cleared);
       const property = supported && total >= 1024 ? '--obe-page-x' : 'transform';
       assert.deepEqual(state.properties, [[property, 180, 'ease-out']]);
       assert.ok(state.midway > -1000 * width && state.midway < -999 * width);

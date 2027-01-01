@@ -1,0 +1,13 @@
+mode,arm,turn,readerToNoteDown_ms,readerDownToInput_ms,noteDownToInput_ms,undos,restored,written,task_ms
+clock,final,rapid-serial-1,210.9,429.6,218.7,1,1,1,101.555
+clock,final,rapid-serial-2,177.7,422.5,244.8,1,1,1,56.591
+clock,final,rapid-serial-3,181.9,418.6,236.7,1,1,1,73.161
+clock,final,rapid-deadline-1,117.0,415.8,298.8,1,1,1,68.159
+clock,final,rapid-deadline-2,110.7,416.0,305.3,1,1,1,67.82
+clock,final,rapid-deadline-3,111.7,424.1,312.4,1,1,1,78.043
+fast,final,rapid-serial-1,201.1,293.7,92.6,2,1,1,92.844
+fast,final,rapid-serial-2,196.1,282.3,86.2,2,1,1,90.583
+fast,final,rapid-serial-3,181.3,245.8,64.5,2,1,1,81.408
+fast,final,rapid-deadline-1,111.1,180.0,68.9,2,1,1,89.956
+fast,final,rapid-deadline-2,118.0,200.6,82.6,2,1,1,84.299
+fast,final,rapid-deadline-3,115.3,193.3,78.0,2,1,1,71.347

@@ -95,7 +95,7 @@ test("Android covers only the OS insets during loading and hidden reading, leavi
     await page.setContent(`<style>${css}</style><body class="is-mobile is-android is-hidden-nav"
       style="margin:0;--safe-area-inset-top:24px;--obe-extra-top:60px">
       <div class="modal obe-fullscreen-modal obe-v3-reader-modal">
-        <div class="modal-content obe-fullscreen-content obe-reader-v2 obe-reader-ui-hidden"><div class="obe-area"></div></div>
+        <div class="modal-content obe-fullscreen-content obe-reader-v2" data-obe-chrome="hidden"><div class="obe-area"></div></div>
         <div class="obe-reader-loading"></div>
       </div>`);
     for (const inset of [48, 24, 0]) {

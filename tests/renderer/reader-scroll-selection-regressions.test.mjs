@@ -527,7 +527,7 @@ test("Android CR-04: long-press touchcancel handoff + handle drag activates mobi
       const selectionCancelled = sel.isCollapsed && !popup.classList.contains("obe-hl-popup-on") && !directions.length;
       tapFromText(box.right - 12);
       tapFromText(box.left + 12);
-      const barsUnchanged = root.classList.contains("obe-reader-ui-visible");
+      const barsUnchanged = root.dataset.obeChrome === "visible";
       ui.dispose();
       return { ...selectionResult, selectionCancelled, directions, barsUnchanged };
     });

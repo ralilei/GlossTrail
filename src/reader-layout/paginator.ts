@@ -33,6 +33,7 @@ const EPSILON = 0.5;
 const SCROLL_BLOCK_EPSILON = 0.05;
 const SCROLL_DEBOUNCE_MS = 140;
 const LONG_DESKTOP_SPREADS = 1024;
+const PAGE_ATTRIBUTE = "attr(data-obe-page type(<number>), 0)";
 const MOBILE_STRIP_HOST = ".obe-v3-reader-modal, body.is-mobile";
 const MOBILE_UNPAGINATED_WIDTH = "calc(100% + 8192px)";
 
@@ -607,7 +608,12 @@ export class Paginator implements ReaderLayoutEngine {
       // Prime the spread before layout. Switching transforms after measuring
       // the book makes Chromium revisit all fragments on open or first turn.
       const indexed = desktopPages && this.animatePages && typeof CSSPropertyRule === "function";
-      flow.style.setProperty("--obe-page-x", indexed ? "0" : "");
+      // Chromium revisits every fragment after changing a flow's style attribute.
+      // Keep the declaration stable when typed attributes are supported.
+      const byAttribute = indexed && flow.ownerDocument.defaultView?.CSS?.supports?.("opacity", PAGE_ATTRIBUTE);
+      if (byAttribute) flow.dataset.obePage = "0";
+      else delete flow.dataset.obePage;
+      flow.style.setProperty("--obe-page-x", byAttribute ? PAGE_ATTRIBUTE : indexed ? "0" : "");
       Object.assign(flow.style, {
         width: `${flowW}px`,
         height: scroll ? "auto" : `${height}px`,
@@ -756,7 +762,8 @@ export class Paginator implements ReaderLayoutEngine {
       flow.classList.toggle("obe-flow-anim", turning);
       if (turning) flow.getBoundingClientRect();
     }
-    if (indexed) flow.style.setProperty("--obe-page-x", String(this.spread));
+    if (indexed && flow.hasAttribute("data-obe-page")) flow.dataset.obePage = String(this.spread);
+    else if (indexed) flow.style.setProperty("--obe-page-x", String(this.spread));
     else flow.style.transform = this._mobileEpubStrip ? `translate3d(${x}px, 0, 0)` : `translateX(${x}px)`;
     if (!building && !turning && this.animatePages) {
       // Commit a jump with the transition disabled before re-arming it.

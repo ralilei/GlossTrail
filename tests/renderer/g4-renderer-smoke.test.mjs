@@ -1256,7 +1256,7 @@ async function assertShellGeometry(page, marker, mobile, caseDir) {
   const position = { x: size.width / 2, y: size.height / 2 };
   if (mobile) await area.tap({ position });
   else await area.click({ position });
-  assert.equal(await page.locator(".obe-reader-ui-hidden").count(), 1, "center tap must hide ordinary chrome");
+  assert.equal(await page.locator('[data-obe-chrome="hidden"]').count(), 1, "center tap must hide ordinary chrome");
   assert.match(await page.locator(".obe-reader-page-display").innerText(), /^\d+$/);
   assert.equal(await page.locator(".obe-reader-position-button").isEnabled(), false);
   const immersive = await page.evaluate(() => {
