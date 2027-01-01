@@ -33136,6 +33136,15 @@ describe("P0 BookNotes new Markdown format", () => {
       .toEqual(["Zulu chapter", "Zulu chapter", "Alpha chapter", "Alpha chapter"]);
     expect(Array.from(f.vault.bytes.get(sourcePath)!)).toEqual(Array.from(sourceBytes));
     expect(f.vault.books()[0].annotations.map((annotation: any) => annotation.annotationId)).toEqual([ids.get(3), ids.get(0), ids.get(2), ids.get(1)]);
+    await openOriginalHighlights(reader);
+    const displayed = () => Array.from(reader.hlPan.querySelectorAll(".obe-hl-item") as NodeListOf<HTMLElement>,
+      row => [row.dataset.recordId, row.textContent]);
+    const shown = displayed();
+    expect(shown.map(row => row[0])).toEqual(note.parsed.units.map(unit => unit.annotationId));
+    (reader.buildHlPanel || reader._buildHlPanel).call(reader);
+    expect(displayed()).toEqual(shown);
+    expect(reader.hlPan.querySelectorAll(".obe-toc-list")).toHaveLength(1);
+    expect(f.vault.bytes.get(note.notePath)).toEqual(note.bytes);
     assertNoLegacy(f);
   });
 

@@ -2468,12 +2468,9 @@ export function v3LocatorRangeRect(range) {
   }
   return readRect(range);
 }
-export function v3ContentsLocatorTarget(reader, locator) {
-  if (locator?.kind !== "epub-text" || !locator.payload) return null;
-  const pager = reader.pager, flow = pager?.flow;
-  if (!flow || !pager.clip || reader._v3LayoutInProgress) return null;
+function contentsSection(reader, pager, flow, href) {
   const matches = (reader._v3Sections || []).map((section, index) => ({ section, index }))
-    .filter(({ section }) => normalizeSpineHref(section.sourceHref) === normalizeSpineHref(locator.payload.href));
+    .filter(({ section }) => normalizeSpineHref(section.sourceHref) === href);
   if (matches.length !== 1) return null;
   const { section, index } = matches[0];
   const element = flow.querySelector(`section[data-section-index="${index}"]`);
@@ -2488,6 +2485,17 @@ export function v3ContentsLocatorTarget(reader, locator) {
   // Highlight wrapping can split text nodes without replacing the flow element.
   if (map && map.nodes.some((item) => !element.contains(item.node) || rawTextLength(item) !== (item.node.nodeValue || "").length)) map = null;
   if (!map) { map = buildSectionTextMap(element, section.sourceHref, undefined, EPUB_TEXT_NORMALIZATION); cache.maps.set(index, map); }
+  return { section, index, map };
+}
+export function v3ContentsLocatorTarget(reader, locator, sections = new Map()) {
+  if (locator?.kind !== "epub-text" || !locator.payload) return null;
+  const pager = reader.pager, flow = pager?.flow;
+  if (!flow || !pager.clip || reader._v3LayoutInProgress) return null;
+  const href = normalizeSpineHref(locator.payload.href);
+  if (!sections.has(href)) sections.set(href, contentsSection(reader, pager, flow, href));
+  const target = sections.get(href);
+  if (!target) return null;
+  const { section, index, map } = target;
   const location = locateEpubTextLocator(map, locator);
   if (location.status !== "exact") return null;
   const range = rangeForEpubTextLocation(map, location.start, location.end);
@@ -3060,12 +3068,15 @@ export function buildV3ContentsHighlights(reader, panel) {
   const rows = v3ContentsOrderedRows(reader, highlightRowsForView(reader), (row) => row.locator);
   if (!rows.length) panel.createDiv("obe-toc-empty").setText(uiText("No highlights yet. Select a passage and choose a color."));
   else {
-    const list = panel.createDiv("obe-toc-list");
+    // Measure text ranges without invalidating the live panel after each row.
+    const sections = new Map();
+    const list = createEl(panel.ownerDocument, "div");
+    list.className = "obe-toc-list";
     for (const row of rows) {
       const item = list.createDiv("obe-hl-item");
       item.dataset.recordId = row.id;
       addV3ContentsSelectionControl(reader, item, row.id, current);
-      const target = v3ContentsLocatorTarget(reader, row.locator);
+      const target = v3ContentsLocatorTarget(reader, row.locator, sections);
       const page = target?.spread == null ? undefined : target.spread + 1;
       appendSummary(item, {
         text: row.text, color: resolveHighlightCss(row.color), comment: row.comment,
@@ -3079,6 +3090,7 @@ export function buildV3ContentsHighlights(reader, panel) {
         else reader.goToHighlight(row.id);
       });
     }
+    panel.appendChild(list);
   }
   // Projection refresh also rebuilds this hidden list. The active tab owns
   // the live scroll position even before its next capture.
