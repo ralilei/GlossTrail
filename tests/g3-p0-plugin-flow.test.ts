@@ -23164,6 +23164,49 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
     } finally { release(); }
   });
 
+  it.each([false, true])("reopens only the acknowledged pending note while its presentation is held (mobile=%s)", async mobile => {
+    const f = await start(mobile); const reader = await importAndOpen(f);
+    await selectPassage(reader); action(reader.hlPopup, "Note").click();
+    await vi.waitFor(() => expect(document.querySelectorAll(".obe-cmt-input")).toHaveLength(1));
+    const editor = topOverlay(), input = editor.contentEl.querySelector<HTMLTextAreaElement>(".obe-cmt-input")!;
+    input.value = "confirmed first draft"; input.dispatchEvent(new Event("input", { bubbles: true }));
+    const session = reader._v3Session, query = session.queryBook.bind(session);
+    let enter!: () => void, release!: () => void, holding = false;
+    const entered = new Promise<void>(resolve => { enter = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    vi.spyOn(session, "queryBook").mockImplementation(async (context: any) => {
+      const result = await query(context);
+      if (!holding && context.operationId.startsWith("v3-book-query-") && reader._v3PendingNoteSaves?.size) {
+        holding = true; enter(); await gate;
+      }
+      return result;
+    });
+    action(editor.contentEl, "Save").click();
+    try {
+      await entered;
+      expect(f.vault.markdown()[0]).toContain("confirmed first draft");
+      for (const edit of [false, true]) {
+        await openStoredControls(reader);
+        await vi.waitFor(() => expect(action(reader.hlPopup, "Edit note")).toBeDefined());
+        action(reader.hlPopup, "Edit note").click();
+        await vi.waitFor(() => expect(document.querySelectorAll(".obe-cmt-input")).toHaveLength(2));
+        const next = topOverlay(), text = next.contentEl.querySelector<HTMLTextAreaElement>(".obe-cmt-input")!;
+        expect(text.value).toBe("confirmed first draft");
+        expect(next.contentEl.querySelector(".obe-v3-note-conflict")).toBeNull();
+        if (!edit) requestNoteDismiss(next);
+        else {
+          text.value = "confirmed second draft"; text.dispatchEvent(new Event("input", { bubbles: true }));
+          action(next.contentEl, "Save").click();
+          await vi.waitFor(() => expect(f.vault.markdown()[0]).toContain("confirmed second draft"));
+        }
+        await waitOverlayClosed(next);
+      }
+    } finally { release(); }
+    await waitOverlayClosed(editor);
+    expect(f.vault.markdown()[0]).toContain("confirmed second draft");
+    assertNoLegacy(f);
+  });
+
   it.each([
     { mobile: false, newer: "draft" }, { mobile: true, newer: "draft" },
     { mobile: false, newer: "recovery" }, { mobile: true, newer: "recovery" },

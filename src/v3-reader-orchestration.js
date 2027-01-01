@@ -8389,6 +8389,9 @@ export async function applyV3Mutation(reader, session, intent, operationId, onFa
       onFailure?.(result.error);
       return result;
     }
+    // Receipt precedes the projection refresh. A replacement editor can open in between.
+    if (pendingNoteSave && result.value?.kind === "note-updated" && result.value.bookId === pendingNoteSave.bookId
+      && result.value.annotationId === pendingNoteSave.annotationId) pendingNoteSave.committedHash = result.value.entryHash;
     removedNoteRecovery?.(result);
     let localColorConfirmed = false;
     if (result.value?.kind === "color-updated") {
@@ -8584,6 +8587,17 @@ export function openV3NoteEditor(reader, entry, projection, retainedDraft = null
   const draftMap = v3DraftMap(reader.plugin);
   const scopes = reader._v3NoteEditorScopes instanceof Map ? reader._v3NoteEditorScopes : (reader._v3NoteEditorScopes = new Map());
   const previousScope = scopes.get(draftKey);
+  const prior = previousScope?.pendingSave;
+  const pendingDraft = draftMap.get(draftKey);
+  // Retire only this editor's exact dispatch, already confirmed before handoff.
+  // Neither an ordinary read nor a late receipt may rebase another draft.
+  if (prior?.committedHash === entry.entryHash && !retainedDraft && previousScope.isCurrent()
+    && prior.session === session && prior.plugin === editorPlugin && prior.hostToken === editorHostToken
+    && prior.generation === editorGeneration && prior.workspaceId === editorWorkspaceId && !prior.consumed
+    && prior.bookId === bookId && prior.annotationId === annotationId && v3SameSelector(prior.locator, entry.locator)
+    && pendingDraft?.error === "pending" && pendingDraft === prior.dispatchedDraft && pendingDraft.text === entry.noteMarkdown) {
+    draftMap.delete(draftKey);
+  }
   if (previousScope) previousScope.superseded = true;
   const mappedDraft = draftMap.get(draftKey);
   const storedDraft = retainedDraft && mappedDraft && retainedDraft !== mappedDraft ? mappedDraft : retainedDraft || mappedDraft;
@@ -8727,7 +8741,8 @@ export function openV3NoteEditor(reader, entry, projection, retainedDraft = null
         // Keep raw input before handing the Reader back; dispatch is neither
         // admission nor a durable receipt, and may still fail or become unknown.
         scope.saveDispatched = true;
-        retain(draftText, { code: "pending" });
+        pendingSave.dispatchedDraft = retain(draftText, { code: "pending" });
+        scope.pendingSave = pendingSave;
         modal.suspendForSave();
       } };
     // Register only an actual save dispatch, not an open editor or unsaved input.

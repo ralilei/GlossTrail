@@ -1,0 +1,110 @@
+{
+ "cur-external": {
+  "barrier": "v3-book-query",
+  "blocked": true,
+  "build": {
+   "main.js": "e2460950b1ecf5a9d8b99ffad3c925ed125f2e395457e95aa2d56032c19bc605",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "5f5302ce0cbab0d00eac0a3b2938f2442adb3b36aaa1355667a0bebb5200418c"
+  },
+  "case": "external",
+  "conflict": 1,
+  "disk1": "611719ac9f636a23feceb2bdf69f0404f99731652af86509ca61f7863c270b57",
+  "disk2": "785bfe6d17706db4fd0f2ec25a740f2bd9c18d5bc8d243dfd7e37cea5c01c639",
+  "external": "785bfe6d17706db4fd0f2ec25a740f2bd9c18d5bc8d243dfd7e37cea5c01c639",
+  "id": "e9830ecf-9f7a-489d-9039-bcb8bb6f03d6",
+  "initial": "confirmed 1 🌿",
+  "source": "68bf98bbf3e4472618b8c60955ff362f5ea0764138d895f2ceeb2de0a1da13f4",
+  "success": true,
+  "version": "G4 Renderer Smoke Book - vault - Obsidian 1.15.1"
+ },
+ "cur-late": {
+  "barrier": "v3-note-save",
+  "blocked": true,
+  "build": {
+   "main.js": "e2460950b1ecf5a9d8b99ffad3c925ed125f2e395457e95aa2d56032c19bc605",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "5f5302ce0cbab0d00eac0a3b2938f2442adb3b36aaa1355667a0bebb5200418c"
+  },
+  "case": "late",
+  "conflict": 1,
+  "disk1": "ec4ebcbff3ca98fc7e35c5a67dad43bc298b6734612656782b784ed0f6e98735",
+  "disk2": "ec4ebcbff3ca98fc7e35c5a67dad43bc298b6734612656782b784ed0f6e98735",
+  "id": "2a2473d9-059e-4b21-bdf3-473b86c34348",
+  "initial": "confirmed 1 🌿",
+  "source": "68bf98bbf3e4472618b8c60955ff362f5ea0764138d895f2ceeb2de0a1da13f4",
+  "success": true,
+  "version": "G4 Renderer Smoke Book - vault - Obsidian 1.15.1"
+ },
+ "cur-normal": {
+  "barrier": "v3-book-query",
+  "build": {
+   "main.js": "e2460950b1ecf5a9d8b99ffad3c925ed125f2e395457e95aa2d56032c19bc605",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "5f5302ce0cbab0d00eac0a3b2938f2442adb3b36aaa1355667a0bebb5200418c"
+  },
+  "case": "normal",
+  "conflict": 0,
+  "disk1": "fe6ceb1ba4d54616f30d9c80170a702bfd9b9406fe7d859956d4ec9bba228207",
+  "disk2": "c880f47e34e38872d748e38f7d22f52fab1d98ff5b01f6db2ef2e7836cbcd447",
+  "id": "6cf0b0cb-c732-4ed1-84cc-f5fb812d7ec4",
+  "initial": "confirmed 1 🌿",
+  "source": "68bf98bbf3e4472618b8c60955ff362f5ea0764138d895f2ceeb2de0a1da13f4",
+  "success": true,
+  "version": "G4 Renderer Smoke Book - vault - Obsidian 1.15.1"
+ },
+ "min-external": {
+  "barrier": "v3-book-query",
+  "blocked": true,
+  "build": {
+   "main.js": "e2460950b1ecf5a9d8b99ffad3c925ed125f2e395457e95aa2d56032c19bc605",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "5f5302ce0cbab0d00eac0a3b2938f2442adb3b36aaa1355667a0bebb5200418c"
+  },
+  "case": "external",
+  "conflict": 1,
+  "disk1": "34134deca5f7eba7809458c8d59fd0e63083c2f16a35c802ca20fcb93a521077",
+  "disk2": "abb4e989616b4c403cfecd60263f45c9c14bf34e49b475a4d5fb904b96c633a2",
+  "external": "abb4e989616b4c403cfecd60263f45c9c14bf34e49b475a4d5fb904b96c633a2",
+  "id": "671a548d-9fb3-4815-8042-9a339407c470",
+  "initial": "confirmed 1 🌿",
+  "source": "68bf98bbf3e4472618b8c60955ff362f5ea0764138d895f2ceeb2de0a1da13f4",
+  "success": true,
+  "version": "G4 Renderer Smoke Book - vault - Obsidian 1.13.4"
+ },
+ "min-late": {
+  "barrier": "v3-note-save",
+  "blocked": true,
+  "build": {
+   "main.js": "e2460950b1ecf5a9d8b99ffad3c925ed125f2e395457e95aa2d56032c19bc605",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "5f5302ce0cbab0d00eac0a3b2938f2442adb3b36aaa1355667a0bebb5200418c"
+  },
+  "case": "late",
+  "conflict": 1,
+  "disk1": "b201ff577402e1496cbd93f3f53f3553de9ded17e6ceef133cec582009f98537",
+  "disk2": "b201ff577402e1496cbd93f3f53f3553de9ded17e6ceef133cec582009f98537",
+  "id": "e3de4f24-2e5e-41b2-8c4f-2b81b37cff2f",
+  "initial": "confirmed 1 🌿",
+  "source": "68bf98bbf3e4472618b8c60955ff362f5ea0764138d895f2ceeb2de0a1da13f4",
+  "success": true,
+  "version": "GlossTrail - vault - Obsidian 1.13.4"
+ },
+ "min-normal": {
+  "barrier": "v3-book-query",
+  "build": {
+   "main.js": "e2460950b1ecf5a9d8b99ffad3c925ed125f2e395457e95aa2d56032c19bc605",
+   "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6",
+   "styles.css": "5f5302ce0cbab0d00eac0a3b2938f2442adb3b36aaa1355667a0bebb5200418c"
+  },
+  "case": "normal",
+  "conflict": 0,
+  "disk1": "399f43ec1830bd2eec8507baf510974387d322ba0ec5ae2f14c2b3ffc11433a8",
+  "disk2": "53754eb6b51aaaaa8bfb27ee61cafa3a5382cb260951fdba36b42b2ea4697bcf",
+  "id": "6f16c87c-111b-43a5-a204-e4f6779dde02",
+  "initial": "confirmed 1 🌿",
+  "source": "68bf98bbf3e4472618b8c60955ff362f5ea0764138d895f2ceeb2de0a1da13f4",
+  "success": true,
+  "version": "G4 Renderer Smoke Book - vault - Obsidian 1.13.4"
+ }
+}

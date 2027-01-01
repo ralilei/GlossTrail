@@ -1,0 +1,285 @@
+{
+ "build": {
+  "styles.css": "5f5302ce0cbab0d00eac0a3b2938f2442adb3b36aaa1355667a0bebb5200418c",
+  "main.js": "e2460950b1ecf5a9d8b99ffad3c925ed125f2e395457e95aa2d56032c19bc605",
+  "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6"
+ },
+ "cur": {
+  "mouse": {
+   "host": "1.15.1",
+   "n": 20,
+   "id": "64ff3000-c630-41db-9096-ba3215beacdd",
+   "disk": "0cf17cdfd012e4c3d8d7dfd2211b289213a639db0b2bdcfee62e03db47c1a210",
+   "raw": "4417e4818d679f0efadf8c4b0dfde3986d129eaa8ac924f310f3b7a2afcfabe0"
+  },
+  "key": {
+   "host": "1.15.1",
+   "n": 20,
+   "id": "a4ea3a87-d993-4c26-b273-8f9eb49ba5da",
+   "disk": "282c5a3401e1be94b3cf702bcaee3aea64c3403c2674032df47588fc583f335e",
+   "raw": "488a644b828dd09933448ac9ec64f45a2931860843e2f047b164d3c5d4a4fe26"
+  },
+  "stack": {
+   "host": "1.15.1",
+   "n": 3,
+   "id": "904f4465-4ba5-40e1-b4c6-257300c710bf",
+   "disk": "cd9a54b15e19c66607438a487df64991b56864e837bc5ee2c2c6203da2ec0a92",
+   "raw": "ca366a13bde8111b5f7bb653b0035aa72b1f3f5b3418f2084204f936d389ff85"
+  },
+  "rush": {
+   "host": "1.15.1",
+   "n": 20,
+   "id": "8126b87d-fce0-4f96-afb4-5ea904a29a11",
+   "disk": "3d35af22d5cfd8ce9e9b32d370854db27ccd4d48667f343ef7659dc965cf6189",
+   "raw": "76fa82ac81de48b0988bf2326c66064413bc4f9401b0b96d413db12dc36d9b4a",
+   "beforeWriteAndPending": 18
+  },
+  "conflict": {
+   "host": "1.15.1",
+   "n": 3,
+   "id": "b27128d4-d60c-4e15-8a36-022e582057a8",
+   "disk": "3d3ed7027ec9b4fb346705a6d00eb55f3caff48f5efac2f6f74c0b295c9fb9d1",
+   "raw": "50a3da8426bd37320f3f199651fe11a1fe85bd6aacf3340054e4cba8a2de5ddd",
+   "conflict": [
+    [
+     "external",
+     "447b23014d0f581bfa8e99584f7f19a8854e13f73b5b3ba5124292ebc503b2c6"
+    ],
+    [
+     "blocked",
+     "447b23014d0f581bfa8e99584f7f19a8854e13f73b5b3ba5124292ebc503b2c6"
+    ],
+    [
+     "continue",
+     "447b23014d0f581bfa8e99584f7f19a8854e13f73b5b3ba5124292ebc503b2c6"
+    ],
+    [
+     "blocked",
+     "447b23014d0f581bfa8e99584f7f19a8854e13f73b5b3ba5124292ebc503b2c6"
+    ],
+    [
+     "external",
+     "63bd9366840c818f1dca037671d7ad773b9223024ba3ba0e36b9d13adab58b7e"
+    ],
+    [
+     "blocked",
+     "63bd9366840c818f1dca037671d7ad773b9223024ba3ba0e36b9d13adab58b7e"
+    ],
+    [
+     "replaced",
+     "e96df071950b8fac945300ef473a06dcd3fd2b3228b2a7b3f5e001ec9eaba510"
+    ],
+    [
+     "external",
+     "3d3ed7027ec9b4fb346705a6d00eb55f3caff48f5efac2f6f74c0b295c9fb9d1"
+    ],
+    [
+     "blocked",
+     "3d3ed7027ec9b4fb346705a6d00eb55f3caff48f5efac2f6f74c0b295c9fb9d1"
+    ],
+    [
+     "discard",
+     "3d3ed7027ec9b4fb346705a6d00eb55f3caff48f5efac2f6f74c0b295c9fb9d1"
+    ],
+    [
+     "reread",
+     "3d3ed7027ec9b4fb346705a6d00eb55f3caff48f5efac2f6f74c0b295c9fb9d1"
+    ]
+   ]
+  },
+  "cold": {
+   "host": "1.15.1",
+   "n": 0,
+   "id": "64ff3000-c630-41db-9096-ba3215beacdd",
+   "disk": "0cf17cdfd012e4c3d8d7dfd2211b289213a639db0b2bdcfee62e03db47c1a210",
+   "raw": "c9aaa2c341765ee3325d0db7a3530f7fb82fcd103b951e663daa46d1055837d9"
+  },
+  "links": [
+   {
+    "key": "kLast",
+    "id": "4b5dfb43-7329-4faf-acb9-928023889337",
+    "page": 2,
+    "mark": "kLast",
+    "visible": true
+   },
+   {
+    "key": "zMiddle",
+    "id": "84150e47-d2a4-4d53-9569-e622ab8d8809",
+    "page": 0,
+    "mark": "zMiddle",
+    "visible": true
+   },
+   {
+    "key": "aMiddle",
+    "id": "023d4e65-cc0e-4e23-bf48-9db68716426d",
+    "page": 1,
+    "mark": "aMiddle",
+    "visible": true
+   },
+   {
+    "key": "zFirst",
+    "id": "d3b94280-ff89-4d3b-bb59-173bc9c40cb9",
+    "page": 0,
+    "mark": "zFirst",
+    "visible": true
+   },
+   {
+    "key": "zLast",
+    "id": "d50ec99a-86a7-49b8-8ccf-3827d03fc61d",
+    "page": 0,
+    "mark": "zLast",
+    "visible": true
+   }
+  ],
+  "burst": {
+   "order": [
+    "zFirst",
+    "zMiddle",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "pending": 19,
+   "sha": "eeaf3f4a39169d28eb515784ea5c248a390f30480582f950e64c405535d658c4"
+  }
+ },
+ "min": {
+  "mouse": {
+   "host": "1.13.4",
+   "n": 20,
+   "id": "31a826ef-ed59-4ce5-97a7-efe414d40efa",
+   "disk": "1d67253c386cd0a9791ee7fcc943f66b18095cfa2fe737e6eddd95a566058f97",
+   "raw": "05734c114ddf4f40cd34ee5e5fbf1ca23c5d160dabc3f6c6ead9c29ecc1ca7c4"
+  },
+  "key": {
+   "host": "1.13.4",
+   "n": 20,
+   "id": "4e092353-dbc0-4e64-a360-20f43407f88b",
+   "disk": "4cd4c0df99b9e72bdbbf26022c865f9b101027cf08dbeebaaa6002b369ebdc24",
+   "raw": "42dbafd20d995132a7db0a180dba61a700beea9b87c7da20eb5016fb2ca266a9"
+  },
+  "stack": {
+   "host": "1.13.4",
+   "n": 3,
+   "id": "a0a664dd-6c72-4cd8-a4f2-26e395066108",
+   "disk": "86efdc77e1d51610d0b4e7022e5336bbc7dfb635c6e6d2577b70d015a4b5d664",
+   "raw": "a09aa1c21b5f061010cf4f80afa6da9d7391b46005167007c8704f3eb7d761d5"
+  },
+  "rush": {
+   "host": "1.13.4",
+   "n": 20,
+   "id": "b140fa21-6a49-46b4-b713-b7989ad9f69d",
+   "disk": "e43a07402fed8b81cf4eb455cc2062b25a5679403f951457a8cfdf1661bdff53",
+   "raw": "bcdc99b0dd38acb883284dca995f772c6c8f65921e49d0ee5cfd49ff1af5c58c",
+   "beforeWriteAndPending": 19
+  },
+  "conflict": {
+   "host": "1.13.4",
+   "n": 3,
+   "id": "9d24bbb3-2abd-44d3-acb9-52699133eed4",
+   "disk": "8e63f640f25e1ecf26475b10055bae864bc50756abe2978a1b46ba0a512f4f4b",
+   "raw": "46fd0ed1a7cfbf215bdce095baabf966aca34ec52b1bd27df345f0bb62405500",
+   "conflict": [
+    [
+     "external",
+     "4dc15b0dc909528ccaa967171eb4dc4347f4a70480b8ebd759f28ef1a76afb37"
+    ],
+    [
+     "blocked",
+     "4dc15b0dc909528ccaa967171eb4dc4347f4a70480b8ebd759f28ef1a76afb37"
+    ],
+    [
+     "continue",
+     "4dc15b0dc909528ccaa967171eb4dc4347f4a70480b8ebd759f28ef1a76afb37"
+    ],
+    [
+     "blocked",
+     "4dc15b0dc909528ccaa967171eb4dc4347f4a70480b8ebd759f28ef1a76afb37"
+    ],
+    [
+     "external",
+     "55870d4c8c808a076264e5f560018a00921f652e2c473cf908506c4044454e5b"
+    ],
+    [
+     "blocked",
+     "55870d4c8c808a076264e5f560018a00921f652e2c473cf908506c4044454e5b"
+    ],
+    [
+     "replaced",
+     "3c929e03e5f426f71527ff6f800b750660b675b5740c8604f7b6e16cede44512"
+    ],
+    [
+     "external",
+     "8e63f640f25e1ecf26475b10055bae864bc50756abe2978a1b46ba0a512f4f4b"
+    ],
+    [
+     "blocked",
+     "8e63f640f25e1ecf26475b10055bae864bc50756abe2978a1b46ba0a512f4f4b"
+    ],
+    [
+     "discard",
+     "8e63f640f25e1ecf26475b10055bae864bc50756abe2978a1b46ba0a512f4f4b"
+    ],
+    [
+     "reread",
+     "8e63f640f25e1ecf26475b10055bae864bc50756abe2978a1b46ba0a512f4f4b"
+    ]
+   ]
+  },
+  "cold": {
+   "host": "1.13.4",
+   "n": 0,
+   "id": "31a826ef-ed59-4ce5-97a7-efe414d40efa",
+   "disk": "1d67253c386cd0a9791ee7fcc943f66b18095cfa2fe737e6eddd95a566058f97",
+   "raw": "28eb9176c87f1b8b5ee22ee8a9ca35526565d7fb0ed92009380d762571daf87c"
+  },
+  "links": [
+   {
+    "key": "kLast",
+    "id": "4b5dfb43-7329-4faf-acb9-928023889337",
+    "page": 2,
+    "mark": "kLast",
+    "visible": true
+   },
+   {
+    "key": "zMiddle",
+    "id": "84150e47-d2a4-4d53-9569-e622ab8d8809",
+    "page": 0,
+    "mark": "zMiddle",
+    "visible": true
+   },
+   {
+    "key": "aMiddle",
+    "id": "023d4e65-cc0e-4e23-bf48-9db68716426d",
+    "page": 1,
+    "mark": "aMiddle",
+    "visible": true
+   },
+   {
+    "key": "zFirst",
+    "id": "d3b94280-ff89-4d3b-bb59-173bc9c40cb9",
+    "page": 0,
+    "mark": "zFirst",
+    "visible": true
+   },
+   {
+    "key": "zLast",
+    "id": "d50ec99a-86a7-49b8-8ccf-3827d03fc61d",
+    "page": 0,
+    "mark": "zLast",
+    "visible": true
+   }
+  ],
+  "burst": {
+   "order": [
+    "zFirst",
+    "zMiddle",
+    "zLast",
+    "aMiddle",
+    "kLast"
+   ],
+   "pending": 19,
+   "sha": "eeaf3f4a39169d28eb515784ea5c248a390f30480582f950e64c405535d658c4"
+  }
+ }
+}
