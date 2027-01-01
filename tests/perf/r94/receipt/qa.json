@@ -1,0 +1,78 @@
+{
+ "product": "5d1bc90",
+ "build": {
+  "styles.css": "5f5302ce0cbab0d00eac0a3b2938f2442adb3b36aaa1355667a0bebb5200418c",
+  "main.js": "e2460950b1ecf5a9d8b99ffad3c925ed125f2e395457e95aa2d56032c19bc605",
+  "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6"
+ },
+ "buildMatches": true,
+ "typecheck": true,
+ "lintWarnings": 9,
+ "renderer": 145,
+ "node": 28,
+ "artifactChecks": 8,
+ "heldControlFailed": 2,
+ "heldPlusU2Passed": 6,
+ "vitestTargeted": {
+  "passed": 365,
+  "failed": 1
+ },
+ "firstFailure": [
+  "INIT W1 fixed location / production host INIT W1 restores a custom-root full backup into an independent custom target and reads notes after fresh modules"
+ ],
+ "rechecksIncludingNeighbors": [
+  12,
+  12
+ ],
+ "reportsSHA256": {
+  "art.json": "195cbdb1a6beec1545290b737b92686ec7ed10dea43b7545cad8b6d98d7ff529",
+  "art.log": "652629edd6e1f33748bab4e31470b8f4f7f52b3688760c11d67739bb121c21a5",
+  "control.log": "c330a5ff42a5b37fc8a68b7193b218f79c4bca1d5d38d59a6e1da682535ba1d9",
+  "extra0.json": "adc5fe13ae4b9c54b393dce11952780ce0490061783bc329011872db85abc274",
+  "extra0.log": "52ce1311e7b25db41cbc189aa6a94537e7a8f53e9573655f9185f40a649ff26d",
+  "extra1.json": "38f17b59bd85a29a132406d0abab4aa8913676da780e520c3be731ba48d07b3f",
+  "extra1.log": "83ecf43c611fae3129f07b2680aef42314623d210b4207f91dd3ed6cb32a075e",
+  "lint.log": "64e8db162f005052fd5b0eaead630285afe9c7556e7e40e4719894a609040016",
+  "node.log": "f9d7b1d3c1c7eba97924fef66bb71667e017b29a0d6905565923b704a54764c3",
+  "note0.json": "edce9a29dad5ffe84ebfb818f70118b0657080f3b8e922eee9067ae48c647c8d",
+  "note0.log": "17e263f4d5f188ef5d82460e91f85ddc7795767f9f01cd5b02e6f97d3cb9d51b",
+  "note1.json": "07da9fdc9722bf00096b3255ac9d13fa6760a0238bff3e50c6937cfc969209b4",
+  "note1.log": "b0182fc362912597a47eb42c4e12e38453efa7762e348d99b6c50c965dd8c7fc",
+  "note2.json": "99be7ef4e17558cf9dd3f546f7c79a1092c9f27cf69ff4625c7b3086b209c967",
+  "note2.log": "07f7e5c78b2d3a5e3dfe7c449f524bd9c4722a504db2d92b8e842336c0626dbd",
+  "rebuild.log": "c1a3661143e5e357d58ea474bc793ae77bea06e813e536dc08d72581a11b1aac",
+  "recheck1.json": "1dec725754b2245aebaaab5ec951e9e516e2f5d4661bf36cf7274a9c191a6b0f",
+  "recheck1.log": "e813c4ea593adae20c65948159c78088494fa319d66732be5ef7c71f4da31866",
+  "recheck2.json": "61174ef6e3879bee01f1efca960db846073f14a4fd208c380ef85ae1fce8245f",
+  "recheck2.log": "cecaa5c8d4ddaf05a07d4c4f22291acf00a06917027fdd9e143975808ae53711",
+  "renderer.log": "f54e019c4150f0470b12877062748ae91999a91bb802e8db89ae9a1b1acd6b4c",
+  "test.log": "85cffacf1f705f3877055abcc59a27930dfb9785c73b756723f941271c278481",
+  "typecheck.log": "67f082f80553ed3247aba46ca39347278eab019577f6ffb96ecf2165b9da2d83"
+ },
+ "navigation": {
+  "c-min-on": {
+   "checks": 12,
+   "sha": "d01922d16fb56e002e5925b95148c02fc26788aa7d50cf36e43940445dde3240"
+  },
+  "c-cur-on": {
+   "checks": 12,
+   "sha": "6c8c43e257ee93c1ef992a90a680e153c8a0bf8a3f27c4be385504c1c02ca021"
+  },
+  "c-min-off": {
+   "checks": 12,
+   "sha": "2f7668edbebebeac847e11b76d8455b2f5591599353758911956e703514cb105"
+  },
+  "c-cur-off": {
+   "checks": 12,
+   "sha": "bd0950c0f08dd2125d8c1f1514f47d84f1567e59db9d5fdfcf5a67abf3cb16b8"
+  },
+  "c-min-scroll": {
+   "checks": 12,
+   "sha": "c08715dda8f3a265be801f390668868924f6b86600233d2162a424d52207688f"
+  },
+  "c-cur-scroll": {
+   "checks": 12,
+   "sha": "7d28a23987fe279b14179696db02e3ce6954f00c48497d12a9c60b7b5fd8b525"
+  }
+ }
+}

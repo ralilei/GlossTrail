@@ -1,0 +1,3 @@
+scope,low,high,max,oom,oom_kill,oom_group_kill
+events,0,0,0,0,0,0
+slice-events,0,0,0,0,0,0
