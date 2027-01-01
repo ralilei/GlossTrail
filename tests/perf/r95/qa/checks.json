@@ -1,0 +1,63 @@
+{
+  "build": {
+    "styles.css": "5f5302ce0cbab0d00eac0a3b2938f2442adb3b36aaa1355667a0bebb5200418c",
+    "main.js": "2107cfc744893dcfcff87402679ed7f0e9f076084f0fda17ac386467ebe439af",
+    "manifest.json": "82f70cb2185fd19d052297f0bf725520bd87bbc805da283665ed35dd51a4eea6"
+  },
+  "logs": {
+    "focus": {
+      "sha256": "173fa5f0f74be094f0e08a440b0db848a17eb2e6fad034f6636a44fd12f7723f",
+      "tests": "Tests  328 passed | 2 skipped (330)"
+    },
+    "g3": {
+      "sha256": "292cf9d078e08988103f52ac355d5f955edeae18779d0b2762a0e340747e3529",
+      "tests": "Tests  70 passed | 183 skipped (253)"
+    },
+    "walk/renderer": {
+      "sha256": "7bda48fa33baea4d42164e7fac8d68c905153dd4e52203355e90924630d81f74",
+      "summary": [
+        "ℹ tests 145",
+        "ℹ pass 145",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 0"
+      ]
+    },
+    "walk/node": {
+      "sha256": "63b919ff0a5d6a0f3cc6cfdd4812b99c5501f245030e1e8b835addc6ccf7bcda",
+      "summary": [
+        "ℹ tests 28",
+        "ℹ pass 28",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 0"
+      ]
+    },
+    "walk/typecheck": {
+      "sha256": "67f082f80553ed3247aba46ca39347278eab019577f6ffb96ecf2165b9da2d83",
+      "summary": [
+        "> glosstrail@0.2.0 typecheck",
+        "> tsc --noEmit"
+      ],
+      "exitCode": 0
+    },
+    "walk/lint": {
+      "sha256": "04722a1a2badcf6948335d733189f56c29fefdfce93d5f85f3ac0a364e3c1ad9",
+      "summary": [
+        "✖ 9 problems (0 errors, 9 warnings)",
+        "",
+        "ESLint checked 233 inputs, SHA-256 f5ff35f24db091575ba0f44989c93c25b38f609c40a2d51e6278900a1e03d1d0"
+      ],
+      "exitCode": 0
+    },
+    "walk/art.json": {
+      "sha256": "15ecf9b242c65d74dbc19452e503f864db54e17bef81e84223644376a495149a",
+      "summary": {
+        "numPassedTests": 8,
+        "numFailedTests": 0,
+        "numPendingTests": 1943,
+        "success": true
+      }
+    }
+  }
+}
