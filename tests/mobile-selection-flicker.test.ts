@@ -254,7 +254,7 @@ describe("mobile selection and final highlight investigation", () => {
     const start = stylesSource.indexOf(".obe-hl-popup.obe-hl-popup-mobile");
     const end = stylesSource.indexOf(".obe-title-modal", start);
     if (start < 0 || end < 0) throw new Error("mobile popup styles missing");
-    const mobileStyles = stylesSource.slice(start, end);
+    const mobileStyles = stylesSource.slice(start, end).replace(/\/\*[\s\S]*?\*\//g, "");
 
     expect(mobileStyles).toContain("--obe-hl-mobile-surface:var(--obe-ui, var(--background-primary));");
     expect(mobileStyles).toContain("--obe-hl-mobile-text:var(--obe-text, var(--text-normal));");
@@ -274,44 +274,11 @@ describe("mobile selection and final highlight investigation", () => {
     expect(mobileStyles).toContain("width:20px;");
     expect(mobileStyles).toContain("height:20px;");
     expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action {");
-    expect(mobileStyles).toContain("appearance:none!important;");
-    expect(mobileStyles).toContain("-webkit-appearance:none!important;");
-    expect(mobileStyles).toContain("border:0!important;");
-    expect(mobileStyles).toContain("background:transparent!important;");
-    expect(mobileStyles).toContain("box-shadow:none!important;");
-    expect(mobileStyles).toContain("color:var(--obe-hl-mobile-text)!important;");
+    // The renderer test exercises theme overrides, pointer and keyboard states.
     expect(mobileStyles).not.toContain("button");
-    expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:hover");
-    expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:active");
-    expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action:focus-visible:not(:active)");
-    expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-action.is-warning");
-    expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:not(.is-checked):hover:not(:active)");
-    expect(mobileStyles).toContain("color:var(--text-error, #e5484d)!important;");
-    expect(mobileStyles).toContain(".obe-hl-mobile-color-option.is-checked {");
-    expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option.is-checked");
-    expect(mobileStyles).toContain("background:color-mix(in srgb, var(--obe-hl-mobile-accent) 12%, transparent)!important;");
+    expect(mobileStyles).toContain(".obe-hl-mobile-action:disabled");
     expect(mobileStyles).toContain(".obe-hl-mobile-color-option.is-checked .obe-hl-mobile-color-dot");
-    expect(mobileStyles).toContain("box-shadow:inset 0 0 0 3px var(--obe-hl-mobile-surface), 0 0 0 2px var(--obe-hl-mobile-accent)!important;");
     expect(mobileStyles).toContain(".obe-hl-mobile-separator");
-
-    const colorHover = mobileStyles.indexOf(".obe-hl-mobile-action:hover");
-    const colorNeutral = mobileStyles.indexOf(".obe-hl-mobile-panel-colors .obe-hl-mobile-color-option");
-    const colorChecked = mobileStyles.indexOf(".obe-hl-mobile-color-option.is-checked");
-    expect(colorNeutral).toBeGreaterThan(colorHover);
-    expect(colorNeutral).toBeLessThan(colorChecked);
-    expect(mobileStyles.slice(colorNeutral, colorChecked)).toContain("background:transparent!important;");
-    expect(mobileStyles).toContain("appearance:none!important;");
-    expect(mobileStyles).toContain("-webkit-appearance:none!important;");
-    expect(mobileStyles).toContain("border:0!important;");
-    expect(mobileStyles).toContain("box-shadow:none!important;");
-    expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:focus");
-    expect(mobileStyles).toContain("outline:none!important;");
-    expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-colors .obe-hl-mobile-color-option:active");
-    expect(mobileStyles).toContain("background:color-mix(in srgb, var(--obe-hl-mobile-text) 12%, transparent)!important;");
-    expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-more > .obe-hl-mobile-action:focus:not(:active)");
-    expect(mobileStyles).toContain(".obe-hl-popup.obe-hl-popup-mobile .obe-hl-mobile-panel-removal > .obe-hl-mobile-action:focus:not(:active)");
-    expect(mobileStyles).toContain(".obe-hl-mobile-panel-more > .obe-hl-mobile-action:hover:not(:active)");
-    expect(mobileStyles).toContain(".obe-hl-mobile-panel-removal > .obe-hl-mobile-action:hover:not(:active)");
     expect(mobileStyles).not.toContain("backdrop-filter");
 
     const renderer = findFunction("renderMobileHighlightPopup").getText(mainFile);

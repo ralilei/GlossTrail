@@ -665,6 +665,9 @@ export function createHomeLibraryVaultDrawer(options: HomeLibraryVaultDrawerOpti
       .find(node => node.dataset.focus === focus);
     replacement?.focus({ preventScroll: true });
   }
+  function syncSearchFocus(event: FocusEvent) {
+    footer.toggleAttribute("data-search-focused", event.type === "focus");
+  }
   function hideKeyboard() { search.blur(); }
   function keydown(event: KeyboardEvent) {
     if (!current() || event.target !== search || event.key !== "Enter") return;
@@ -687,6 +690,8 @@ export function createHomeLibraryVaultDrawer(options: HomeLibraryVaultDrawerOpti
   host.addEventListener("change", change);
   host.addEventListener("change", sourceChanged);
   host.addEventListener("keydown", keydown);
+  search.addEventListener("focus", syncSearchFocus);
+  search.addEventListener("blur", syncSearchFocus);
   search.addEventListener("input", input);
   search.addEventListener("compositionstart", compositionStart);
   search.addEventListener("compositionend", compositionEnd);
@@ -709,6 +714,8 @@ export function createHomeLibraryVaultDrawer(options: HomeLibraryVaultDrawerOpti
       search.blur(); scanController?.abort(); importController?.abort();
       host.removeEventListener("click", click); host.removeEventListener("change", change);
       host.removeEventListener("change", sourceChanged); host.removeEventListener("keydown", keydown); search.removeEventListener("input", input);
+      search.removeEventListener("focus", syncSearchFocus);
+      search.removeEventListener("blur", syncSearchFocus);
       search.removeEventListener("compositionstart", compositionStart); search.removeEventListener("compositionend", compositionEnd);
       host.remove();
     },

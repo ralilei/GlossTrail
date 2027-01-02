@@ -1,4 +1,4 @@
-import { createEl } from "../document-elements";
+import { createEl, createSvg } from "../document-elements";
 import {
   Menu,
   Modal,
@@ -140,7 +140,7 @@ export function renderSvgIcon(
     const fallbackPaths = FALLBACK_ICONS[iconId];
     if (!svg && fallbackPaths) {
       const doc = element.ownerDocument;
-      const fallbackSvg = doc.createElementNS(SVG_NS, "svg");
+      const fallbackSvg = createSvg(doc, "svg");
       fallbackSvg.setAttribute("viewBox", "0 0 24 24");
       fallbackSvg.setAttribute("class", `svg-icon lucide-${iconId}`);
       fallbackSvg.setAttribute("data-lucide", iconId);
@@ -150,7 +150,7 @@ export function renderSvgIcon(
       fallbackSvg.setAttribute("stroke-linecap", "round");
       fallbackSvg.setAttribute("stroke-linejoin", "round");
       for (const d of fallbackPaths) {
-        const shape = doc.createElementNS(SVG_NS, "path");
+        const shape = createSvg(doc, "path");
         shape.setAttribute("d", d);
         fallbackSvg.append(shape);
       }

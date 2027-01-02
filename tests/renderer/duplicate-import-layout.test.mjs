@@ -46,7 +46,8 @@ const { outputFiles: [{ text: harness }] } = await build({
           export class FileSystemAdapter {}
           export class CapacitorAdapter {}
           export class FuzzySuggestModal {}
-          export class ItemView {}
+          export class View {}
+          export class ItemView extends View {}
           export class Menu {}
           export class Notice {}
           export class PluginSettingTab {}

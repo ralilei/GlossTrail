@@ -154,6 +154,15 @@ export function retirementDiskVault(options: RetirementDiskVaultOptions = {}) {
       } : {}),
       getName: () => "disposable-vault",
       trashLocal,
+      remove: async (path: string) => {
+        const file = lookup(path);
+        if (!file || statSync(physical(path)).isDirectory()) throw new Error("remove requires an existing file");
+        calls.push({ method: "retire-file", path, recursive: false });
+        unlinkSync(physical(path)); ids.delete(path);
+        if (file.parent) file.parent.children = file.parent.children.filter((child: unknown) => child !== file);
+        emit("delete", file);
+        state.afterFile?.(path, fileIndex++);
+      },
       rmdir: async (path: string, recursive: boolean) => {
         calls.push({ method: "rmdir", path, recursive });
         if (recursive !== false) throw new Error("fixture forbids recursive rmdir");
@@ -195,13 +204,11 @@ export function retirementDiskVault(options: RetirementDiskVaultOptions = {}) {
         throw new Error("delete requires the current indexed file and no recursive deletion");
       }
       const path = file.path;
-      if (force === undefined) calls.push({ method: "delete", path });
-      else calls.push({ method: "retire-file", path, recursive: force });
+      if (force === false) return host.adapter.remove(path);
+      calls.push({ method: "delete", path });
       unlinkSync(physical(path)); ids.delete(path);
-      if (force === undefined) {
-        if (file.parent) file.parent.children = file.parent.children.filter((child: unknown) => child !== file);
-        emit("delete", file);
-      } else state.afterFile?.(path, fileIndex++);
+      if (file.parent) file.parent.children = file.parent.children.filter((child: unknown) => child !== file);
+      emit("delete", file);
     },
     trash: async (file: { path: string }, system: boolean) => {
       const path = file.path;
@@ -223,7 +230,7 @@ export function retirementDiskVault(options: RetirementDiskVaultOptions = {}) {
   const view = { require(id: string) {
     state.moduleLoads.push(id);
     if (id === "node:path") return nodePath;
-    if (id === "node:fs/promises") return { ...fsPromises, lstat: async (path: string, options: { bigint: true }) => {
+    if (id === "node:fs") return { promises: { ...fsPromises, lstat: async (path: string, options: { bigint: true }) => {
       await state.beforeDirectoryStat?.(nodePath.relative(base, path));
       return fsPromises.lstat(path, options);
     }, rmdir: async (path: string, ...args: unknown[]) => {
@@ -234,7 +241,7 @@ export function retirementDiskVault(options: RetirementDiskVaultOptions = {}) {
       if (state.nativeRmdirError !== undefined) throw state.nativeRmdirError;
       await fsPromises.rmdir(path);
       state.afterNativeRmdir?.(relative);
-    } };
+    } } };
     throw new Error(`unexpected native module: ${id}`);
   } } as unknown as Window;
   const adapter = new ObsidianVaultAdapter(host as unknown as Vault,

@@ -16,8 +16,8 @@ test("note exit choices avoid system bars and keep the reader palette under oppo
     </style><body class="is-mobile is-android">
     <div class="modal obe-v3-reader-modal obe-fullscreen-modal">
       <div class="modal-content obe-reader-v2 obe-fullscreen-content">
-        <div class="obe-flow">${["#f5d76e","#8bcf9b","#83b6ee","#ee9dc3"].map((color, i) =>
-          `<span class="obe-hl" data-obe-v3-${i ? "pending-highlight" : "highlight"}="x" style="background-color:${color}">Mark</span>`).join("")}</div>
+        <div class="obe-flow">${["yellow","green","blue","pink"].map((color, i) =>
+          `<span class="obe-hl" data-obe-v3-${i ? "pending-highlight" : "highlight"}="x" data-obe-hl-color="${color}">Mark</span>`).join("")}</div>
         <div class="obe-reader-sheet obe-reader-note-sheet">
           <div class="obe-reader-sheet-header"><div class="obe-reader-sheet-title">Note</div></div>
           <div class="obe-reader-sheet-body obe-v3-note-exit-prompt">Save changes before closing?</div>
@@ -70,10 +70,10 @@ test("note exit choices avoid system bars and keep the reader palette under oppo
           const previews = ["yellow", "green", "blue", "pink"].map(color =>
             getComputedStyle(mark, "::highlight(obe-highlight-preflight-" + color + ")").color);
           mark.setAttribute("data-obe-v3-highlight-preview", "transparent");
-          const erased = getComputedStyle(mark).color === getComputedStyle(flow).color;
+          const erased = getComputedStyle(mark).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(mark).color === getComputedStyle(flow).color;
           mark.removeAttribute("data-obe-v3-highlight-preview");
           flow.classList.add("obe-v3-highlights-untrusted");
-          const inherited = getComputedStyle(flow.firstElementChild).color === getComputedStyle(flow).color;
+          const inherited = getComputedStyle(mark).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(flow.firstElementChild).color === getComputedStyle(flow).color;
           flow.classList.remove("obe-v3-highlights-untrusted");
           return { clear, inherited, contrast, previews, erased, status:strip.backgroundColor, height:strip.height };
         }, { bottom, keyboard, dark });
@@ -195,5 +195,37 @@ test("stacked desktop notices leave the reader Save button clickable without dis
     await page.locator(".notice").last().click({ timeout: 1500 });
     await page.evaluate(() => { for (const sheet of document.querySelectorAll(".obe-reader-note-sheet")) sheet.hidden = true; });
     await page.waitForFunction(() => document.querySelector(".notice-container").getBoundingClientRect().right === innerWidth);
+  } finally { await browser.close(); }
+});
+
+test("the paper holds its measured size during keyboard resize and releases it on close", async () => {
+  const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
+  try {
+    const page = await browser.newPage({ reducedMotion: "reduce" });
+    await page.setContent(`<!doctype html><style>${css}
+      .is-mobile .modal-content { width:300px; height:210px }
+      .is-mobile .obe-area, .is-mobile .obe-clip { width:100%; height:100% }
+      </style><body class="is-mobile">
+      <div class="modal-content obe-reader-v2 obe-view">
+        <div class="obe-area obe-v3-keyboard-frozen" style="--obe-v3-keyboard-width:360px;--obe-v3-keyboard-height:520px">
+          <div class="obe-clip obe-v3-keyboard-clip" style="--obe-v3-keyboard-width:340px;--obe-v3-keyboard-height:500px">
+            <div class="obe-flow-anim"></div>
+          </div>
+        </div>
+      </div>`);
+    const sizes = () => page.locator(".obe-area,.obe-clip").evaluateAll(nodes =>
+      nodes.map(node => [node.offsetWidth, node.offsetHeight]));
+    assert.deepEqual(await sizes(), [[360,520],[340,500]]);
+    await page.locator(".modal-content").evaluate(node => Object.assign(node.style, { width:"640px",height:"700px" }));
+    assert.deepEqual(await sizes(), [[360,520],[340,500]]);
+    const duration = () => page.locator(".obe-flow-anim").evaluate(node => parseFloat(getComputedStyle(node).transitionDuration));
+    assert.ok(await duration() <= 0.00001, "desktop paging should honor reduced motion");
+    await page.evaluate(() => {
+      document.querySelector(".obe-area").classList.remove("obe-v3-keyboard-frozen");
+      document.querySelector(".obe-clip").classList.remove("obe-v3-keyboard-clip");
+    });
+    assert.deepEqual(await sizes(), [[640,700],[640,700]]);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    assert.equal(await duration(), 0.18);
   } finally { await browser.close(); }
 });

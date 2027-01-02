@@ -1,4 +1,4 @@
-import { createEl } from "../document-elements";
+import { createEl, createFragment } from "../document-elements";
 import type { PublicationContentNode, PublicationContentSection } from "./publication-contracts";
 import { EPUB_TEXT_NORMALIZATION, isEpubImageCfiPath, isJsonObject, isPublicationRuntimeToken, isStableId, type EpubSelectionPayload, type SelectionSnapshot } from "./contracts";
 import { captureEpubTextLocator, captureRenderedEpubText, type SectionTextMap } from "../anchor";
@@ -56,8 +56,8 @@ function isValidRasterUrl(value: unknown, session: RenderSession): value is stri
   return true;
 }
 
-function renderNode(node: PublicationContentNode, session: RenderSession, images: RenderedImage[], scope: string | undefined,
-  depth: number, inheritedLanguage: string): Node {
+function renderNode(parent: HTMLElement, node: PublicationContentNode, session: RenderSession, images: RenderedImage[], scope: string | undefined,
+  depth: number, inheritedLanguage: string): void {
   if (depth > MAX_DEPTH) throw new Error("EPUB content exceeds nesting limit");
   // Budget actual nodes, not both nodes and their child arrays in the generic JSON limit.
   if (!plainContentObject(node) || !isJsonObject(node.kind === "element" ? { ...node, children: [] } : node)) throw new Error("unsafe EPUB content node");
@@ -65,12 +65,13 @@ function renderNode(node: PublicationContentNode, session: RenderSession, images
     case "text":
       if (typeof node.text !== "string") break;
       readEpubNodePresentation(node);
-      return session.doc.createTextNode(node.text);
+      parent.appendChild(session.doc.createTextNode(node.text));
+      return;
     case "image": {
       if (!isValidRasterUrl(node.src, session) || typeof node.alt !== "string") break;
       const hasWidth = node.width !== undefined, hasHeight = node.height !== undefined;
       if (hasWidth !== hasHeight || (hasWidth && !isTrustedRasterImageDimensions(node.width, node.height))) throw new Error("unsafe EPUB image dimensions");
-      const presentation = readEpubNodePresentation(node), image = createEl(session.doc, "img");
+      const presentation = readEpubNodePresentation(node), image = parent.appendChild(createEl(session.doc, "img"));
       if (hasWidth && hasHeight && presentation?.image === "illustration") {
         image.dataset.obeImageSize = "hinted";
         image.style.setProperty("--obe-epub-image-source-width", `${node.width}px`);
@@ -81,22 +82,22 @@ function renderNode(node: PublicationContentNode, session: RenderSession, images
       applyRuntimeTarget(image, node.targetToken, scope, session);
       renderEpubNodePresentation(image, node);
       if (node.imageCfiPath !== undefined) {
-        const role = readEpubNodePresentation(node)?.image;
+        const role = presentation?.image;
         if (!isEpubImageCfiPath(node.imageCfiPath) || (role !== "inline" && role !== "illustration")) throw new Error("unsafe EPUB image position metadata");
         images.push({ element: image, cfiPath: node.imageCfiPath, src: node.src });
       }
-      return image;
+      return;
     }
     case "element": {
       if (!TAGS.has(node.tag) || !Array.isArray(node.children)) break;
-      const element: HTMLElement = createEl(session.doc, node.tag);
+      const element = parent.appendChild(createEl(session.doc, node.tag));
       applyRuntimeTarget(element, node.targetToken, scope, session);
       const language = renderEpubNodePresentation(element, node, inheritedLanguage);
       applyContentReference(element, node.refToken, scope, session);
       for (const child of node.children as readonly PublicationContentNode[]) {
-        element.appendChild(renderNode(child, session, images, scope, depth + 1, language));
+        renderNode(element, child, session, images, scope, depth + 1, language);
       }
-      return element;
+      return;
     }
   }
   throw new Error("unsafe EPUB content node");
@@ -117,7 +118,7 @@ function renderChapter(session: RenderSession, section: PublicationContentSectio
   renderEpubSectionPresentation(chapter, section);
   const language = chapter.lang, images: RenderedImage[] = [];
   for (const node of section.nodes as readonly PublicationContentNode[]) {
-    chapter.appendChild(renderNode(node, session, images, section.runtimeScope, 0, language));
+    renderNode(chapter, node, session, images, section.runtimeScope, 0, language);
   }
   if (images.length) sectionImages.set(chapter, images);
   session.fragment.appendChild(chapter);
@@ -129,7 +130,7 @@ export function renderG2Content(container: ContentContainer, sections: readonly 
 export function renderG2Content(container: ContentContainer, sections: readonly PublicationContentSection[],
   yieldAndCheckOwner?: () => Promise<boolean>): void | Promise<boolean> {
   const doc = container.ownerDocument;
-  const session: RenderSession = { doc, fragment: doc.createDocumentFragment(), targets: new Set(), refs: [], verifiedRasterUrls: new Set() };
+  const session: RenderSession = { doc, fragment: createFragment(doc), targets: new Set(), refs: [], verifiedRasterUrls: new Set() };
   function publish() {
     if (session.refs.some(token => !session.targets.has(token))) throw new Error("missing EPUB runtime target");
     container.replaceChildren(session.fragment);

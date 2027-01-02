@@ -143,10 +143,29 @@ describe("production adapter exact ownership and irreversible removal", () => {
         expect(new TextDecoder().decode(f.read(`${folder}/other.json`))).toBe("foreign");
       }
     });
+  it("uses the host adapter only for the exact transaction file", async () => {
+    const f = await ownedCopy();
+    const original = f.lookup(f.file);
+    const unlink = vi.spyOn(f.host.adapter, "remove");
+    const vaultDelete = vi.spyOn(f.host, "delete").mockRejectedValue(new Error("unexpected SDK deletion route"));
+    const observer = vi.fn();
+    const ref = f.host.on("delete", observer);
+    try {
+      expect(await f.adapter.removeSettledWorkingCopy(f.request, f.context)).toMatchObject({ ok: true });
+      expect(unlink).toHaveBeenCalledExactlyOnceWith(f.file);
+      expect(vaultDelete).not.toHaveBeenCalled();
+      expect(observer).toHaveBeenCalledExactlyOnceWith(original);
+      for (const guard of f.request.guards!) expect("expectedRaw" in guard && guard.expectedRaw).toEqual(f.read(guard.path));
+      expect(f.measure().trashBytes).toBe(0);
+    } finally {
+      f.host.offref(ref);
+    }
+  });
+
   it.each(["late-error-absent", "late-error-replacement", "error-same-identity"])("independently observes %s and never re-dispatches", async mode => {
-    const f = await ownedCopy(), remove = f.host.delete;
-    f.host.delete = async (file, force) => {
-      if (mode !== "error-same-identity") await remove(file, force);
+    const f = await ownedCopy(), remove = f.host.adapter.remove;
+    f.host.adapter.remove = async (path) => {
+      if (mode !== "error-same-identity") await remove(path);
       if (mode === "late-error-replacement") f.write(f.file, encode("same-name external bytes"));
       throw new Error("host deletion error");
     };
@@ -171,10 +190,10 @@ describe("production adapter exact ownership and irreversible removal", () => {
     expect(f.calls.slice(offset).some(call => call.method === "retire-file")).toBe(false);
   });
   it.each(["create", "rename"])("dispatched path cannot be reauthorized by same-operation same-byte %s", async method => {
-    const f = await ownedCopy(), remove = f.host.delete;
-    f.host.delete = async (file, force) => { await remove(file, force); throw new Error("late deletion failure"); };
+    const f = await ownedCopy(), remove = f.host.adapter.remove;
+    f.host.adapter.remove = async (path) => { await remove(path); throw new Error("late deletion failure"); };
     expect(await f.adapter.removeSettledWorkingCopy(f.request, f.context)).toMatchObject({ ok: false, error: { code: "partial" } });
-    f.host.delete = remove;
+    f.host.adapter.remove = remove;
     if (method === "create") take(await f.adapter.create(f.file, f.old, f.context));
     else {
       const transfer = `${f.root}/workspace/books/transfer.json.old`;
@@ -195,10 +214,10 @@ describe("production adapter exact ownership and irreversible removal", () => {
     if (phase === "after-success") take(await f.adapter.removeSettledWorkingCopy(f.request, f.context));
     else {
       if (phase === "after-late-error") {
-        const remove = f.host.delete;
-        f.host.delete = async (file, force) => { await remove(file, force); throw new Error("late root cleanup failure"); };
+        const remove = f.host.adapter.remove;
+        f.host.adapter.remove = async (path) => { await remove(path); throw new Error("late root cleanup failure"); };
         expect(await f.adapter.removeSettledWorkingCopy(f.request, f.context)).toMatchObject({ ok: false, error: { code: "partial" } });
-        f.host.delete = remove;
+        f.host.adapter.remove = remove;
       } else f.removeFile(f.file);
       // Model external removal of the original now-empty tree, not a recursive product API.
       for (const directory of [...f.request.directories].reverse()) await f.host.adapter.rmdir(directory, false);

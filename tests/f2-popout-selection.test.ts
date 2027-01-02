@@ -15,7 +15,13 @@ function readerFixture(publishMigration: boolean) {
   const iframe = document.createElement("iframe");
   document.body.append(iframe);
   const popout = iframe.contentDocument!;
-  const app = { workspace: {} };
+  const app = {
+    workspace: {
+      getActiveViewOfType<T>(type: abstract new (...args: never[]) => T): T | null {
+        return leaf.view instanceof type ? leaf.view : null;
+      },
+    },
+  };
   const leaf: { app: typeof app; view?: V3DesktopReaderBase } = { app };
   const reader = new V3DesktopReaderBase(leaf as never, { settings: {} } as never);
   leaf.view = reader;

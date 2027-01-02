@@ -147,7 +147,7 @@ describe("settled JSON working copies on disposable physical disk", () => {
   it("measures why legacy trash is not retirement: local trash preserves all previous bytes", async () => {
     const f = disk(), root = `ob-ebook-staging-${crypto.randomUUID()}`; f.mkdir(`${root}/workspace/states`);
     const previous = encode("previous full JSON"); f.write(`${root}/workspace/states/book.json.old`, previous);
-    take(await f.adapter.cleanupTemporaryRoot(root, context()));
+    await f.host.trash(f.lookup(root), false);
     expect(f.exists(root)).toBe(false); expect(f.measure().bytes).toBe(0); expect(f.measure().trashBytes).toBe(previous.length);
   });
   it.each(["extra-member", "external-old", "external-commit"])("retains BookDocument preimages on %s without changing the confirmed commit", async mode => {
@@ -513,7 +513,7 @@ describe("ordinary EPUB settlement retirement and restart", () => {
   });
   it("keeps failed cleanup nonblocking and never adopts legacy roots for deletion after restart", async () => {
     const f = await importRuntime(false);
-    f.host.delete = async () => { throw new Error("temporary deletion refusal"); };
+    f.host.adapter.remove = async () => { throw new Error("temporary deletion refusal"); };
     expect(await f.service.importBook({ fileName: "retirement.epub", bytes: source }, context())).toMatchObject({ ok: true, value: { cleanup: { status: "retained" } } });
     const root = stageRoots(f).find((entry: { path: string }) => artifactBasename(entry.path).startsWith("ob-ebook-staging-import-"))!.path;
     const terminalPath = `${root}/workspace/import-settled.json`;

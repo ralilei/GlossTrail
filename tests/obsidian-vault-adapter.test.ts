@@ -489,20 +489,17 @@ describe("G2 Obsidian byte adapter", () => {
     expect(host.getAbstractFileByPath).not.toHaveBeenCalled();
   });
 
-  it("trashes only generated temporary root folders and reports host failure", async () => {
-    const folder = { path: "ob-ebook-staging-12345678-1234-4234-8234-123456789abc", children: [] };
-    const host = { getAbstractFileByPath: vi.fn(() => folder), delete: vi.fn(), trash: vi.fn(async () => undefined) };
+  it("never authorizes recursive removal by a generated folder name", async () => {
+    const folder = { path: "ob-ebook-staging-12345678-1234-4234-8234-123456789abc", children: [{ name: "foreign.md" }] };
+    const host = { getAbstractFileByPath: vi.fn(() => folder), delete: vi.fn(), trash: vi.fn() };
     const adapter = new ObsidianVaultAdapter(host as unknown as Vault);
+    expect(adapter).not.toHaveProperty("cleanupTemporaryRoot");
     for (const path of ["ob-ebook", "ob-ebook-archive", "ob-ebook/workspace/books/book-1.json",
-      `${folder.path}/library`, "ob-ebook-staging-fake"]) {
-      expect(await adapter.cleanupTemporaryRoot(path, context)).toMatchObject({ ok: false, error: { code: "security-rejected" } });
+      folder.path, `${folder.path}/library`, "ob-ebook-staging-fake"]) {
+      expect((await adapter.delete(path, context)).ok).toBe(false);
     }
     expect(host.getAbstractFileByPath).not.toHaveBeenCalled();
-    expect((await adapter.cleanupTemporaryRoot(folder.path, context)).ok).toBe(true);
-    expect(host.trash).toHaveBeenCalledWith(folder, false);
-    const failure = new Error("trash unavailable");
-    host.trash.mockRejectedValueOnce(failure);
-    expect(await adapter.cleanupTemporaryRoot(folder.path, context)).toMatchObject({ ok: false, error: { cause: failure } });
+    expect(host.trash).not.toHaveBeenCalled();
     expect(host.delete).not.toHaveBeenCalled();
   });
 

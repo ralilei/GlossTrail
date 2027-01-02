@@ -111,6 +111,9 @@ describe("backup operation panel", () => {
       const panel = f.doc.querySelector<HTMLElement>(".obe-v3-backup-restore")!;
       const sourcePicker = f.doc.querySelector<HTMLDetailsElement>(".obe-v3-backup-source-picker")!;
       expect(panel.dataset.obeBackupScreen).toBe("source");
+      const footer = panel.querySelector<HTMLElement>(".obe-v3-backup-footer")!;
+      expect(footer.hidden).toBe(true);
+      expect(panel.hasAttribute("data-backup-footer-hidden")).toBe(true);
       expect(sourcePicker.open).toBe(true);
       expect(f.doc.querySelector(".obe-v3-backup-purpose")).toBeNull();
       expect(f.doc.querySelector<HTMLElement>(".obe-v3-backup-maintenance-bar")!.hidden).toBe(true);
@@ -133,6 +136,8 @@ describe("backup operation panel", () => {
 
       change(f, ".obe-v3-backup-choices", root); await waitTask(f, "preview");
       expect(panel.dataset.obeBackupScreen).toBe("catalog");
+      expect(footer.hidden).toBe(false);
+      expect(panel.hasAttribute("data-backup-footer-hidden")).toBe(false);
       expect(f.doc.querySelector<HTMLElement>(".obe-v3-asset-import-panel")!.hidden).toBe(false);
       expect(f.doc.querySelector(".obe-v3-asset-import-confirm-checkbox")).toBeNull();
       expect(f.doc.querySelectorAll('.obe-v3-asset-import-checkbox:checked')).toHaveLength(0);
@@ -351,6 +356,25 @@ describe("backup operation panel", () => {
       expect(f.target._v3RuntimeState.application.readerDataService.saveBackupArchive).not.toHaveBeenCalled();
       expect(getBackupRestoreTaskState(f.target).lastBusinessResult).toBeNull();
       expect(JSON.stringify(getBackupRestoreTaskState(f.target))).not.toContain('"token"');
+    } finally { f.close(); }
+  });
+
+  it("marks only catalog rows whose backup entry has no note action", async () => {
+    const f = fixture();
+    try {
+      f.dependencies.listAssetImportBooks.mockImplementation(async (_vault: unknown, _root: string, context: Context) =>
+        okResult(context.operationId, {
+          root, manifestSha256: digest, profile: "full" as const, sourceWorkspaceId: workspaceId,
+          books: books.map(book => ({ ...book, hasNote: book.bookId !== "alpha" })),
+        }));
+      await selectPackage(f);
+      const rows = Array.from(f.doc.querySelectorAll(".obe-v3-asset-import-book"));
+      expect(rows).toHaveLength(books.length);
+      for (const row of rows) {
+        const hasNote = row.getAttribute("data-obe-asset-book-id") !== "alpha";
+        expect(row.classList.contains("obe-v3-asset-import-book-without-note")).toBe(!hasNote);
+        expect(!!row.querySelector(":scope > .obe-v3-asset-import-note-action")).toBe(hasNote);
+      }
     } finally { f.close(); }
   });
 

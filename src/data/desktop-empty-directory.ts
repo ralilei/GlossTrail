@@ -1,5 +1,5 @@
 import type { DataAdapter, EventRef, FileSystemAdapter, TAbstractFile, Vault } from "obsidian";
-import { desktopHostModules } from "../desktop-host-modules";
+import { desktopModuleLoader } from "../desktop-host-modules";
 
 export type DirectoryIndexSettlement =
   | { status: 'settled' | 'replacement' | 'timeout' }
@@ -297,17 +297,17 @@ export class DesktopEmptyDirectoryRemoval {
   private loadRuntime(): RuntimeModules {
     if (!this.host.desktopApp) throw new CapabilityUnavailableError('desktop directory compatibility unavailable');
     if (this.runtimeCache) return this.runtimeCache;
-    const modules = desktopHostModules(this.host.view);
-    if (!modules) throw new CapabilityUnavailableError('desktop Node loader unavailable');
+    const loadModule = desktopModuleLoader(this.host.view);
+    if (!loadModule) throw new CapabilityUnavailableError('desktop Node loader unavailable');
     let fs: FsPromisesModule, path: PathModule;
     try {
-      fs = modules.fsPromises() as FsPromisesModule;
-      path = modules.path() as PathModule;
+      fs = loadModule('node:fs')?.promises as FsPromisesModule;
+      path = loadModule('node:path') as PathModule;
     } catch (error) {
       throw new CapabilityUnavailableError('desktop Node modules unavailable', error);
     }
-    if (typeof fs?.lstat !== 'function' || typeof fs?.rmdir !== 'function'
-      || typeof path?.resolve !== 'function' || typeof path?.join !== 'function' || typeof path?.isAbsolute !== 'function') {
+    if (typeof fs?.lstat !== 'function' || typeof fs.rmdir !== 'function'
+      || typeof path?.resolve !== 'function' || typeof path.join !== 'function' || typeof path.isAbsolute !== 'function') {
       throw new CapabilityUnavailableError('desktop empty-only directory capability unavailable');
     }
     this.runtimeCache = { fs, path };

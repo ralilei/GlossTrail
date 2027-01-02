@@ -74,16 +74,26 @@ test("mobile manifest requires explicit desktop guards for Node imports in sourc
   const eslint = new ESLint({ cwd: root });
   const filePath = "src/desktop-host-modules.ts";
   const source = await readFile(join(root, filePath), "utf8");
-  const guard = "if (Platform.isDesktopApp)";
-  assert.ok(source.includes(guard));
   const check = async input => {
     const [result] = await eslint.lintText(input, { filePath });
     assert.equal(result.fatalErrorCount, 0);
     return result.messages.filter(m => m.ruleId === "obsidianmd/no-nodejs-modules" && m.severity === 2);
   };
   assert.deepEqual(await check(source), []);
-  const unguarded = await check(source.replace(guard, "if (true)"));
-  for (const specifier of ["node:fs/promises", "node:fs", "node:path"]) {
-    assert.ok(unguarded.some(m => m.message.includes('"' + specifier + '"')), specifier);
+  // Remove the factory guard first so it cannot mask a missing check in a retained loader.
+  const loaders = source.replace("if (!Platform.isDesktopApp)", "if (false)");
+  assert.notEqual(loaders, source);
+  assert.deepEqual(await check(loaders), []);
+  for (const specifier of ["node:fs", "node:path"]) {
+    // ESLint only inspects literal module names. Specialize the shared loader
+    // for each built-in and verify that removing its own guard is detected.
+    const guarded = loaders.replace("require(id)", `require("${specifier}")`);
+    assert.notEqual(guarded, loaders);
+    assert.deepEqual(await check(guarded), []);
+    const unguarded = guarded.replace("if (Platform.isDesktopApp)", "if (true)");
+    assert.notEqual(unguarded, guarded);
+    const messages = await check(unguarded);
+    assert.equal(messages.length, 1);
+    assert.ok(messages[0].message.includes('"' + specifier + '"'), specifier);
   }
 });

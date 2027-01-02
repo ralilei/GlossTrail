@@ -3,7 +3,7 @@ import { isComposingKey } from "../keyboard-composition";
 import { placeTools } from "../reader-layout/geometry";
 import { footnotePage } from "../reader-interaction";
 import { mountFootnoteReturn } from "./footnote-control";
-import { Menu, Modal, Notice, requestUrl, Setting, type App, type WorkspaceLeaf } from "obsidian";
+import { Menu, Modal, Notice, requestUrl, Setting, View, type App, type WorkspaceLeaf } from "obsidian";
 import { activeTocItemIndex } from "../epub-toc";
 import { uiText } from "../i18n";
 import { isMobileHost } from "../reader-layout/preferences";
@@ -153,9 +153,9 @@ export function captureV3Translation(view: V3ActionHostView, text: string) {
   const isCurrent = () => {
     if (view.app !== app || view.plugin !== plugin || view.leaf !== leaf || app.workspace !== workspace) return false;
     const registered = (app as App & { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins?.["glosstrail"];
-    // Compare leaf identity to distinguish an unfocused workspace from one focused on another view.
-    const focusedLeaf = workspace.activeLeaf;
-    const currentHost = leaf ? leaf.view === (view as unknown) && (!focusedLeaf || focusedLeaf === leaf)
+    // Ask for the base View so a focused non-reader also invalidates a pending translation.
+    const focusedView = leaf && workspace.getActiveViewOfType(View);
+    const currentHost = leaf ? leaf.view === (view as unknown) && (!focusedView || focusedView === leaf.view)
       : plugin._openReaderModal === view;
     return (!registered || registered === plugin) && currentHost
       && plugin.settings?.v3DataEnabled === true && plugin.settings.translateEnabled === true
@@ -612,8 +612,11 @@ export function buildFindPanelFor(
 
   const searchBox = makeEl(doc, "div", "obe-toc-find obe-reader-find-input-row", body);
   const input = makeEl(doc, "input", "obe-toc-find-input", searchBox);
-  input.type = "text";
+  // A native search input clears its value on Escape, even when an IME
+  // consumed the key. Use text editing semantics and our own clear action.
+  input.setAttribute("role", "searchbox");
   input.placeholder = uiText("Search this book");
+  input.setAttribute("aria-label", input.placeholder);
   input.value = previousQuery;
 
   const clearButton = makeEl(doc, "button", v3 ? "obe-find-clear" : "obe-find-off", v3 ? searchBox : body);

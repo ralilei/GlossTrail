@@ -576,3 +576,52 @@ test('long desktop turns animate a single spread without losing deep glyphs, jum
     }
   } finally { await browser.close(); }
 });
+
+test('chapter boundaries follow mode changes on reused content and WebKit break fallbacks', async () => {
+  const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
+  try {
+    for (const legacy of [false, true]) {
+      const page = await fixture(browser, 390, true);
+      const observed = await page.evaluate(async ({ legacy, preferences, book }) => {
+        const original = CSS.supports.bind(CSS);
+        if (legacy) CSS.supports = (...args) => !args[0].startsWith("break-") && original(...args);
+        const pager = window.createPager(), host = document.querySelector("#area"), results = [];
+        for (const readMode of ["scroll", "pages", "scroll", "pages"]) {
+          await pager.build(host, book, { ...preferences, readMode, columns: "1" }, 0);
+          const [a,b] = pager.flow.querySelectorAll("section.obe-epub-section");
+          results.push({ chapter: getComputedStyle(b).breakBefore, quote: getComputedStyle(a.querySelector("blockquote")).breakInside,
+            offset: b.getBoundingClientRect().left - a.getBoundingClientRect().left, spreads: pager.totalSpreads });
+        }
+        pager.dispose();
+        return results;
+      }, { legacy, preferences, book: sections.slice(84,86) });
+      assert.deepEqual(observed[0], observed[2]);
+      assert.deepEqual(observed[1], observed[3]);
+      assert.equal(observed[0].chapter, "auto");
+      assert.equal(observed[0].offset, 0);
+      assert.equal(observed[1].chapter, "column");
+      assert.match(observed[1].quote, /^avoid/);
+      assert.ok(observed[1].offset > 300 && observed[1].spreads >= 2);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
+test('HTML chapter break defaults leave author declarations intact across mode changes', async () => {
+  const browser = await chromium.launch({ chromiumSandbox: process.env.G4_RENDERER_ALLOW_NO_SANDBOX !== "1" });
+  try {
+    const page = await fixture(browser, 390, true);
+    const modes = await page.evaluate(async preferences => {
+      const pager = window.createPager(), host = document.querySelector("#area"), samples = [];
+      const html = '<blockquote style="break-inside:auto">A</blockquote><pre style="break-inside:auto!important">B</pre><ul><li>C</li></ul>';
+      for (const readMode of ["scroll", "pages", "scroll"]) {
+        await pager.build(host, html, { ...preferences, readMode, columns: "1" }, 0);
+        samples.push([...pager.flow.querySelectorAll("blockquote,pre,ul")].map(el =>
+          [getComputedStyle(el).breakInside, el.style.getPropertyPriority("break-inside")]));
+      }
+      pager.dispose();
+      return samples;
+    }, preferences);
+    for (const mode of modes) assert.deepEqual(mode, [["auto", ""], ["auto", "important"], ["avoid", ""]]);
+  } finally { await browser.close(); }
+});

@@ -2426,7 +2426,9 @@ export function mountBackupRestoreSettings(plugin, container, dependencies = {})
     footerBack.hidden = busy || !maintaining;
     cancelRestoreButton.hidden = !confirmation || busy;
     const writingRecords = screen === "record-review" && busy && snapshot.operation.kind !== "record-review-preview";
-    footer.hidden = screen === "record-review" && !writingRecords || !busy && primary.hidden && cancelRestoreButton.hidden && footerBack.hidden;
+    const footerHidden = screen === "record-review" && !writingRecords || !busy && primary.hidden && cancelRestoreButton.hidden && footerBack.hidden;
+    footer.hidden = footerHidden;
+    root.toggleAttribute("data-backup-footer-hidden", footerHidden);
     root.dataset.obeBackupBusy = String(busy);
     root.dataset.obeBackupRecordWriting = String(writingRecords);
     root.dataset.obeBackupScreen = screen;
@@ -3275,7 +3277,7 @@ export function mountBackupRestoreSettings(plugin, container, dependencies = {})
           const plan = displayedAssetPlan(source, book.bookId);
           openAssetNote(book.bookId, plan?.status === "existing" ? "current" : "backup", state.assetEligibility?.runtimeScope?.workspaceId);
         });
-      }
+      } else row.classList.add("obe-v3-asset-import-book-without-note");
       input.addEventListener("change", () => {
         if (disposed || state.current || input.disabled || row.hidden || selection.hidden || !root.contains(input) || assetView?.source !== source || !canImportAssets()) return;
         if (!eligibilityPlans(source).some(plan => plan.bookId === book.bookId && canWriteAssetPlan(plan))) return;

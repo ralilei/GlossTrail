@@ -26,7 +26,11 @@ describe("initialization responsive layout", () => {
     root.append(sample, empty); document.body.append(root);
     expect(getComputedStyle(sample).display).toBe("flex");
     sample.hidden = true;
-    expect(styles).toContain(".obe-initialization [hidden] { display:none!important; }");
+    const hidden = Array.from(style.sheet!.cssRules).find((rule): rule is CSSStyleRule =>
+      rule instanceof CSSStyleRule && rule.style.display === "none" &&
+      rule.selectorText.includes(".obe-initialization") && sample.matches(rule.selectorText));
+    expect(hidden?.style.getPropertyValue("visibility")).toBe("hidden");
+    expect(hidden?.style.getPropertyValue("position")).toBe("absolute");
     expect(getComputedStyle(sample).display).toBe("none");
   });
 

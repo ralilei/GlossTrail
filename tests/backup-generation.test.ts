@@ -367,7 +367,7 @@ describe("G5 create-only backup packages", () => {
     expect(await adapter.rename(`${root}/workspace/workspace.json`, V3_MARKER, ctx)).toMatchObject({ ok: false, error: { code: "security-rejected" } });
     expect(await adapter.rename(V3_MARKER, `${root}/workspace/workspace.json`, ctx)).toMatchObject({ ok: false, error: { code: "security-rejected" } });
     expect(await adapter.delete(root, ctx)).toMatchObject({ ok: false });
-    expect(await adapter.cleanupTemporaryRoot(root, ctx)).toMatchObject({ ok: false, error: { code: "security-rejected" } });
+    expect(await adapter.removeEmptyTemporaryDirectory(root, ctx)).toMatchObject({ ok: false, error: { code: "security-rejected" } });
     for (const method of Object.values(host)) expect(method).not.toHaveBeenCalled();
   });
 

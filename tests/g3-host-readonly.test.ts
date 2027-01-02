@@ -107,9 +107,8 @@ class FakeElement {
     };
   }
   get ownerDocument() {
-    return {
-      createElement: (tag: string) => Object.assign(new FakeElement(), { tagName: tag }),
-    };
+    const createEl = (tag: string) => Object.assign(new FakeElement(), { tagName: tag });
+    return { createElement: createEl, defaultView: { createEl } };
   }
   append(...nodes: FakeElement[]): void { this.children.push(...nodes); }
   createDiv(className = ""): FakeElement { return this.createChild("div", className); }
@@ -562,7 +561,7 @@ describe("G3 read-only host boundaries", () => {
     expect(close).not.toContain("session.cancel");
     expect(close).toContain("disposeV3ReaderSession(reader, session, \"v3-close\")");
     expect(functionSource("updateV3ReaderPageUI")).toContain("(reader.updateUI || reader._updateUI)?.call(reader, current, total)");
-    expect(source).toContain("renderG2Content(rendered, content,");
+    expect(source).toContain("renderG2Content(chapter.flow, content,");
     expect(source).toContain("const structured = Array.isArray(content);");
     expect(source).toContain("if (!reuse && structured)");
   });

@@ -18,9 +18,9 @@ function skipIfBrowserUnavailable(testContext) {
   return true;
 }
 
-function shell(screen, rowCount = 1, mobile = true, busy = false) {
+function shell(screen, rowCount = 1, mobile = true, busy = false, noteInSecondRow = false) {
   const rows = Array.from({ length: rowCount }, (_, index) => `<p>Review item ${index + 1}: a long enough detail to exercise the bounded panel body.</p>`).join('');
-  const catalogRows = Array.from({ length: rowCount }, (_, index) => `<div class="obe-v3-asset-import-book"><label class="obe-v3-preserve-choice obe-v3-asset-import-book-label"><input type="checkbox"><span>Book ${index + 1}</span></label><div class="obe-v3-asset-import-book-status">Available to restore</div></div>`).join('');
+  const catalogRows = Array.from({ length: rowCount }, (_, index) => `<div class="obe-v3-asset-import-book${noteInSecondRow && index === 1 ? "" : " obe-v3-asset-import-book-without-note"}"><label class="obe-v3-preserve-choice obe-v3-asset-import-book-label"><input type="checkbox"><span>Book ${index + 1}</span></label><div class="obe-v3-asset-import-book-status">Available to restore</div>${noteInSecondRow && index === 1 ? '<button class="obe-v3-asset-import-note-action">Open note</button>' : ''}</div>`).join('');
   const confirmRows = ['Source', 'Backup contents', 'Target folder', 'Workspace association'].map(label => `<div class="obe-v3-restore-confirm-row"><dt>${label}</dt><dd>Verified restore information</dd></div>`).join('');
   const catalog = `<section class="obe-v3-restore-card"><details class="obe-v3-backup-source-picker"><summary>Selected backup source</summary></details>
     <div class="obe-v3-backup-catalog-summary"><div class="obe-v3-restore-selection"><div class="obe-v3-backup-catalog-line"><strong>test-library.zip</strong><span>Full backup · ${rowCount} books</span></div><details class="obe-v3-backup-technical-details"><summary>Technical details</summary></details></div></div>
@@ -42,7 +42,8 @@ function shell(screen, rowCount = 1, mobile = true, busy = false) {
         : screen === 'workspace-confirm' ? `${rows}<dl class="obe-v3-restore-confirm-fields">${confirmRows}</dl><details class="obe-v3-backup-technical-details"><summary>Technical details</summary></details>`
           : confirm ? rows : '<section class="obe-v3-backup-start"><div class="obe-v3-backup-summary">Entire reading library, including originals and saved reading records.</div><button class="obe-v3-backup-create">Save backup</button></section>';
   const statebar = `<div class="obe-v3-backup-statebar"${busy ? '' : ' hidden'}><div class="obe-v3-backup-statebar-text">Restoring selected books</div>${busy ? '<button class="obe-v3-backup-stop">Stop task</button><button class="obe-v3-backup-task-details">View details</button>' : ''}</div>`;
-  const outerFooter = `<footer class="obe-v3-backup-footer"${screen === 'record-review' ? ' hidden' : ''}><div class="obe-v3-backup-footer-summary">${confirm ? 'Review the selected operation.' : ''}</div><button class="obe-v3-backup-cancel"${busy ? ' hidden' : ''}>Cancel</button><button class="obe-v3-backup-primary"${busy ? ' disabled aria-busy="true"' : ''}>${screen === 'record-review' ? 'Replace records' : 'Restore to this directory'}</button></footer>`;
+  const footerHidden = screen === 'record-review' || (!busy && (screen === 'backup' || screen === 'source'));
+  const outerFooter = `<footer class="obe-v3-backup-footer"${footerHidden ? ' hidden' : ''}><div class="obe-v3-backup-footer-summary">${confirm ? 'Review the selected operation.' : ''}</div><button class="obe-v3-backup-cancel"${busy ? ' hidden' : ''}>Cancel</button><button class="obe-v3-backup-primary"${busy ? ' disabled aria-busy="true"' : ''}>${screen === 'record-review' ? 'Replace records' : 'Restore to this directory'}</button></footer>`;
   return `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>${styles}</style><style>
     html,body{margin:0;width:100%;height:100%;overflow:hidden}
     body{font:15px/1.5 system-ui,sans-serif;--background-primary:#fff;--background-secondary:#eee;--text-normal:#222;--text-muted:#666;--interactive-accent:#6046bf;--background-modifier-border:#ccc}
@@ -56,9 +57,9 @@ function shell(screen, rowCount = 1, mobile = true, busy = false) {
     @media(max-width:390px){.modal-container{padding:0}}
   </style><button id="toolbar">Host toolbar action</button>
     <div class="modal-container${hostClasses}"><div class="modal-bg"></div>
-      <section class="modal${modalClasses} obe-v3-backup-modal">
+      <section class="modal${modalClasses} obe-v3-backup-modal"${mobile ? ` data-obe-backup-screen="${screen}"` : ''}>
         <header class="modal-header"><div class="modal-title">${confirm ? 'Confirm restore' : 'Backup and restore'}</div><button class="modal-close-button" aria-label="Close"></button></header>
-        <div class="modal-content"><section class="obe-v3-backup-restore" data-obe-backup-screen="${screen}" data-obe-backup-busy="${busy}">
+        <div class="modal-content"><section class="obe-v3-backup-restore" data-obe-backup-screen="${screen}" data-obe-backup-busy="${busy}"${footerHidden ? ' data-backup-footer-hidden' : ''}>
           <header class="obe-v3-backup-header"><button class="obe-v3-backup-back">Back</button><h2 class="obe-v3-backup-heading">${confirm ? 'Confirm restore' : 'Backup and restore'}</h2></header>
           ${statebar}
           <nav class="obe-v3-backup-workflows"><button>Backup</button><button>Restore</button></nav>
@@ -69,12 +70,24 @@ function shell(screen, rowCount = 1, mobile = true, busy = false) {
     </div>`;
 }
 
-async function open(width, height, screen, rows = 1, busy = false) {
+async function open(width, height, screen, rows = 1, busy = false, noteInSecondRow = false) {
   const page = await browser.newPage({ viewport: { width, height }, isMobile: width <= 430, hasTouch: width <= 430 });
-  await page.setContent(shell(screen, rows, width <= 430, busy));
+  await page.setContent(shell(screen, rows, width <= 430, busy, noteInSecondRow));
   await page.evaluate(() => { window.__toolbarClicks = 0; document.querySelector('#toolbar').addEventListener('click', () => window.__toolbarClicks++); });
   return page;
 }
+
+it('only puts the catalog status beside the title when there is room and no note action', async t => {
+  if (skipIfBrowserUnavailable(t)) return;
+  for (const [width, expectedColumns] of [[900, ['2', '1']], [390, ['1', '1']]]) {
+    const page = await open(width, 800, 'catalog', 2, false, true);
+    try {
+      const columns = await page.locator('.obe-v3-asset-import-book-status').evaluateAll(statuses =>
+        statuses.map(status => getComputedStyle(status).gridColumn));
+      assert.deepEqual(columns, expectedColumns, `viewport width ${width}`);
+    } finally { await page.close(); }
+  }
+});
 
 it('keeps the native mobile sheet short for the backup start and blocks the host toolbar', async t => {
   if (skipIfBrowserUnavailable(t)) return;
@@ -317,6 +330,44 @@ it('keeps restore actions above mobile system navigation and uses the visible vi
       await page.close();
     }
   }
+});
+
+it('applies short-viewport sheet geometry only to the catalog and preserves the body inset when the footer hides', async t => {
+  if (skipIfBrowserUnavailable(t)) return;
+  const bundle = await build({ entryPoints: ['src/library-overlay-viewport.ts'], bundle: true, write: false,
+    format: 'iife', globalName: 'viewport' });
+  const page = await open(390, 400, 'catalog', 16);
+  try {
+    await page.addScriptTag({ content: bundle.outputFiles[0].text });
+    await page.evaluate(() => {
+      const host = document.querySelector('.modal-container');
+      window.viewport.mountBackupOverlayViewport(host, host.querySelector('.modal'), host.querySelector('.modal-content'));
+    });
+    const measure = () => page.evaluate(() => {
+      const modal = document.querySelector('.modal'), root = modal.querySelector('.obe-v3-backup-restore');
+      const body = getComputedStyle(root.querySelector('.obe-v3-backup-body'));
+      return { top: modal.getBoundingClientRect().top, bottom: modal.getBoundingClientRect().bottom,
+        compact: modal.hasAttribute('data-backup-short-catalog'),
+        clipped: modal.hasAttribute('data-viewport-visual-clipped'), padding: body.paddingBlockEnd };
+    });
+    assert.deepEqual(await measure(), { top: 0, bottom: 400, compact: true, clipped: false, padding: '12px' });
+
+    await page.evaluate(() => {
+      const root = document.querySelector('.obe-v3-backup-restore');
+      root.querySelector('.obe-v3-backup-footer').hidden = true;
+      root.setAttribute('data-backup-footer-hidden', '');
+    });
+    assert.equal((await measure()).padding, '20px');
+
+    await page.evaluate(() => {
+      const modal = document.querySelector('.modal'), root = modal.querySelector('.obe-v3-backup-restore');
+      root.dataset.obeBackupScreen = modal.dataset.obeBackupScreen = 'source';
+    });
+    const source = await measure();
+    assert.equal(source.compact, true);
+    assert.equal(source.bottom, 400);
+    assert.ok(source.top >= 400 * 0.22, JSON.stringify(source));
+  } finally { await page.close(); }
 });
 
 it('keeps the restore filter above native and visual keyboards without moving the document', async t => {

@@ -1,4 +1,4 @@
-import { createEl } from "./document-elements";
+import { createEl, createSvg } from "./document-elements";
 import type { PublicationContentNode, PublicationContentSection } from "./data/publication-contracts";
 import type { ReaderStylePreferences } from "./reader-settings";
 import { applyReaderBookStyle } from "./reader-settings";
@@ -21,7 +21,15 @@ export interface EpubSectionPresentation {
 type PresentedNode = PublicationContentNode & { epubPresentation?: EpubNodePresentation };
 type PresentedSection = PublicationContentSection & { epubPresentation?: EpubSectionPresentation };
 const KINDS = ["figure", "caption", "verse", "code", "table", "deleted", "chapter-lead", "epigraph", "note-marker"];
-const NOTES = ["noteref", "footnote", "endnote", "endnotes"];
+// First match wins if a publisher supplies conflicting epub:type and role values.
+const NOTE_TOKENS = [
+  ['noteref', 'doc-noteref'],
+  ['footnote', 'doc-footnote'],
+  ['endnotes', 'rearnotes', 'doc-endnotes'],
+  ['endnote', 'rearnote', 'doc-endnote'],
+] as const;
+const NOTES = NOTE_TOKENS.map(group => group[0]);
+const EPUB_PRESENTATION_SPANS = new Set(['figure', 'figcaption', 's', 'del']);
 const IMAGES = ["inline", "illustration", "marker", "decorative"];
 const ALIGNMENTS = ["left", "center", "right", "start", "end", "justify"];
 const IMAGE_ALIGNMENTS = ["left", "center", "right", "start", "end"];
@@ -86,13 +94,9 @@ function epubSemanticTokens(element: Element): readonly string[] {
 }
 
 function epubNoteFromTokens(tokens: readonly string[]): EpubNodePresentation['note'] {
-  if (tokens.includes('noteref') || tokens.includes('doc-noteref')) return 'noteref';
-  if (tokens.includes('footnote') || tokens.includes('doc-footnote')) return 'footnote';
-  if (tokens.includes('endnotes') || tokens.includes('rearnotes') || tokens.includes('doc-endnotes')) {
-    return 'endnotes';
-  }
-  if (tokens.includes('endnote') || tokens.includes('rearnote') || tokens.includes('doc-endnote')) {
-    return 'endnote';
+  if (!tokens.length) return undefined;
+  for (const group of NOTE_TOKENS) {
+    for (const token of group) if (tokens.includes(token)) return group[0];
   }
   return undefined;
 }
@@ -115,7 +119,7 @@ function epubTag(element: Element): string {
 
 export function needsEpubPresentationSpan(element: Element): boolean {
   const tag = epubTag(element);
-  if (tag === 'figure' || tag === 'figcaption' || tag === 's' || tag === 'del') return true;
+  if (EPUB_PRESENTATION_SPANS.has(tag)) return true;
   const tokens = epubSemanticTokens(element);
   return epubNoteFromTokens(tokens) !== undefined || isEpubVerse(tokens) || isEpubEpigraph(tokens);
 }
@@ -540,6 +544,10 @@ export function renderEpubNodePresentation(
   if (kind !== undefined) {
     element.classList.add(`obe-epub-${kind}`);
     element.dataset.obeEpubKind = kind;
+    // Only a direct caption reserves space on the figure's page.
+    if (kind === 'caption' && element.parentElement?.classList.contains('obe-epub-figure')) {
+      element.parentElement.classList.add('obe-epub-captioned');
+    }
     if (element.localName === 'pre' || element.localName === 'table') {
       element.dataset.readerUiInteractive = '';
     }
@@ -646,8 +654,7 @@ function epubPresentationAddImageButtonIcon(
   if (icon) {
     icon(button, 'maximize');
   } else {
-    const svgNamespace = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNamespace, 'svg');
+    const svg = createSvg(document, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('width', '20');
     svg.setAttribute('height', '20');
@@ -655,7 +662,7 @@ function epubPresentationAddImageButtonIcon(
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
     svg.setAttribute('stroke-width', '2');
-    const path = document.createElementNS(svgNamespace, 'path');
+    const path = createSvg(document, 'path');
     path.setAttribute('d', 'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5');
     svg.appendChild(path);
     button.appendChild(svg);
@@ -848,9 +855,7 @@ function epubPresentationCopyNoteNode(node: Node, document: Document, depth: num
 }
 
 export function copyEpubNoteContent(source: HTMLElement, destination: HTMLElement): void {
-  const document = destination.ownerDocument;
-  const fragment = document.createDocumentFragment();
-  const root = epubPresentationCopyNoteNode(source, document, 0);
-  if (root) fragment.appendChild(root);
-  destination.replaceChildren(fragment);
+  const root = epubPresentationCopyNoteNode(source, destination.ownerDocument, 0);
+  if (root) destination.replaceChildren(root);
+  else destination.replaceChildren();
 }

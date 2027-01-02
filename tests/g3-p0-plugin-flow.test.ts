@@ -327,7 +327,7 @@ function trackOriginalUi(reader: any, mobile: boolean) {
   };
 }
 
-class HostItemView extends HostComponent {
+class HostView extends HostComponent {
   app: any;
   containerEl = document.createElement("div");
   contentEl = document.createElement("div");
@@ -341,6 +341,8 @@ class HostItemView extends HostComponent {
   async setState(_state: unknown) {}
   getState() { return {}; }
 }
+
+class HostItemView extends HostView {}
 
 // A DeferredView reports its eventual type but is not that type's loaded factory instance.
 class HostDeferredView extends HostItemView {
@@ -552,6 +554,18 @@ class HostVault {
     return false;
   }
   hasVerifiedSourceExistsCall(call: readonly unknown[], path: string): boolean { return this.sourceExistsEvidence.get(call) === path; }
+  canRemoveTransactionFile(path: unknown): path is string {
+    if (typeof path !== "string") return false;
+    const root = artifactRootForPath(path);
+    if (!root || !path.startsWith(root + "/") ||
+        ![...this.workspaceRoots].some(workspace => validateV3PhysicalPath(path, workspace) === null)) return false;
+    const member = path.slice(root.length + 1);
+    if (isJsonStagingRoot(root)) return /^(?:bootstrap\.json|settled\.json|workspace\/(?:books|states)\/[A-Za-z0-9_-]+\.json\.old|notes\/(?:previous|proposed)\.md|[A-Za-z0-9_-]+\.highlight\.json)$/.test(member);
+    if (isImportStageRoot(root)) return /^workspace\/import(?:-source|-note|-settled)?\.json$/.test(member);
+    if (isAssetImportRoot(root)) return ["intent.json", "result.json", "cleanup-complete.json"].includes(member);
+    if (isRestoreActivationRoot(root)) return ["backup-manifest.json", "marker.json", "activation.json", "settled.json", "cleanup-complete.json"].includes(member);
+    return isRestoreStageRoot(root) && ["bootstrap.json", "settled.json"].includes(member);
+  }
   adapter = {
     read: vi.fn(() => { throw new Error("Unexpected legacy adapter.read"); }),
     write: vi.fn(() => { throw new Error("Unexpected legacy adapter.write"); }),
@@ -575,6 +589,16 @@ class HostVault {
       if (!restoreTargetInspectionDirectories.has(path) && !this.scopedDirectory(path)) throw new Error(`Unexpected physical target probe: ${path}`);
       const direct = (child: string) => child.startsWith(`${path}/`) && !child.slice(path.length + 1).includes("/");
       return { files: [...this.bytes.keys()].filter(direct), folders: [...this.physicalDirs].filter(direct) };
+    }),
+    remove: vi.fn(async (path: string) => {
+      if (!this.canRemoveTransactionFile(path)) throw new Error("DataAdapter.remove requires an authorized transaction path: " + path);
+      const root = artifactRootForPath(path)!;
+      const file = this.nodes.get(path);
+      if (!(this.nodes.get(root) instanceof HostFolder) ||
+          !(file instanceof HostFile) || file.path !== path || !this.bytes.has(path)) {
+        throw new Error("DataAdapter.remove requires the currently indexed transaction file: " + path);
+      }
+      await this.delete(file, false);
     }),
     rmdir: vi.fn(async (path: string, recursive: boolean) => {
       await this.delayIO(); this.check(path);
@@ -897,7 +921,7 @@ function enableG3P0StandardSourceAdapter(vault: HostVault, mobile = false, refus
   const basePath = nodeFs.mkdtempSync(nodePath.join(traceDirectory, "p0-standard-vault-"));
   const previous = vault.adapter, adapter = mobile ? new G3P0StandardCapacitorAdapter(vault, basePath, refuseCopy, detailedCollision, overwriteMobileCopy)
     : new G3P0StandardFileSystemAdapter(vault, basePath);
-  Object.assign(adapter, { read: previous.read, write: previous.write, mkdir: previous.mkdir, rmdir: previous.rmdir });
+  Object.assign(adapter, { read: previous.read, write: previous.write, mkdir: previous.mkdir, remove: previous.remove, rmdir: previous.rmdir });
   (vault as any).adapter = adapter;
   return adapter;
 }
@@ -1185,7 +1209,7 @@ beforeAll(async () => {
 
 async function initializeFixtureModule() {
   const sdk = {
-    Plugin: HostPlugin, ItemView: HostItemView, Modal: HostModal, TFile: HostFile, TFolder: HostFolder,
+    Plugin: HostPlugin, View: HostView, ItemView: HostItemView, Modal: HostModal, TFile: HostFile, TFolder: HostFolder,
     // Both public adapter exports are only bound in explicit disposable source-restore fixtures.
     FileSystemAdapter: G3P0StandardFileSystemAdapter, CapacitorAdapter: G3P0StandardCapacitorAdapter,
     Platform: platform, Notice: class { constructor(message: string) { notices.push(message); } },
@@ -2266,7 +2290,7 @@ describe("V3 selection explanation retirement and translation", () => {
     expect(networkRequests).toEqual([]);
   });
 
-  it.each(["disabled", "page", "book", "reader-closed", "plugin-unloaded", "different-workspace", "different-app", "different-plugin"] as const)(
+  it.each(["disabled", "page", "book", "reader-closed", "plugin-unloaded", "different-workspace", "different-app", "different-plugin", "other-view", "deferred-view"] as const)(
     "an already offered Translate action sends nothing after the original context changes (%s)", async change => {
       const f = await start(false, { vault: new HostVault(), settings: { translateEnabled: true } });
       const reader = await importAndOpen(f);
@@ -2276,7 +2300,12 @@ describe("V3 selection explanation retirement and translation", () => {
       const request = vi.fn(async () => ({ status: 200, json: [[["Unexpected translation"]]] }));
       requestUrlHandler = request;
       const workspace = reader.app.workspace, app = reader.app, plugin = reader.plugin;
-      if (change === "different-workspace") {
+      if (change === "other-view" || change === "deferred-view") {
+        const other = f.workspace.getLeaf("tab");
+        other.view = change === "other-view" ? Object.assign(new HostView(other), { getViewType: () => "markdown" })
+          : new HostDeferredView(other, "markdown");
+        f.workspace.setActiveLeaf(other);
+      } else if (change === "different-workspace") {
         // A different workspace may still report the previous active leaf.
         app.workspace = { activeLeaf: reader.leaf };
       } else if (change === "different-app") {
@@ -2318,6 +2347,19 @@ describe("V3 selection explanation retirement and translation", () => {
       expect(modals).toHaveLength(before);
     },
   );
+
+  it("keeps an offered translation available while no pane has focus", async () => {
+    const f = await start(false, { vault: new HostVault(), settings: { translateEnabled: true } });
+    const reader = await importAndOpen(f);
+    await selectPassage(reader);
+    const translate = action(await more(reader), "Translate", false);
+    const request = vi.fn(async () => ({ status: 200, json: [[["Synthetic translation"]]] }));
+    requestUrlHandler = request;
+    f.workspace.activeLeaf = null;
+    translate.click();
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+    await modals.at(-1)!.ready;
+  });
 
   it("an explicit translation stops sending further chunks after its dialog closes", async () => {
     const f = await start(false, { vault: new HostVault(), settings: { translateEnabled: true, translateTo: "de" } });
@@ -5107,7 +5149,6 @@ describe("V3 workspace binding original UI", () => {
       const disk = enableG3P0StandardSourceAdapter(vault);
       platform.isLinux = true;
       Object.defineProperty(window, "require", { configurable: true, value: (id: string) => {
-        if (id === "node:fs/promises") return fsPromises;
         if (id === "node:fs") return fsModule;
         if (id === "node:path") return nodePath;
         throw new Error(`Unexpected desktop module: ${id}`);
@@ -5224,7 +5265,6 @@ describe("V3 workspace binding original UI", () => {
       disk.freezeHostMirror();
       platform.isLinux = true;
       Object.defineProperty(window, "require", { configurable: true, value: (id: string) => {
-        if (id === "node:fs/promises") return fsPromises;
         if (id === "node:fs") return fsModule;
         if (id === "node:path") return nodePath;
         throw new Error(`Unexpected desktop module: ${id}`);
@@ -6725,7 +6765,7 @@ async function waitForEmptyFirstRead(parent: HTMLElement) {
 function assertNoLegacy(f: Pick<Awaited<ReturnType<typeof start>>, "vault">, fileEnumerationBaseline = f.vault.fileEnumerationCountAtLibraryReady) {
   // Restore admission inspects fixed containers; Home may only test an EPUB
   // source authorized by a validated, filename-matching BookDocument at call time.
-  // Deletion remains exact empty-only, and all other adapter I/O stays forbidden.
+  // Only exact transaction files and physically empty directories permit retirement.
   for (const [name, spy] of Object.entries(f.vault.adapter)) {
     if (name === "exists") {
       for (const call of spy.mock.calls) {
@@ -6733,6 +6773,10 @@ function assertNoLegacy(f: Pick<Awaited<ReturnType<typeof start>>, "vault">, fil
         expect(typeof path).toBe("string");
         if (typeof path === "string") expect(restoreTargetInspectionDirectories.has(path)
           || f.vault.hasVerifiedSourceExistsCall(call, path), `Unexpected adapter.exists target: ${path}`).toBe(true);
+      }
+    } else if (name === "remove") {
+      for (const [path] of spy.mock.calls) {
+        expect(f.vault.canRemoveTransactionFile(path), "Unexpected adapter.remove target: " + path).toBe(true);
       }
     } else if (name === "rmdir") {
       for (const [path, recursive] of spy.mock.calls) {
@@ -7357,7 +7401,7 @@ function installP0DesktopErrFsEisdirHost(vault: HostVault) {
     writable: true,
     value: (specifier: string) => {
       requireCalls.push(specifier);
-      if (specifier === "node:fs/promises") return fsModel;
+      if (specifier === "node:fs") return { promises: fsModel };
       if (specifier === "node:path") return pathModel;
       throw new Error(`Unexpected desktop Node module request: ${specifier}`);
     },
@@ -10478,7 +10522,18 @@ describe("G4 navigation return and target feedback", () => {
     expect(hostileFocusStyle.isConnected).toBe(true);
     // JSDOM's cascade does not resolve this host/theme-vs-plugin specificity conflict; verify
     // the real local focus override and pointer-only no-ring rule, not pretend rendered pixels.
-    expect(readerCssDeclaration(".obe-reader-v2 .obe-reader-menu button:focus", "box-shadow")).toBe("none !important");
+    const rules = Array.from(document.styleSheets).flatMap(sheet => Array.from(sheet.cssRules));
+    for (const focus of [".obe-reader-v2 .obe-reader-menu button:focus", ".obe-reader-v2 .obe-reader-menu-button:focus"]) {
+      const rule = rules.find(entry =>
+        (entry as CSSStyleRule).selectorText?.split(",").some(part => part.trim() === focus)) as CSSStyleRule | undefined;
+      expect(rule?.style.getPropertyValue("box-shadow")).toBe("none");
+      expect(rule?.style.getPropertyValue("mask-image")).toBe("");
+    }
+    for (const button of [menuButton, ...Array.from(menu.querySelectorAll("button"))]) {
+      expect(button.parentElement?.classList.contains("obe-action-clip")).toBe(true);
+      expect(window.getComputedStyle(button.parentElement!).overflow).toBe("clip");
+      expect(button.parentElement!.tabIndex).toBe(-1);
+    }
     expect(readerCssDeclaration('.obe-reader-v2 .obe-reader-menu[data-reader-menu-input="pointer"] button:focus-visible', "outline")).toBe("none");
     expect(window.getComputedStyle(first).height).toBe("44px");
 
@@ -14613,7 +14668,7 @@ describe("Registered Library candidate deletion", () => {
     const picker = vi.fn(async () => ({ canceled: true }));
     if (!mobile) Object.defineProperty(window, "require", { configurable: true, value: (name: string) => {
       if (name === "@electron/remote") return { dialog: { showSaveDialog: picker } };
-      if (name === "node:fs/promises") return { open: vi.fn(), lstat: vi.fn() };
+      if (name === "node:fs") return { promises: { open: vi.fn(), lstat: vi.fn() } };
       throw new Error("Unexpected desktop module");
     } });
     (await openCandidateMenuAction(root, candidateBookMenuTrigger(root, book.bookId)!, "book-menu", "Back up reading data")).click();
@@ -15150,8 +15205,9 @@ describe("G4 Library cover and visible identity", () => {
     // Metadata/summary renders can detach the hidden decoder while its native
     // image request is still live. Observe the real created node, not its DOM slot.
     const created = vi.spyOn(document, "createElement");
+    const imported = vi.spyOn(document, "importNode");
     return (src?: string): HTMLImageElement | undefined => {
-      for (const result of created.mock.results) {
+      for (const result of [...created.mock.results, ...imported.mock.results]) {
         if (result.type !== "return") continue;
         const image = result.value as HTMLImageElement;
         if (image.tagName === "IMG" && image.classList.contains("obe-lib-cover-probe")
@@ -17056,6 +17112,7 @@ async function confirmG4LegacyLibrary(reader: any, bookId: string, checkBeforeCl
   expect(reader._v3Status.textContent).toContain(bookId);
   const approve = reader.contentEl.querySelector("button.obe-reader-confirm-library");
   expect(approve?.textContent).toBe("Open in this library");
+  expect(approve.parentElement.classList.contains("obe-reader-library-prompt")).toBe(true);
   checkBeforeClick?.();
   approve.click();
 }
@@ -17165,6 +17222,7 @@ describe("V04 V3 saved Reader scopes", () => {
       await expectG4LayoutOwner(reader, fixture.bookId);
       await vi.waitFor(() => expect(saveLayout).toHaveBeenCalledOnce());
       const approved = { ...state, workspaceId: data.v3WorkspaceBinding.workspaceId };
+      expect(reader.contentEl.querySelector(".obe-reader-library-prompt")).toBeNull();
       expect(saveLayout.mock.results[0]?.value).toEqual(approved);
       expect(reader.getState()).toEqual(approved);
       await leaf.detach(); await vault.drainEvents();
@@ -24838,11 +24896,12 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
             expect(reader._readerUiOverlay?.kind).not.toBe("note");
           }
           if (useColor) {
-            const originalBackground = mark.style.backgroundColor;
+            const originalBackground = mark.getAttribute("data-obe-hl-color");
+            expect(originalBackground).toBeTruthy();
             if (mobile) action(reader.hlPopup, "Highlight").click();
             action(reader.hlPopup, mobile ? "Highlight: Blue" : "Blue").click();
             expect(reader.hlPopup.classList.contains("obe-hl-popup-on")).toBe(false);
-            expect(mark.style.backgroundColor).toBe(originalBackground);
+            expect(mark.getAttribute("data-obe-hl-color")).toBe(originalBackground);
             expect(getComputedStyle(mark).backgroundColor).toBe("rgb(131, 182, 238)");
           }
           const color = record.action;
@@ -25965,9 +26024,9 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
       const session = reader._v3Session, bookId = reader._v3BookId, annotationId = reader._editHlId;
       const mark = reader.pager.flow.querySelector(`[data-obe-v3-highlight="${annotationId}"]`) as HTMLElement;
       expect(mark).not.toBeNull();
-      const beforeBackground = highlightBackground(mark), beforeInlineBackground = mark.style.backgroundColor;
+      const beforeBackground = highlightBackground(mark), beforeSavedColor = mark.getAttribute("data-obe-hl-color");
       expect(highlightHasVisibleBackground(mark)).toBe(true);
-      expect(beforeInlineBackground).not.toBe("");
+      expect(beforeSavedColor).toBeTruthy();
       const beforeProjection = reader._v3Projection;
       const beforeBook = structuredClone(f.vault.books().find((item: any) => item.bookId === bookId)!);
       const notePath = `ob-ebook/${beforeBook.note.path}`, noteBefore = f.vault.bytes.get(notePath)!.slice();
@@ -25996,7 +26055,7 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
         expect(f.vault.bytes.has(`ob-ebook/workspace/books/${bookId}.json`)).toBe(false);
         expect(highlightHasVisibleBackground(mark)).toBe(true);
         expect(highlightBackground(mark)).not.toBe(beforeBackground);
-        expect(mark.style.backgroundColor).not.toBe(beforeInlineBackground);
+        expect(mark.getAttribute("data-obe-hl-color")).not.toBe(beforeSavedColor);
         expect(reader._v3Projection).toBe(beforeProjection);
         expect(reader._v3Projection.entries.find((item: any) => item.annotationId === annotationId)?.color).toBe("yellow");
         expect(f.vault.books().find((item: any) => item.bookId === bookId)).toBeUndefined();
@@ -26051,9 +26110,9 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
       const session = reader._v3Session, bookId = reader._v3BookId, annotationId = reader._editHlId;
       const mark = reader.pager.flow.querySelector(`[data-obe-v3-highlight="${annotationId}"]`) as HTMLElement;
       expect(mark).not.toBeNull();
-      const beforeBackground = highlightBackground(mark), beforeInlineBackground = mark.style.backgroundColor;
+      const beforeBackground = highlightBackground(mark), beforeSavedColor = mark.getAttribute("data-obe-hl-color");
       expect(highlightHasVisibleBackground(mark)).toBe(true);
-      expect(beforeInlineBackground).not.toBe("");
+      expect(beforeSavedColor).toBeTruthy();
       const beforeProjection = reader._v3Projection;
       const workspaceId = beforeProjection.coverage.workspaceId;
       const beforeBook = structuredClone(f.vault.books().find((item: any) => item.bookId === bookId)!);
@@ -26105,7 +26164,7 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
         expect(f.vault.bytes.has(bookPath)).toBe(false);
         expect(highlightHasVisibleBackground(mark)).toBe(true);
         expect(highlightBackground(mark)).not.toBe(beforeBackground);
-        expect(mark.style.backgroundColor).not.toBe(beforeInlineBackground);
+        expect(mark.getAttribute("data-obe-hl-color")).not.toBe(beforeSavedColor);
         expect(reader._v3Projection).toBe(beforeProjection);
         expect(session.pendingWrites).toMatchObject([{ kind: "set-color", phase: "saving" }]);
         expect(bufferMutation).toHaveBeenCalledOnce();
@@ -26133,7 +26192,7 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
         const settledMark = reader.pager.flow.querySelector(`[data-obe-v3-highlight="${annotationId}"]`) as HTMLElement;
         expect(highlightHasVisibleBackground(settledMark)).toBe(true);
         expect(highlightBackground(settledMark)).toBe(beforeBackground);
-        expect(settledMark.style.backgroundColor).toBe(beforeInlineBackground);
+        expect(settledMark.getAttribute("data-obe-hl-color")).toBe(beforeSavedColor);
         expect(f.vault.bytes.get(bookPath)).toEqual(bookBytesBefore);
         expect(f.vault.books().find((item: any) => item.bookId === bookId)).toEqual(beforeBook);
         expect(f.vault.books().find((item: any) => item.bookId === bookId)?.annotations
@@ -26612,8 +26671,8 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
       expect(targetMark).not.toBeNull(); expect(otherMark).not.toBeNull();
       await vi.waitFor(() => expect(reader._v3HighlightPaintProof?.complete).toBe(true));
       expect(highlightHasVisibleBackground(targetMark)).toBe(true);
-      const targetInlineBackground = targetMark.style.backgroundColor;
-      expect(targetInlineBackground).not.toBe("");
+      const targetSavedColor = targetMark.getAttribute("data-obe-hl-color");
+      expect(targetSavedColor).toBeTruthy();
       const beforeProjection = reader._v3Projection;
       const flow = reader.pager.flow as HTMLElement, flowText = flow.textContent;
       const otherText = otherMark.textContent;
@@ -26678,7 +26737,7 @@ describe("P0 through the complete plugin module and registered host lifecycle", 
         expect(queries.mock.calls.slice(queryCountBeforeRemoval)).toHaveLength(0);
         expect(targetMark.isConnected).toBe(true);
         expect(highlightHasVisibleBackground(targetMark)).toBe(false);
-        expect(targetMark.style.backgroundColor).toBe(targetInlineBackground);
+        expect(targetMark.getAttribute("data-obe-hl-color")).toBe(targetSavedColor);
         expect(Array.from(flow.ownerDocument.head.children)).toEqual(headBefore);
         expect(reader._v3Projection).toBe(beforeProjection);
         expect(reader._v3Projection.entries.map((item: any) => item.annotationId)).toEqual([targetId, otherId]);
@@ -37624,7 +37683,7 @@ describe("G5 backup and restore experience", () => {
       await f.vault.drainEvents(); await assertSettledRoot();
       expect(g4TemporaryWorkingCopyInventory(f.vault)).toEqual(emptyG4TemporaryWorkingCopyInventory);
       expect(notices.some(message => /cleanup is incomplete|working-copy removal was retained/i.test(message))).toBe(false);
-      expect(desktopHost.requireCalls).toEqual(["node:fs/promises", "node:path"]);
+      expect(desktopHost.requireCalls).toEqual(["node:fs", "node:path"]);
       expect(desktopHost.sdkRmdir.mock.calls.length).toBeGreaterThan(0);
       expect(desktopHost.sdkRmdir.mock.calls.every(([, recursive]) => recursive === false)).toBe(true);
       expect(desktopHost.nodeRmdirPaths).toEqual(desktopHost.sdkRmdirPaths);
@@ -37727,7 +37786,7 @@ describe("G5 backup and restore experience", () => {
         const id = persistedBook.annotations[0].annotationId;
         const marker = reader.pager.flow.querySelector(`[data-obe-v3-highlight="${id}"]`) as HTMLElement | null;
         expect(reader._v3PaintedAnnotationIds?.has(id)).toBe(true);
-        expect(marker?.style.backgroundColor).toBe("rgb(131, 182, 238)");
+        expect(marker?.getAttribute("data-obe-hl-color")).toBe("blue");
       });
       assertNoLegacy(f);
     } finally {

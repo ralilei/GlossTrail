@@ -357,7 +357,8 @@ function rendererHostBootstrap(mobile, pluginManifest) {
     }
   }
 
-  class HostItemView extends HostComponent {
+  class HostView extends HostComponent {}
+  class HostItemView extends HostView {
     constructor(leaf) {
       super();
       this.leaf = leaf;
@@ -488,7 +489,7 @@ function rendererHostBootstrap(mobile, pluginManifest) {
   const bridgedExternals = [];
   const rejectedExternals = [];
   const sdk = {
-    Plugin: HostPlugin, ItemView: HostItemView, Modal: HostModal, TFile: HostFile, TFolder: HostFolder,
+    Plugin: HostPlugin, View: HostView, ItemView: HostItemView, Modal: HostModal, TFile: HostFile, TFolder: HostFolder,
     Platform: platform, Notice: HostNotice, PluginSettingTab: HostPluginSettingTab,
     AbstractInputSuggest: HostAbstractInputSuggest, FuzzySuggestModal: HostFuzzySuggestModal,
     Scope: HostScope, Setting: HostSetting, Menu: HostMenu,

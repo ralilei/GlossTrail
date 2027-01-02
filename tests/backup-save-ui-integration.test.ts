@@ -182,7 +182,7 @@ function diskNativeSelection(directory: string, options: { fileName: string; onW
   function choose(view: Window, suggestedName: string, signal: AbortSignal) {
     Object.defineProperty(view, "require", { configurable: true, value(id: string) {
       if (id === "@electron/remote") return { dialog: { showSaveDialog } };
-      if (id === "node:fs/promises") return {
+      if (id === "node:fs") return { promises: {
         lstat,
         async open(filePath: string, flags: "ax" | "r") {
           expect(filePath).toBe(path);
@@ -205,7 +205,7 @@ function diskNativeSelection(directory: string, options: { fileName: string; onW
             },
           };
         },
-      };
+      } };
       throw new Error("unexpected module");
     } });
     return chooseBackupFileTarget({ view, desktopApp: true, suggestedName, signal });
@@ -253,7 +253,7 @@ describe("native backup destination identity through the lazy desktop driver", (
       navigator: { storage: { getDirectory } },
       require(id: string) {
         if (id === "@electron/remote") return { dialog: { showSaveDialog } };
-        if (id === "node:fs/promises") return { open: openFile, lstat };
+        if (id === "node:fs") return { promises: { open: openFile, lstat } };
         throw new Error("unexpected module");
       },
     } as unknown as Window;
@@ -282,7 +282,7 @@ describe("native backup destination identity through the lazy desktop driver", (
       const view = {
         require(id: string) {
           if (id === "@electron/remote") return { dialog: { showSaveDialog: async () => ({ canceled: false, filePath: path }) } };
-          if (id === "node:fs/promises") return {
+          if (id === "node:fs") return { promises: {
             async lstat(entry: string, options: object) {
               const value = await lstat(entry, options);
               if (armed && phase === "cancel at inspection") signal.abort();
@@ -304,7 +304,7 @@ describe("native backup destination identity through the lazy desktop driver", (
                 },
               };
             },
-          };
+          } };
           throw new Error("unexpected module");
         },
       } as unknown as Window;
@@ -362,7 +362,7 @@ describe("native backup destination identity through the lazy desktop driver", (
       const view = {
         require(id: string) {
           if (id === "@electron/remote") return { dialog: { showSaveDialog: async () => ({ canceled: false, filePath: path }) } };
-          if (id === "node:fs/promises") return { lstat, async open(entry: string, flags: string) {
+          if (id === "node:fs") return { promises: { lstat, async open(entry: string, flags: string) {
             const file = await open(entry, flags);
             if (flags === "r") return file;
             if (phase === "replaced during selection") {
@@ -377,7 +377,7 @@ describe("native backup destination identity through the lazy desktop driver", (
                 return file.write(buffer, offset, Math.min(length, 1), position);
               },
             };
-          } };
+          } } };
           throw new Error("unexpected module");
         },
       } as unknown as Window;
@@ -429,10 +429,10 @@ describe("native backup destination identity through the lazy desktop driver", (
     const view = {
       require(id: string) {
         if (id === "@electron/remote") return { dialog: { showSaveDialog: async () => ({ canceled: false, filePath: path }) } };
-        if (id === "node:fs/promises") return { lstat, async open(entry: string, flags: string) {
+        if (id === "node:fs") return { promises: { lstat, async open(entry: string, flags: string) {
           if (flags === "r" && phase === "before reopening") await replace();
           return open(entry, flags);
-        } };
+        } } };
         throw new Error("unexpected module");
       },
     } as unknown as Window;

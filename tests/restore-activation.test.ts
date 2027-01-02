@@ -535,7 +535,7 @@ describe("restore dispatch ambiguity and durable startup gate", () => {
     expect(value(await adapter.listRestoreActivationRoots(ctx()))).toEqual([{ path: evidence, kind: "folder" }, { path: evidence.replace("174092", "174093"), kind: "file" }]);
     expect(await adapter.write(`${evidence}/activation.json`, raw({}), ctx())).toMatchObject({ ok: false, error: { code: "security-rejected" } });
     expect(await adapter.rename(evidence, "ob-ebook", ctx())).toMatchObject({ ok: false, error: { code: "security-rejected" } });
-    expect((await adapter.cleanupTemporaryRoot(evidence, ctx())).ok).toBe(false);
+    expect((await adapter.removeEmptyTemporaryDirectory(evidence, ctx())).ok).toBe(false);
     expect((await adapter.delete(evidence, ctx())).ok).toBe(false);
     expect(host.getAbstractFileByPath).toHaveBeenCalledTimes(1);
     expect(host.getAbstractFileByPath).toHaveBeenCalledWith(V3_ARTIFACTS);

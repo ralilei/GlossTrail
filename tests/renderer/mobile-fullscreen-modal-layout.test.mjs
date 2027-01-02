@@ -167,6 +167,14 @@ test("mobile fullscreen reader modal fills viewport and paints F1 EPUB prose und
     assert.ok(state.totalSpreads > 1 && state.totalSpreads < 80, `unexpected collapsed page count: ${state.totalSpreads}`);
     assert.match(state.headingText, /MIXED-START/);
     assert.equal(state.headingVisible, true, `F1 heading must be visible inside clip: ${JSON.stringify(state)}`);
+
+    // In headless Chromium vh and dvh normally coincide. Make only the fallback
+    // taller to model expanded browser chrome without changing the cascade.
+    const fallback = styles.replace(/block-size:\s*100vh;/g, "block-size: 120vh;");
+    assert.notEqual(fallback, styles);
+    await page.addStyleTag({ content: fallback });
+    assert.equal(await page.locator(".modal.obe-fullscreen-modal").evaluate(el => el.offsetHeight),
+      state.viewport.height, "the dynamic viewport must win inside the real fullscreen container");
   } finally {
     await browser.close();
   }
@@ -227,10 +235,17 @@ test("UI-M01 keeps host close controls off the mobile page without disabling oth
           '<div class="modal-header-buttons"><button class="modal-header-button host-x" aria-label="Fermer"><svg class="svg-icon lucide-x"></svg></button></div>');
       });
       assert.equal(await visible(".host-x"), 0);
+      const icon = page.locator(".host-x svg");
+      await icon.evaluate(el => el.classList.replace("lucide-x", "lucide-info"));
+      assert.equal(await visible(".host-x"), 1, "reusing the button for another action restores it");
+      await icon.evaluate(el => el.classList.replace("lucide-info", "lucide-x"));
+      assert.equal(await visible(".host-x"), 0);
     }
     await page.evaluate(() => window.reader.setVisible(true));
     await page.locator(".obe-reader-close").tap({ timeout: 3000 });
     assert.equal(await page.evaluate(() => window.closes), 1);
+    await page.evaluate(() => window.reader.dispose());
+    assert.equal(await page.locator("[data-obe-close-icon]").count(), 0, "release native chrome on disposal");
   } finally {
     await browser.close();
   }

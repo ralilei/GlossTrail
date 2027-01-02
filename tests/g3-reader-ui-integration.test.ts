@@ -301,7 +301,7 @@ function uiFunctions(realModal = false, mobile = false, android = false) {
     "readerRangeInsideFlow", "viewInFlight", "isV3ReaderMode", "readerContentReady", "highlightRowsForView", "readerMutationState", "readerMutationIsCurrent", "v3OriginalResult", "mutateV3OriginalHighlight", "saveV3OriginalSelection", "openV3OriginalNote", "openStoredHighlightEditWhenReady", "preparePendingSelection", "flushQueuedAnnotationRender", "openAttachedNoteForView", "snapshotHighlightPopupTarget", "ensureMobileHighlightPopupController", "mobileHighlightPopupButton", "mobilePopupActionOptions", "addMobileHighlightPrimaryActions", "renderMobileHighlightPopup", "closeHighlightSelectionMenu", "clearMobileHighlightPopupState", "resolveHighlightCss", "highlightHasNote", "showHighlightRemovalMenu", "addSelectionBarButtons", "addSelectionMoreButton", "addHighlightRemovalItems", "removeHighlightForView", "removeNoteForView", "confirmHighlightAction", "runHighlightAction", "renderV3RetainedDrafts", "v3BookHasPendingRecovery", "beginV3PendingRecovery", "v3PendingRecoveryIsCurrent", "setV3PendingRecoveryStatus", "recoverV3PendingBook", "renderV3PendingRecovery", "g2Context", "setV3ReaderStatus", "v3DraftKey", "v3DraftMap", "retainV3Draft", "clearV3Draft", "announceV3RetainedDraft",
     "mobileHighlightPopupSelectionIsTransient", "mobileHighlightPopupSelectionIsCurrent", "handleSelectionCheck", "showPopupImpl", "hidePopupImpl", "openHighlightEdit", "buildHighlightsList",
     "v3HostIsCurrent", "v3NoteRequestOwner", "beginV3NoteRequest", "v3NoteRequestIsCurrent", "v3NoteRequestForTarget", "captureV3NoteOpening", "v3BacklinkRequestOwnsHost", "failV3ReaderOpening", "v3LocatorRangeRect",
-    "v3BufferedHighlightViews", "renderV3BufferedHighlightRows", "unwrapV3BufferedHighlightMarks", "renderV3BufferedHighlightMarks", "openV3PendingHighlightControls", "v3BufferedHighlightRow", "v3BufferedActionScope", "runV3BufferedHighlightAction", "resolveV3BufferedHighlight", "openV3BufferedHighlightNote", "acknowledgeV3HighlightPresentation", "installV3BufferedWriteLifecycle", "repaintV3BufferedReaders", "v3NativeSelectionMatches", "applyV3BufferedMutation",
+    "v3BufferedHighlightViews", "renderV3BufferedHighlightRows", "setV3MarkColor", "unwrapV3BufferedHighlightMarks", "renderV3BufferedHighlightMarks", "openV3PendingHighlightControls", "v3BufferedHighlightRow", "v3BufferedActionScope", "runV3BufferedHighlightAction", "resolveV3BufferedHighlight", "openV3BufferedHighlightNote", "acknowledgeV3HighlightPresentation", "installV3BufferedWriteLifecycle", "repaintV3BufferedReaders", "v3NativeSelectionMatches", "applyV3BufferedMutation",
     "v3EntryHasNote", "v3SameSelector", "v3RemovalTargetMatches", "makeV3IntentToken", "v3IntentIsCurrent", "notifyV3HighlightUi", "v3HighlightOperationIsCurrent", "v3HighlightFeedbackIsCurrent", "beginV3HighlightPreview", "applyV3OriginalPopupColor",
     "v3SelectionActionIsCurrent", "closeV3HighlightPopup", "captureV3SelectionAction", "v3PopupPanel", "v3PopupButton",
     "renderV3SelectionPopup", "renderV3HighlightControls", "openV3HighlightControls", "runV3SelectionAction",
@@ -1050,7 +1050,8 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
       expect(reader._v3Projection.entries[0]).toBe(entry);
       expect(Array.from(document.head.children)).toEqual(headBefore);
       next.retire();
-      expect(getComputedStyle(mark).backgroundColor).toBe(mark.style.backgroundColor);
+      expect(mark.getAttribute("data-obe-hl-color")).toBe("yellow");
+      expect(getComputedStyle(mark).backgroundColor).toBe("rgb(245, 215, 110)");
       expect(mark.hasAttribute("data-obe-v3-highlight-preview")).toBe(false);
     } finally { sheet.remove(); await f.session.dispose(context(f.bookId)); }
   });
@@ -1192,7 +1193,7 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
       const result = await reader._applyPopupColor("green");
       expect(result).toMatchObject({ status: "saved", renderStatus: "rendered" });
       await settleReaderUi();
-      expect(targetMark.style.backgroundColor).not.toBe(otherMark.style.backgroundColor);
+      expect(targetMark.getAttribute("data-obe-hl-color")).not.toBe(otherMark.getAttribute("data-obe-hl-color"));
       expect(otherMark.isConnected).toBe(true);
       expect(canonical(section)).toBe(expectedText);
       expect(selection.rangeCount).toBe(1);
@@ -3848,8 +3849,8 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
     reader._v3Projection = { ...reader._v3Projection, entries: reader._v3Projection.entries.map((entry: any) => ({ ...entry, color: "blue" })) };
     await ui.renderV3HighlightMarks(reader, reader._v3Token, f.session, f.session.currentGeneration);
     release(); await oldPaint;
-    expect(flow.querySelector<HTMLElement>(".obe-hl")?.style.backgroundColor).toBe("rgb(131, 182, 238)");
-    expect(flow.querySelector<HTMLElement>(".obe-hl")?.style.backgroundColor).not.toBe("rgb(245, 215, 110)");
+    expect(flow.querySelector<HTMLElement>(".obe-hl")?.getAttribute("data-obe-hl-color")).toBe("blue");
+    expect(flow.querySelector<HTMLElement>(".obe-hl")?.getAttribute("data-obe-hl-color")).not.toBe("yellow");
     const active = document.createRange(); active.selectNodeContents(flow.querySelector("p")!);
     const retainedMark = flow.querySelector("[data-obe-v3-highlight]");
     const selectedText = active.toString(), startContainer = active.startContainer, endContainer = active.endContainer;
@@ -3883,7 +3884,7 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
     const repaint = vi.spyOn(f.session, "captureLocator");
     const listener = () => ui.flushQueuedAnnotationRender(reader);
     listener(); listener();
-    await vi.waitFor(() => expect(flow.querySelector<HTMLElement>(".obe-hl")?.style.backgroundColor).toBe("rgb(131, 182, 238)"));
+    await vi.waitFor(() => expect(flow.querySelector<HTMLElement>(".obe-hl")?.getAttribute("data-obe-hl-color")).toBe("blue"));
     expect(repaint).toHaveBeenCalledOnce();
     expect(reader._v3NeedsHighlightPaint).toBe(false);
     expect(reader._v3PaintedAnnotationIds.has(entry.annotationId)).toBe(true);
@@ -4651,7 +4652,7 @@ describe("G3 local persisted color receipt", () => {
     const beforeProjection = reader._v3Projection;
     const beforeSnapshot = JSON.stringify(beforeProjection);
     const beforeMarks = new Map(Array.from(flow.querySelectorAll<HTMLElement>("[data-obe-v3-highlight]"))
-      .map(mark => [mark.getAttribute("data-obe-v3-highlight"), { mark, color: mark.style.backgroundColor }]));
+      .map(mark => [mark.getAttribute("data-obe-v3-highlight"), { mark, color: mark.getAttribute("data-obe-hl-color") }]));
     const query = vi.spyOn(f.session, "queryBook");
     const captures = vi.spyOn(f.session, "captureLocator");
     const buffer = f.session.bufferMutation.bind(f.session);
@@ -4690,10 +4691,10 @@ describe("G3 local persisted color receipt", () => {
       const afterTargetMark = flow.querySelector<HTMLElement>(`[data-obe-v3-highlight="${target.annotationId}"]`);
       const afterUnrelatedMark = flow.querySelector<HTMLElement>(`[data-obe-v3-highlight="${unrelated.annotationId}"]`);
       expect(afterTargetMark).toBe(beforeMarks.get(target.annotationId)?.mark);
-      expect(afterTargetMark?.style.backgroundColor).toBe("rgb(131, 182, 238)");
+      expect(afterTargetMark?.getAttribute("data-obe-hl-color")).toBe("blue");
       expect(afterTargetMark?.hasAttribute("data-obe-v3-pending-color")).toBe(false);
       expect(afterUnrelatedMark).toBe(beforeMarks.get(unrelated.annotationId)?.mark);
-      expect(afterUnrelatedMark?.style.backgroundColor).toBe(beforeMarks.get(unrelated.annotationId)?.color);
+      expect(afterUnrelatedMark?.getAttribute("data-obe-hl-color")).toBe(beforeMarks.get(unrelated.annotationId)?.color);
       const saved = await f.app.readerDataService.loadBook(f.bookId, context(f.bookId));
       expect(saved).toMatchObject({ ok: true, value: { annotations: expect.arrayContaining([
         expect.objectContaining({ annotationId: target.annotationId, color: "blue" }),

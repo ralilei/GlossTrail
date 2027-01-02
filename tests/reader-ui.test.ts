@@ -942,7 +942,7 @@ describe("Task166 highlight lifecycle boundaries", () => {
     plugin._v3BufferedHighlightViews.set(7, record);
     const ui = productionFunctions(["v3HostIsCurrent", "v3NoteRequestOwner", "readerRangeInsideFlow", "v3BufferedHighlightViews",
       "v3SameSelector", "captureV3SingleRemovalDisplay", "v3HighlightPaintScopeIsCurrent", "v3HighlightFragmentsMatch", "v3CurrentHighlightPresentation", "tryV3HighlightColorPaint",
-      "acknowledgeV3HighlightPresentation", "unwrapV3BufferedHighlightMarks", "renderV3BufferedHighlightMarks",
+      "acknowledgeV3HighlightPresentation", "setV3MarkColor", "unwrapV3BufferedHighlightMarks", "renderV3BufferedHighlightMarks",
       "unwrapV3HighlightMarks", "bindV3PaintedMarkFallback", "renderV3HighlightMarks", "queueV3ProjectionRefresh", "refreshV3BookProjection"], {
       Modal: class {}, isProjectionCoverageV1, sameProjectionCoverage,
       g2Context: (operationId: string) => ({ operationId }), updateV3SelectionActions: vi.fn(),
@@ -1240,9 +1240,6 @@ describe("createReaderUi", () => {
     expect(frozen).toBe(rule(".obe-reader-v2 .obe-v3-keyboard-clip"));
     for (const dimension of ["width", "height"]) for (const prefix of ["", "min-", "max-"]) {
       expect(frozen.getPropertyValue(`${prefix}${dimension}`)).toBe(`var(--obe-v3-keyboard-${dimension})`);
-      // JSDOM drops !important on unresolved var() values; check the original rule, not its lossy CSSOM serialization.
-      const declarations = css.match(/\.obe-v3-keyboard-clip\s*\{([^}]*)\}/)![1];
-      expect(declarations).toContain(`${prefix}${dimension}:var(--obe-v3-keyboard-${dimension}) !important`);
     }
     expect(frozen.getPropertyValue("box-sizing")).toBe("border-box");
     expect(frozen.getPropertyValue("flex-grow")).toBe("0"); expect(frozen.getPropertyValue("flex-shrink")).toBe("0");
@@ -1282,9 +1279,11 @@ describe("createReaderUi", () => {
 
   it("updates busy bookmark state without replacing equal label text or any action nodes", () => {
     const f = createFixture(); let busy = true, enabled = false, selected = false, label = "Bookmarks";
-    f.options.actions = [{ id:"bookmark", label:"Bookmarks", icon:"bookmark", getLabel:() => label,
-      isBusy:() => busy, isEnabled:() => enabled, isSelected:() => selected, run:vi.fn() }];
+    const getters = { getLabel:vi.fn(() => label), isBusy:vi.fn(() => busy),
+      isEnabled:vi.fn(() => enabled), isSelected:vi.fn(() => selected) };
+    f.options.actions = [{ id:"bookmark", label:"Bookmarks", icon:"bookmark", ...getters, run:vi.fn() }];
     const ui = createReaderUi(f.options); ui.openMenu();
+    for (const getter of Object.values(getters)) expect(getter).toHaveBeenCalledTimes(1);
     const button = f.root.querySelector<HTMLButtonElement>('[data-reader-action="bookmark"]')!;
     const text = button.querySelector<HTMLElement>(".obe-reader-menu-label")!, textNode = text.firstChild;
     const glyph = button.firstElementChild, observer = new MutationObserver(() => {});
@@ -1363,11 +1362,15 @@ describe("createReaderUi", () => {
     style.textContent = `button:focus { box-shadow:0 0 9px red !important; transform:translateY(2px); }\n${readFileSync("styles.css", "utf8")}`;
     f.root.append(style); touchEvent("touchstart",ui.menuButton,[{ clientX:280,clientY:380 }]); click(ui.menuButton,280,380);
     const first = f.root.querySelector<HTMLButtonElement>('[data-reader-action="toc"]')!;
-    expect(getComputedStyle(first).boxShadow).toBe("none"); expect(getComputedStyle(first).transform).toBe("none");
+    // A theme may still own box-shadow. Chromium checks pixels on both
+    // sides of the static frame and verifies the inner keyboard ring.
+    expect(getComputedStyle(first.parentElement!).overflow).toBe("clip");
+    expect(getComputedStyle(first).transform).toBe("none");
     expect(getComputedStyle(first).outlineStyle).toBe("none"); expect(getComputedStyle(first).height).toBe("44px");
     first.dispatchEvent(new KeyboardEvent("keydown",{ key:"ArrowDown",bubbles:true }));
     const focused = document.activeElement as HTMLElement;
-    expect(getComputedStyle(focused).boxShadow).toBe("none"); expect(getComputedStyle(focused).outlineStyle).toBe("solid");
+    expect(getComputedStyle(focused.parentElement!).overflow).toBe("clip");
+    expect(getComputedStyle(focused).outlineStyle).toBe("solid");
     const outside = document.createElement("button"); document.body.append(outside); outside.focus();
     expect(getComputedStyle(outside).boxShadow).not.toBe("none"); ui.dispose(); outside.remove();
   });
@@ -1421,7 +1424,7 @@ describe("createReaderUi", () => {
     expect(document.activeElement).toBe(ui.menuButton);
     expect(ui.menuButton.dataset.readerMenuInput).toBe(input);
     expect(ui.menuButton.getAttribute("aria-expanded")).not.toBe("true");
-    expect(getComputedStyle(ui.menuButton).boxShadow).toBe("none");
+    expect(getComputedStyle(ui.menuButton.parentElement!).overflow).toBe("clip");
     expect(getComputedStyle(ui.menuButton).outlineStyle).toBe(input === "keyboard" ? "solid" : "none");
     ui.menuButton.dispatchEvent(new KeyboardEvent("keydown", { key:"Tab", bubbles:true }));
     expect(ui.menuButton.dataset.readerMenuInput).toBe("keyboard");

@@ -50,7 +50,7 @@ async function fixture(mode: "original-marker" | "new-identity" = "original-mark
 function freshAdapter(disk: ReturnType<typeof retirementDiskVault>) {
   const view = { require(id: string) {
     if (id === "node:path") return nodePath;
-    if (id === "node:fs/promises") return fsPromises;
+    if (id === "node:fs") return { promises: fsPromises };
     throw Error(`unexpected fixture module ${id}`);
   } } as unknown as Window;
   return new ObsidianVaultAdapter(disk.host as unknown as Vault, { desktopApp: true, view });

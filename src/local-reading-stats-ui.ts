@@ -1,4 +1,4 @@
-import { createEl } from "./document-elements";
+import { createEl, createSvg } from "./document-elements";
 import { createReaderSheetUi } from "./reader-ui";
 import { isolateReaderSettingsBackground } from "./reader-settings-overlay";
 import { summarizeLocalReadingStats, type LocalReadingStatsView, type LocalReadingGoalEdit, type LocalReadingGoalSaveResult } from "./data/local-reading-stats";
@@ -38,13 +38,13 @@ function dayDate(key: string): Date {
 
 function ring(parent: HTMLElement, mini = false): (fraction: number) => void {
   const doc = parent.ownerDocument;
-  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const svg = createSvg(doc, 'svg');
   svg.setAttribute('viewBox', '0 0 100 100');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('class', 'obe-goal-ring');
   svg.setAttribute('focusable', 'false');
 
-  const track = doc.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  const track = createSvg(doc, 'circle');
   track.setAttribute('cx', '50');
   track.setAttribute('cy', '50');
   track.setAttribute('r', mini ? '46.5' : '47');

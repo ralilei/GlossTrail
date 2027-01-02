@@ -298,7 +298,7 @@ describe("P1 asset import adapter boundary", () => {
   it("never deletes or trashes the operation evidence", async () => {
     const f = fixture();
     expect((await f.adapter.delete(`${root}/intent.json`, context())).ok).toBe(false);
-    expect((await f.adapter.cleanupTemporaryRoot(root, context())).ok).toBe(false);
+    expect((await f.adapter.delete(root, context())).ok).toBe(false);
     expect(f.host.trash).not.toHaveBeenCalled();
   });
 });

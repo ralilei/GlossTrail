@@ -331,18 +331,6 @@ export class G3MemoryVault implements VaultAdapter {
       return okResult(context.operationId, {});
     });
   }
-  cleanupTemporaryRoot(path: string, context: OperationContext) {
-    return this.run<JsonObject>({ method: "cleanup", path, context }, () => {
-      if (!/^ob-ebook-staging-[0-9a-f-]{36}$/.test(path)) return errorResult(context.operationId, createDomainError("security-rejected"));
-      for (const member of [...this.files.keys()]) if (member.startsWith(`${path}/`)) {
-        const identity = this.identities.get(member);
-        if (identity) identity.deleted = true;
-        this.identities.delete(member); this.files.delete(member);
-      }
-      for (const member of [...this.dirs]) if (member === path || member.startsWith(`${path}/`)) this.dirs.delete(member);
-      return okResult(context.operationId, {});
-    });
-  }
   subscribe(listener: (change: VaultChange) => void) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   emit(change: VaultChange) { for (const listener of [...this.listeners]) listener(change); }
 }

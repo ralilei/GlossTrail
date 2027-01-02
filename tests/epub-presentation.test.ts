@@ -9,7 +9,7 @@ import type { PublicationContentNode, PublicationContentSection } from "../src/d
 import { renderG2Content } from "../src/data/g2-content-renderer";
 import { EpubPublicationAdapter } from "../src/publication/epub-publication-adapter";
 import {
-  applyEpubPresentation, copyEpubNoteContent, epubElementLanguage, findEpubImageViewerTarget, findEpubNotePreviewTarget,
+  applyEpubPresentation, copyEpubNoteContent, epubElementLanguage, epubNoteRole, findEpubImageViewerTarget, findEpubNotePreviewTarget,
   isPrimaryEpubSpineItem, projectEpubPresentation, readEpubNodePresentation, renderEpubNodePresentation, safeEpubLanguage,
 } from "../src/epub-presentation";
 import { readReaderPreferences } from "../src/reader-settings";
@@ -35,6 +35,14 @@ async function addTestImage(zip: JSZip) {
 afterEach(() => { document.body.replaceChildren(); });
 
 describe("EPUB presentation metadata", () => {
+  it.each([
+    ["rearnote", "endnote"], ["rearnotes", "endnotes"], ["doc-endnote doc-endnotes", "endnotes"],
+    ["doc-endnotes footnote", "footnote"], ["footnote doc-noteref", "noteref"], ["commentary", undefined],
+  ])("preserves the precedence of publisher note roles for %s", (role, expected) => {
+    const el = document.createElement("span");
+    el.setAttribute("role", role!);
+    expect(epubNoteRole(el)).toBe(expected);
+  });
   it("recognizes real parser booleans and raw OPF linear values without removing auxiliary entries", () => {
     expect([true, "yes", undefined].map(isPrimaryEpubSpineItem)).toEqual([true, true, true]);
     expect([false, "no"].map(isPrimaryEpubSpineItem)).toEqual([false, false]);
@@ -207,6 +215,16 @@ describe("EPUB presentation metadata", () => {
     expect(copy.textContent).toBe("Original Go"); expect(copy.querySelector("[id],[data-section-index],[data-obe-id],[data-obe-v3-highlight],.obe-hl,.obe-found,[onerror],script,img")).toBeNull();
     expect(copy.querySelector("a")?.getAttribute("href")).toBe("#"); expect(copy.querySelector("a")?.dataset.obeRef).toBe(token);
     expect(original.querySelector("#source")).not.toBeNull();
+  });
+  it("publishes a note preview only after the whole copy succeeds and clears a dropped root", () => {
+    const destination = document.createElement("div"), source = document.createElement("div");
+    destination.textContent = "previous";
+    let child = source;
+    for (let depth = 0; depth < 65; depth++) child = child.appendChild(document.createElement("div"));
+    expect(() => copyEpubNoteContent(source, destination)).toThrow("nesting limit");
+    expect(destination.textContent).toBe("previous");
+    copyEpubNoteContent(document.createElement("script"), destination);
+    expect(destination.childNodes).toHaveLength(0);
   });
   it("resolves cross-file noterefs by runtime target even when another file has the same source ID", async () => {
     const handle = await open('<p><a role="doc-noteref" href="chapter-2.xhtml#same">1</a> <a href="#same">2</a></p><aside role="doc-footnote" id="same"><p>Local note</p></aside>', async zip => {

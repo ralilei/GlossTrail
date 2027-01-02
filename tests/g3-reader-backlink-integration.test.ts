@@ -301,7 +301,7 @@ function readerUiFunctions(mobile = false, rangeGeometry?: (range: Range) => DOM
     "disposeV3ReaderLoading", "v3ReaderLoadingIsCurrent", "beginV3ReaderLoading", "adoptV3ReaderLoading",
     "showV3ReaderLoadingCover", "failV3ReaderLoading", "settleV3ReaderLoadingTask", "retryV3ReaderLoading",
     "finishV3ReaderLoading", "installV3LocalReadingStats", "startV3ReaderHost", "disposeV3ReaderSession", "v3LocatorRangeRect",
-    "v3BufferedHighlightViews", "unwrapV3BufferedHighlightMarks", "renderV3BufferedHighlightMarks",
+    "v3BufferedHighlightViews", "setV3MarkColor", "unwrapV3BufferedHighlightMarks", "renderV3BufferedHighlightMarks",
     "repaintV3BufferedReaders", "installV3BufferedWriteLifecycle", "readerRangeInsideFlow",
   ];
   const stateSaves = vi.fn((_reader: unknown, _reason: string, _navigationToken: number) => Promise.resolve(false));

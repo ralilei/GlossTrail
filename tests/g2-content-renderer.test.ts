@@ -38,6 +38,17 @@ describe("G2 allowlisted content renderer", () => {
     } finally { clock.mockRestore(); }
   });
 
+  it("reserves page space only on a caption's immediate figure, including nested figures", () => {
+    const root = document.createElement("div");
+    const caption = { kind: "element", tag: "span", children: [], epubPresentation: { kind: "caption" } } as const;
+    const figure = (children: PublicationContentSection["nodes"]) =>
+      ({ kind: "element", tag: "div", children, epubPresentation: { kind: "figure" } } as const);
+    renderG2Content(root, [section([figure([caption]), figure([]), figure([figure([caption])]), caption])]);
+    expect(Array.from(root.querySelectorAll(".obe-epub-figure"), el => el.classList.contains("obe-epub-captioned")))
+      .toEqual([true, false, false, true]);
+    expect(root.querySelector("section")?.classList.contains("obe-epub-captioned")).toBe(false);
+  });
+
   it("preserves rich text and safe embedded raster images without interpreting HTML", () => {
     const container = document.createElement("div");
     renderG2Content(container, [section([

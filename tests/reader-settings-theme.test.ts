@@ -36,22 +36,23 @@ describe("Reader settings host-theme isolation", () => {
       expect(option.matches(normal)).toBe(true);
       const primary = ui.panel.querySelector<HTMLButtonElement>(".obe-reader-sheet-primary")!;
       expect(primary.matches(normal)).toBe(false);
-      expect(declaration(".obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary", "color")).toBe("var(--obe-bg) !important");
+      expect(declaration(".obe-reader-v2 .obe-reader-sheet button.obe-reader-sheet-primary", "--obe-control-ink")).toBe("var(--obe-bg)");
+      expect(declaration(scope + ' button.obe-reader-settings-tab[aria-selected="true"]', "--background-primary")).toBe("var(--obe-control-fill, var(--obe-bg))");
       const surfaces = [
         [".obe-reader-settings-tab", "transparent"],
-        ['.obe-reader-settings-tab[aria-selected="true"]', "var(--obe-bg) !important"],
+        ['.obe-reader-settings-tab[aria-selected="true"]', "var(--background-primary)"],
         [".obe-reader-settings-preview-toggle", "transparent"],
         [".obe-reader-settings-option", "color-mix(in srgb,var(--obe-text) 5%,transparent)"],
-        ['.obe-reader-settings-option[aria-pressed="true"]', "var(--obe-bg) !important"],
+        ['.obe-reader-settings-option[aria-pressed="true"]', "var(--background-primary)"],
         [".obe-reader-settings-stepper button", "color-mix(in srgb,var(--obe-text) 5%,transparent)"],
         [".obe-reader-settings-reset", "color-mix(in srgb,var(--obe-text) 5%,transparent)"],
         [".obe-reader-settings-retry", "color-mix(in srgb,var(--obe-text) 5%,transparent)"],
         [".obe-reader-settings-undo", "color-mix(in srgb,var(--obe-text) 5%,transparent)"],
-        [".obe-reader-settings-confirm-reset", "var(--obe-text) !important"],
+        [".obe-reader-settings-confirm-reset", "var(--obe-text)", "--obe-control-fill"],
       ];
-      for (const [selector, value] of surfaces) {
+      for (const [selector, value, prop = "background"] of surfaces) {
         const owned = selector === ".obe-reader-settings-stepper button" ? selector : `button${selector}`;
-        expect(declaration(`${scope} ${owned}`, "background")).toBe(value);
+        expect(declaration(`${scope} ${owned}`, prop)).toBe(value);
       }
       expect(declaration(`${scope} button:disabled`, "opacity")).toBe(".5");
       const outside = document.createElement("button"); document.body.append(outside);

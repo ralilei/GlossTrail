@@ -18,20 +18,32 @@ async function fixture(run: (base: string, locate: (relative: string) => string,
   const job = (globalThis as any).process?.env?.CLAUDE_JOB_DIR;
   const base = await fs.mkdtemp(path.join(job ? path.join(job, "tmp") : tmpdir(), "desktop-inspect-"));
   const locate = (relative: string) => path.resolve(base, relative);
-  const open = vi.fn(fs.open);
+  const open = vi.fn(fs.open), loads: string[] = [];
   const view = { require(module: string) {
-    if (module === "node:fs/promises") return { ...fs, open };
+    loads.push(module);
     if (module === "node:path") return path;
-    if (module === "node:fs") return { constants };
+    if (module === "node:fs") return { constants, promises: { ...fs, open } };
     throw new Error("Unexpected fixture module");
   } } as unknown as Window;
   try {
     await fs.mkdir(locate(support), { recursive: true });
     const adapter = createDesktopWorkspaceInspection({ getBasePath: () => base, getFullPath: locate }, view, root);
     expect(adapter).toBeDefined();
+    expect(loads).toEqual(["node:fs", "node:path"]);
     await run(base, locate, adapter!, open);
   } finally { await fs.rm(base, { recursive: true, force: true }); }
 }
+
+it("declines an incomplete desktop filesystem or path module before looking up the Vault", () => {
+  const adapter = { getBasePath: vi.fn(), getFullPath: vi.fn() };
+  for (const [native, paths] of [[undefined, path], [{ promises: fs }, path], [{ constants }, path],
+    [{ constants, promises: { lstat: fs.lstat } }, path], [{ constants, promises: fs }, undefined]]) {
+    const view = { require: (id: string) => id === "node:fs" ? native : paths } as unknown as Window;
+    expect(createDesktopWorkspaceInspection(adapter, view, root)).toBeUndefined();
+  }
+  expect(adapter.getBasePath).not.toHaveBeenCalled();
+  expect(adapter.getFullPath).not.toHaveBeenCalled();
+});
 
 describe.skipIf(!constants.O_NOFOLLOW || !constants.O_NONBLOCK)("selected desktop disk inspection", () => {
   it("sees only selected roles, rejects out-of-scope reads and cannot write", async () => fixture(async (_base, locate, adapter, open) => {

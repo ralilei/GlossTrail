@@ -26,7 +26,7 @@ function take<T>(result: Result<T>): T {
   return result.value;
 }
 function fresh(disk: Disk, operationId?: string) {
-  const view = { require(id: string) { if (id === "node:fs/promises") return fs; if (id === "node:path") return path; throw Error(id); } } as unknown as Window;
+  const view = { require(id: string) { if (id === "node:fs") return { promises: fs }; if (id === "node:path") return path; throw Error(id); } } as unknown as Window;
   return new V3WorkspaceStore(new ObsidianVaultAdapter(disk.host as unknown as Vault, { desktopApp: true, view }), undefined, { operationId });
 }
 function formal(disk: Disk) { for (const member of V3_DIRECTORIES) disk.mkdir(`${V3_ROOT}/${member}`); }

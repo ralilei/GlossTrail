@@ -1,5 +1,5 @@
 import type { FileSystemAdapter } from "obsidian";
-import { desktopHostModules } from "../desktop-host-modules";
+import { desktopModuleLoader } from "../desktop-host-modules";
 import type { VaultAdapter, VaultEntry } from "./adapter-contracts";
 import type { WriteReceipt } from "./reader-data-contracts";
 import { createDomainError, errorResult, okResult, operationContextError, securityRejected, type OperationContext, type Result } from "./contracts";
@@ -32,16 +32,18 @@ export const isWorkspaceDirectorySidecar = (name: string) => name === ".DS_Store
 /** The chosen location may be observed on disk; this adapter never publishes SDK objects or authorizes writes. */
 export function createDesktopWorkspaceInspection(adapter: Pick<FileSystemAdapter, "getBasePath" | "getFullPath">,
   view: Window, root: string): VaultAdapter | undefined {
-  const modules = desktopHostModules(view);
-  if (!modules || typeof BigInt !== "function") return undefined;
+  const loadModule = desktopModuleLoader(view);
+  if (!loadModule || typeof BigInt !== "function") return undefined;
   let fs: InspectionFs, nodePath: InspectionPath, readFlags: number;
   try {
-    fs = modules.fsPromises() as InspectionFs;
-    nodePath = modules.path() as InspectionPath;
-    const { constants } = modules.fs() as { constants: Record<string, number> };
-    if (!constants.O_NOFOLLOW || !constants.O_NONBLOCK || !Number.isInteger(constants.O_RDONLY)
-      || typeof fs?.lstat !== "function" || typeof fs?.readdir !== "function" || typeof fs?.open !== "function"
-      || typeof nodePath?.resolve !== "function" || typeof nodePath?.isAbsolute !== "function") return undefined;
+    const native = loadModule("node:fs");
+    if (!native) return undefined;
+    fs = native.promises as InspectionFs;
+    nodePath = loadModule("node:path") as InspectionPath;
+    const { constants } = native;
+    if (!constants?.O_NOFOLLOW || !constants.O_NONBLOCK || !Number.isInteger(constants.O_RDONLY)
+      || typeof fs?.lstat !== "function" || typeof fs.readdir !== "function" || typeof fs.open !== "function"
+      || typeof nodePath?.resolve !== "function" || typeof nodePath.isAbsolute !== "function") return undefined;
     readFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
   } catch { return undefined; }
 
@@ -151,7 +153,7 @@ export function createDesktopWorkspaceInspection(adapter: Pick<FileSystemAdapter
     }),
     mkdir: (_path, context) => rejectMutation(context), create: (_path, _bytes, context) => rejectMutation(context),
     write: (_path, _bytes, context) => rejectMutation(context), rename: (_path, _next, context) => rejectMutation(context),
-    delete: (_path, context) => rejectMutation(context), cleanupTemporaryRoot: (_path, context) => rejectMutation(context),
+    delete: (_path, context) => rejectMutation(context),
     subscribe: () => () => {},
   };
 }

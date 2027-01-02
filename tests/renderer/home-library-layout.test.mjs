@@ -48,6 +48,24 @@ async function mount(width, { mobile = false, count = 24, batchSize = 60 } = {})
 }
 
 describe("Home/Library real Chromium space allocation", { concurrency: false }, () => {
+  it("retains the empty library import button's contrasting palette under mobile button rules", async () => {
+    const page = await mount(390, { count: 0 });
+    try {
+      const action = page.locator(".obe-home-library-state button.obe-home-library-primary");
+      const check = async () => assert.deepEqual(await action.evaluate(el => {
+        const s = getComputedStyle(el);
+        return [s.backgroundColor, s.color];
+      }), ["rgb(34, 34, 34)", "rgb(255, 255, 255)"]);
+      await check();
+      await action.hover();
+      await check();
+      await page.locator("body").evaluate(el => el.classList.add("is-mobile"));
+      await page.addStyleTag({ content: "body.is-mobile button:not(.clickable-icon) { background:var(--background-secondary) !important; }" });
+      await check();
+      await action.click();
+      assert.equal(await page.evaluate(() => window.__libraryCalls.imports), 1);
+    } finally { await page.close(); }
+  });
   for (const width of [320, 393, 800, 1200]) it(`keeps shelf headings and all 44px controls separately readable at ${width}px`, async () => {
     const page = await mount(width);
     try {
