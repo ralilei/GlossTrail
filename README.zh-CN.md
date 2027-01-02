@@ -18,7 +18,7 @@
 
 要在电脑上对照阅读，把 Markdown 笔记的标签页拖到阅读器右边缘，再将笔记切换到**阅读视图**。
 
-**0.2.1 预览** · 演示录自 [`main` 分支的桌面构建](https://github.com/ralilei/GlossTrail/commit/b14f7b8734e81a0f81b99ea6ad368d61e53685fc)。这一版减少了长书翻页和打开高亮列表时的重复排版。
+**[循页 0.2.1](https://github.com/ralilei/GlossTrail/releases/tag/0.2.1)** · 演示录自 [`main` 分支的桌面构建](https://github.com/ralilei/GlossTrail/commit/b14f7b8734e81a0f81b99ea6ad368d61e53685fc)。这一版减少了长书翻页和打开高亮列表时的重复排版。
 
 ## 安装和设置
 

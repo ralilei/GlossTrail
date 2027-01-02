@@ -17,7 +17,7 @@ GlossTrail is an EPUB reader for Obsidian. Highlight a sentence and write a note
 
 To try the split view above, drag the Markdown note’s tab to the right edge of the reader, then switch the note to **Reading view**.
 
-**0.2.1 preview** · This [desktop build from `main`](https://github.com/ralilei/GlossTrail/commit/b14f7b8734e81a0f81b99ea6ad368d61e53685fc) reduces repeated layout work when turning pages in long books and opening the highlights list.
+**[GlossTrail 0.2.1](https://github.com/ralilei/GlossTrail/releases/tag/0.2.1)** · This [desktop build from `main`](https://github.com/ralilei/GlossTrail/commit/b14f7b8734e81a0f81b99ea6ad368d61e53685fc) reduces repeated layout work when turning pages in long books and opening the highlights list.
 
 ## Install and set up
 
