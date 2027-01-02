@@ -1,6 +1,6 @@
 {
   "name": "glosstrail",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Link EPUB highlights to editable Markdown notes, switch between reading libraries, and verify backups before restoring them.",
   "main": "main.js",
   "type": "module",
