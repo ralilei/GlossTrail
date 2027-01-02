@@ -4,9 +4,21 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
 
-在 Obsidian 里读 EPUB，选中一句话，随手记下想法。循页把原句和札记一起存进 Markdown。重读札记时，点一下引文旁的链接，就能回到书里那句话。
+在 Obsidian 里读 EPUB，选中一句话，随手记下想法。循页把原句和札记一起存进 Markdown。重读时，点一下引文旁的 **↩︎**，就能回到书里那句话。
 
-[从札记回到《瓦尔登湖》原句](README.md#from-a-note-back-to-the-book) · [iPhone 与电脑上的书库](README.md#pick-up-where-you-left-off)
+[安装和设置](#安装和设置) · [双端书库](#接着上次的位置读) · [阅读与批注](#阅读与批注)
+
+## 从札记回到《瓦尔登湖》原句
+
+“读到这句劝人慢读的话，我却一眼扫了过去。”左边的书已经翻到下一页，右边的札记还在眼前。点引文末尾的 **↩︎**，就能回到刚才高亮的句子，重读上下文。
+
+![左侧的《瓦尔登湖》从第 333 页翻到第 334 页，点击右侧 Markdown 札记中的 ↩︎，回到第 333 页的高亮原句。](./product-showcase/videos/glosstrail-revisit.gif)
+
+[放大查看原句和札记](./product-showcase/screenshots/hero.png) · [按原文顺序浏览高亮](./product-showcase/screenshots/highlights.png)
+
+要在电脑上对照阅读，把 Markdown 笔记的标签页拖到阅读器右边缘，再将笔记切换到**阅读视图**。
+
+**0.2.1 预览** · 演示录自 [`main` 分支的桌面构建](https://github.com/ralilei/GlossTrail/commit/b14f7b8734e81a0f81b99ea6ad368d61e53685fc)。这一版减少了长书翻页和打开高亮列表时的重复排版。
 
 ## 安装和设置
 
@@ -20,18 +32,25 @@
 4. 选中一句话，点击**札记**，写下想法后点右上角的勾号**保存**。
 5. 回到书库，从书卡的「…」菜单选择**高亮与札记**。将打开的 Markdown 读书笔记切换到**阅读视图**，点引文末尾的 **↩︎**。部分版本或旧笔记会在引文下方显示「返回原文」，点击它也可以回到书里。请保持原阅读库为当前书库，并确保原书可用。
 
-**想把原句放进自己的笔记？** 选中文字，点 **… → 复制为引文**，再粘贴到自己的 Markdown 笔记中。演示使用的是从 `main` 构建的桌面版。从 0.2.0 起，只要能定位原文，循页默认就会附上链接，即使没有添加高亮。
+**想把原句放进自己的笔记？** 在电脑或手机上选中文字，点选文工具栏中的**更多 → 复制为引文**，再粘贴到自己的 Markdown 笔记中。即使没有添加高亮，循页默认也会在能定位原文时附上链接。
 
 可从命令面板或插件设置中**打开阅读指南**。切换阅读库时，书籍留在原处。恢复前可预览并核验备份，再还原到空目录。
 
-循页适用于无保护的 EPUB 2 和 EPUB 3，提供桌面阅读标签页和移动阅读界面。0.2.0 的清单声明最低 Obsidian 版本为 1.13.4。安装其他版本请核对[相应发布说明](https://github.com/ralilei/GlossTrail/releases)。文件选择、备份交付等能力取决于设备和 Obsidian 版本。
+循页适用于无保护的 EPUB 2 和 EPUB 3，提供桌面阅读标签页和移动阅读界面。需要 Obsidian 1.13.4 或更高版本。安装其他版本请核对[相应发布说明](https://github.com/ralilei/GlossTrail/releases)。文件选择、备份交付等能力取决于设备和 Obsidian 版本。
 
-## 阅读与批注
+## 接着上次的位置读
 
 在 iPhone 上，左右滑动「**继续阅读**」书架，轻点封面就能从上次停下的地方接着读。在电脑上直接点击书卡。打开「**我的书库**」可查看全部图书。
 
+<p align="center">
+  <a href="./product-showcase/screenshots/library-home-ios.png"><img src="./product-showcase/screenshots/library-home-ios.png" width="264" align="middle" alt="iPhone 书库的第一张续读卡片是《瓦尔登湖》，欲读清单中有两本书。"></a>
+  <a href="./product-showcase/screenshots/library-home.png"><img src="./product-showcase/screenshots/library-home.png" width="650" align="middle" alt="桌面书库并排显示《瓦尔登湖》《福尔摩斯冒险史》和《傲慢与偏见》的阅读进度。"></a>
+</p>
+
+## 阅读与批注
+
 - 在阅读器菜单中打开目录、搜索、书签或**主题与设置**。可选择分页或滚动，并调节主题和排版。触屏设备在分页模式下可点按正文两侧翻页。
-- 选中正文后可高亮、添加札记或复制摘录。在**高亮与札记**中查看已保存的高亮和札记。受管理的 Markdown 读书笔记可以包含返回对应正文的链接，链接指向原阅读库。用阅读器修改关联的高亮及其札记，手写内容请放在受管理的批注区块之外。
+- 在阅读器菜单中打开**书签与高亮 → 高亮与札记**，按正文顺序浏览摘录。要打开 Markdown 文件，请从书库的书卡菜单选择**高亮与札记**。用阅读器修改关联的高亮和札记，手写内容请放在受管理的批注区块之外。
 - 桌面端和移动端的新建书库均默认使用 `GlossTrail/`，切换语言不会改变路径。已有阅读库继续使用原目录，包括自定义目录。`library/` 保存 EPUB，`workspace/` 保存书籍记录和阅读状态，`notes/` 保存受管理的 Markdown。插件通过 `workspace/workspace.json` 识别阅读库。插件偏好和当前阅读库关联另存在插件的 `data.json`。
 
 ## 备份、迁移与恢复

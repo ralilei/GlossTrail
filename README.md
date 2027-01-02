@@ -1,23 +1,23 @@
 # GlossTrail
 
-GlossTrail is an EPUB reader for Obsidian. Highlight a sentence and jot down a thought. GlossTrail saves both in Markdown, with a link back to the exact passage in your book.
+GlossTrail is an EPUB reader for Obsidian. Highlight a sentence and write a note. GlossTrail saves both in Markdown so you can follow **↩︎** back to the passage.
 
 <a id="en"></a><a id="zh-cn"></a><a id="ru"></a>
 [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
 
-[Install](#install-and-set-up) · [Library on iPhone and desktop](#pick-up-where-you-left-off)
-
-Search for **GlossTrail** in Obsidian’s community plugins.
-
-![A highlighted sentence in Walden alongside its Markdown note, with a return link at the end of the quote](./product-showcase/screenshots/hero.png)
+[Install](#install-and-set-up) · [Library](#pick-up-where-you-left-off) · [Read and annotate](#read-and-annotate)
 
 ## From a note back to the book
 
-“I skimmed this line about reading slowly.” What did Thoreau say next?
+“I skimmed this line about reading slowly.” As you turn the pages of *Walden* on the left, your note stays open on the right. Click **↩︎** beside the quote to bring the highlighted sentence back into view.
 
-Clicking **↩︎** at the end of the quote reopens *Walden* at “Books must be read as deliberately…” so you can read the surrounding lines. This demo uses a desktop build from `main`.
+![In Obsidian, Walden turns from page 333 to 334. A click on ↩︎ in the Markdown note returns to the highlighted sentence on page 333.](./product-showcase/videos/glosstrail-revisit.gif)
 
-![The reader clicks ↩︎ in an Obsidian note and lands on the highlighted sentence in the Reading chapter of Walden](./product-showcase/videos/glosstrail-revisit.gif)
+[Full-size split view](./product-showcase/screenshots/hero.png) · [Highlights in book order](./product-showcase/screenshots/highlights.png)
+
+To try the split view above, drag the Markdown note’s tab to the right edge of the reader, then switch the note to **Reading view**.
+
+**0.2.1 preview** · This [desktop build from `main`](https://github.com/ralilei/GlossTrail/commit/b14f7b8734e81a0f81b99ea6ad368d61e53685fc) reduces repeated layout work when turning pages in long books and opening the highlights list.
 
 ## Install and set up
 
@@ -31,11 +31,11 @@ If you used an earlier test build, [check the migration steps](MIGRATION.md#en) 
 4. Select a sentence, choose **Note**, write a thought and click the check mark (**Save**).
 5. Back in Library, choose **… → Notes and exports** on the book card. Open the Markdown note in **Reading view**. Click **↩︎** at the end of the quote or **返回原文** (“Return to text”) below it, depending on your version and note. Keep the original library active and the book available.
 
-**Quoting a book in your own note?** In the desktop reader, select text and choose **… → Copy as quote**. Paste it into any Markdown note. From 0.2.0, GlossTrail includes a return link by default when it can locate the passage, even if you haven’t highlighted it.
+**Quoting a book in your own note?** On desktop or mobile, select the passage and choose **More → Copy as quote** in the selection toolbar. Paste into any Markdown note. With the default settings, GlossTrail adds a return link when it can locate the passage, even if you haven’t saved a highlight.
 
 Run **Open the guide** from the command palette or plugin settings for help. You can switch libraries without moving books and verify a backup before restoring it to an empty folder.
 
-GlossTrail supports unprotected EPUB 2 and EPUB 3 books in a desktop tab or the mobile reader. The 0.2.0 manifest lists Obsidian 1.13.4 as the minimum. Check the requirements for the [release you install](https://github.com/ralilei/GlossTrail/releases). File selection, backup delivery and other host features vary by device and Obsidian version.
+GlossTrail supports unprotected EPUB 2 and EPUB 3 books in a desktop tab or the mobile reader. It requires Obsidian 1.13.4 or later. Check the requirements for the [release you install](https://github.com/ralilei/GlossTrail/releases). File selection, backup delivery and other host features vary by device and Obsidian version.
 
 ## Pick up where you left off
 
@@ -49,7 +49,7 @@ On iPhone, swipe across the **Continue reading** row and tap a book to resume. O
 ## Read and annotate
 
 - Use the reader menu for contents, search, bookmarks, and **Theme and settings**. Choose paged or scrolling layout and adjust the theme and typography. On touch devices, tap the sides of the text to turn pages in paged mode.
-- Select text to highlight it, add a note, or copy an excerpt. Open **Notes and exports** to review saved highlights and notes. Managed Markdown book notes can include links that return to the passage in its original reading library. Use the reader to change linked highlights and their notes. Keep personal text outside managed annotation blocks.
+- To review passages in book order, open **Bookmarks and highlights → Notes and exports** in the reader. To open the Markdown file, choose **Notes and exports** from the book card in Library. Edit linked highlights and notes in the reader. Keep personal text outside managed annotation blocks.
 - A new library uses `GlossTrail/` by default on desktop and mobile in every language. An existing library stays at its current location, including custom folders. It holds EPUBs in `library/`, book records and reading state in `workspace/`, and managed Markdown in `notes/`. The plugin identifies a library using `workspace/workspace.json`. Plugin preferences and the active library association are stored separately in the plugin’s `data.json`.
 
 ## Back up, move, and recover
