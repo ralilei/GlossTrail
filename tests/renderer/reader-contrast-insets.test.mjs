@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { build } from "esbuild";
 import { chromium } from "playwright-core";
 
 const css = await readFile(new URL("../../styles.css", import.meta.url), "utf8");
@@ -137,6 +138,9 @@ test("stacked desktop notices leave the reader Save button clickable without dis
         </div>
       </div>
       <div class="notice-container"><div class="notice">Highlight saved</div><div class="notice">Highlight saved</div><div class="notice">Note saved</div></div>`);
+    const bundle = await build({ entryPoints: [new URL("../../src/reader-host/document-events.ts", import.meta.url).pathname],
+      bundle: true, write: false, format: "iife", globalName: "readerDocument" });
+    await page.addScriptTag({ content: bundle.outputFiles[0].text });
     for (const [width, pane] of [[480, 136], [1024, 1024], [1024, 735], [1024, 320], [620, 340], [360, 360]]) {
       await page.setViewportSize({ width, height: 800 });
       const result = await page.evaluate(pane => {
@@ -147,9 +151,11 @@ test("stacked desktop notices leave the reader Save button clickable without dis
         root.style.width = pane + "px";
         root.style.marginLeft = pane === 136 ? "344px" : "0";
         sheet.hidden = true;
+        readerDocument.setReaderNoticeAction(document, root, null);
         root.scrollLeft = 101;
         const before = root.scrollLeft;
         sheet.hidden = false;
+        readerDocument.setReaderNoticeAction(document, root, "note");
         const b = button.getBoundingClientRect();
         const box = stack.getBoundingClientRect();
         return {
@@ -169,6 +175,7 @@ test("stacked desktop notices leave the reader Save button clickable without dis
     await page.setViewportSize({ width: 940, height: 850 });
     await page.evaluate(() => {
       const left = document.querySelector(".obe-reader-v2");
+      readerDocument.setReaderNoticeAction(document, left, null);
       const right = left.cloneNode(true);
       left.after(right);
       for (const [i, root] of [left, right].entries()) {
@@ -176,6 +183,7 @@ test("stacked desktop notices leave the reader Save button clickable without dis
         tabs.className = "workspace-tabs";
         root.before(tabs);
         tabs.append(root);
+        readerDocument.setReaderNoticeAction(document, root, "note");
         Object.assign(root.style, { position: "absolute", left: (344 + i * 298) + "px", width: "298px" });
         const field = document.createElement("textarea");
         field.value = "draft " + i;
@@ -193,8 +201,35 @@ test("stacked desktop notices leave the reader Save button clickable without dis
         ["draft 0", "draft 1"]);
     }
     await page.locator(".notice").last().click({ timeout: 1500 });
-    await page.evaluate(() => { for (const sheet of document.querySelectorAll(".obe-reader-note-sheet")) sheet.hidden = true; });
+    await page.evaluate(() => {
+      for (const sheet of document.querySelectorAll(".obe-reader-note-sheet")) {
+        sheet.hidden = true;
+        readerDocument.setReaderNoticeAction(document, sheet.parentElement, null);
+      }
+    });
     await page.waitForFunction(() => document.querySelector(".notice-container").getBoundingClientRect().right === innerWidth);
+
+    // An existing highlight can open directly under the notice stack.
+    await page.evaluate(() => {
+      const root = document.querySelectorAll(".obe-reader-v2")[1];
+      const popup = document.createElement("button");
+      popup.className = "obe-hl-popup-on";
+      popup.textContent = "Highlight";
+      popup.style.cssText = "position:absolute;right:8px;top:12px;width:140px;height:44px";
+      root.append(popup);
+      readerDocument.setReaderNoticeAction(document, root, "popup");
+    });
+    await page.locator(".obe-hl-popup-on").click({ trial: true, timeout: 1500 });
+    await page.locator(".notice").last().click({ trial: true, timeout: 1500 });
+    // Exercise the unenhanced inset independently of Chromium's anchor support.
+    assert.equal(await page.evaluate(() => {
+      const sheet = document.querySelector("style").sheet;
+      const index = [...sheet.cssRules].findIndex(rule =>
+        rule instanceof CSSSupportsRule && rule.conditionText.includes("--obe-reader-action"));
+      if (index < 0) throw new Error("Missing anchor enhancement");
+      sheet.deleteRule(index);
+      return getComputedStyle(document.querySelector(".notice-container")).right;
+    }), "64px");
   } finally { await browser.close(); }
 });
 

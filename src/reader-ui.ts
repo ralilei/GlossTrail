@@ -1,7 +1,7 @@
 import { createEl } from "./document-elements";
 import { isComposingKey } from "./keyboard-composition";
 import { chapterOutsideViewport, observeReaderLeafInsets, type ReaderLeafHost } from "./reader-viewport";
-import { observeReaderDocument, observeReaderModalChrome } from "./reader-host/document-events";
+import { bindReaderIndentation, observeReaderDocument, observeReaderModalChrome, setReaderNoticeAction } from "./reader-host/document-events";
 
 export type ReaderDirection = "prev" | "next";
 
@@ -74,6 +74,7 @@ export interface ReaderUiController {
   readonly positionButton: HTMLButtonElement;
   canNavigate(): boolean;
   setVisible(visible: boolean): void;
+  setHighlightPopupVisible(visible: boolean): void;
   afterPageChange(previous: number, current: number): void;
   bindClip(clip: HTMLElement | null): void;
   setClosing(closing: boolean): void;
@@ -391,6 +392,9 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
   let reportedChromeVisible: boolean | undefined;
   let clip: HTMLElement | null = null;
   let overlay: OverlayOwner | null = null;
+  let popupVisible = false;
+  const syncNoticeAction = () => setReaderNoticeAction(doc, root,
+    overlay?.root.classList.contains("obe-reader-note-sheet") ? "note" : popupVisible ? "popup" : null);
   let nextOverlayId = 1;
   let menuVeil: HTMLElement | null = null;
   let menuOverlayId: number | null = null;
@@ -1029,6 +1033,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
     const owner = overlay;
     if (!owner || owner.id !== id) return;
     overlay = null;
+    if (owner.root.classList.contains("obe-reader-note-sheet")) syncNoticeAction();
     owner.root.removeEventListener("click", owner.clickListener);
     updatePositionFeedback();
     const active = doc.activeElement;
@@ -1072,6 +1077,7 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       clickListener: (event) => overlayRootClick(owner, event),
     };
     overlay = owner;
+    if (overlayRoot.classList.contains("obe-reader-note-sheet")) syncNoticeAction();
     if (overlayRoot !== root && root.contains(overlayRoot)) {
       overlayRoot.addEventListener("click", owner.clickListener);
     }
@@ -1745,8 +1751,10 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       cancelKeyboardEntry();
       recordInteraction();
       doc = owner;
+      syncNoticeAction();
     }
     const win = owner.defaultView;
+    const releaseIndentation = bindReaderIndentation(owner);
     const releaseModalChrome = observeReaderModalChrome(root);
     const releaseLeafInset = options.leafHost && observeReaderLeafInsets(root, bottom, options.leafHost);
     owner.addEventListener("focusin", recordInteraction, true);
@@ -1772,6 +1780,8 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       owner.removeEventListener("pointermove", onPointerMove, true);
       owner.removeEventListener("pointerup", onPointerUp, true);
       owner.removeEventListener("pointercancel", onPointerCancel, true);
+      setReaderNoticeAction(owner, root, null);
+      releaseIndentation();
       releaseModalChrome?.();
       if (releaseLeafInset) releaseLeafInset();
     };
@@ -1965,6 +1975,11 @@ export function createReaderUi(options: ReaderUiOptions): ReaderUiController {
       // A veto or asynchronous dismissal also owns this Back. Never close the book underneath it.
       backFromOverlay(overlay);
       return true;
+    },
+    setHighlightPopupVisible(visible) {
+      if (disposed || popupVisible === visible) return;
+      popupVisible = visible;
+      syncNoticeAction();
     },
     claimOverlay,
     releaseOverlay,

@@ -1830,6 +1830,7 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
     selectRange(range);
     reader._onSelectionCheck();
     expect(reader._pendingSel.v3Snapshot).toBeDefined();
+    expect(reader.contentEl.dataset.obeNoticeAction).toBe("popup");
     document.getSelection()!.removeAllRanges();
     (reader.hlPopup.querySelector('[aria-label="green"]') as HTMLElement).click();
     await vi.waitFor(() => expect(reader._v3Projection.entries[0]?.color).toBe("green"));
@@ -1837,6 +1838,7 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
     const marker = flow.querySelector<HTMLElement>(`[data-hl-id="${entry.annotationId}"]`)!;
     marker.click();
     await vi.waitFor(() => expect(reader.hlPopup.classList.contains("obe-hl-popup-on")).toBe(true));
+    expect(reader.contentEl.dataset.obeNoticeAction).toBe("popup");
     (reader.hlPopup.querySelector('[aria-label="pink"]') as HTMLElement).click();
     await vi.waitFor(() => expect(reader._v3Projection.entries[0]?.color).toBe("pink"));
     flow.querySelector<HTMLElement>(`[data-hl-id="${entry.annotationId}"]`)!.click();
@@ -1847,6 +1849,7 @@ describe("G3 reader UI against the real G3 factory and Session", () => {
     expect(note.modalEl.parentElement).toBe(reader.contentEl);
     expect(note.modalEl.classList.contains("obe-reader-note-sheet")).toBe(true);
     expect(reader._readerUiOverlay?.root).toBe(note.modalEl);
+    expect(reader.contentEl.dataset.obeNoticeAction).toBe("note");
     const noteText = "  **Edited** 📝\n";
     const textarea = note.contentEl.querySelector("textarea");
     textarea.value = noteText; textarea.dispatchEvent(new Event("input", { bubbles: true }));

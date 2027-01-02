@@ -2908,25 +2908,26 @@ body .modal-container.obe-fullscreen-container,
 .obe-reader-v2 .obe-reader-note-time { margin-left:8px; color:var(--obe-muted); font:400 13px/1.5 system-ui,sans-serif; }
 /* Focusing a wide control can scroll an overflow:hidden reader under its
    sidebar. Keep the sheet inside the pane and let the editor scroll itself. */
-body:not(.is-mobile) .obe-reader-v2:has(> .obe-reader-note-sheet:not([hidden])) {
+body:not(.is-mobile) .obe-reader-v2[data-obe-notice-action="note"] {
   overflow:clip;
 }
-/* Keep a separate anchor for the second pane even if focus moves to
-   the sidebar or a notice. Otherwise the last Save button wins both panes. */
-.obe-reader-v2 .obe-reader-note-sheet:not([hidden]) .obe-reader-note-done,
-.obe-reader-v2 .obe-hl-popup-on {
+/* Distinct anchors survive focus changes between two drafts or a notice. */
+.obe-reader-v2[data-obe-notice-action] :is(.obe-reader-note-sheet:not([hidden]) .obe-reader-note-done, .obe-hl-popup-on) {
   anchor-name: --obe-reader-action;
 }
-.workspace-tabs:has(.obe-reader-v2 > :is(.obe-reader-note-sheet:not([hidden]), .obe-hl-popup-on))
-  ~ .workspace-tabs .obe-reader-v2 :is(.obe-reader-note-sheet:not([hidden]) .obe-reader-note-done, .obe-hl-popup-on) {
+.obe-reader-v2.obe-reader-second-action :is(.obe-reader-note-sheet:not([hidden]) .obe-reader-note-done, .obe-hl-popup-on) {
   anchor-name: --obe-reader-second-action;
 }
-body:not(.is-mobile):has(.obe-reader-v2 > :is(.obe-reader-note-sheet:not([hidden]), .obe-hl-popup-on)) > .notice-container {
+body.obe-reader-notice-active:not(.is-mobile) > .notice-container {
   right:64px;
   max-width:calc(100vw - 64px);
-  right:max(anchor(--obe-reader-second-action left, 0px), anchor(--obe-reader-action left, 0px));
-  position-try-fallbacks:flip-inline, --obe-reader-below-action;
   transition-property:opacity;
+}
+@supports (right:anchor(--obe-reader-action left, 0px)) {
+  body.obe-reader-notice-active:not(.is-mobile) > .notice-container {
+    right:max(anchor(--obe-reader-second-action left, 0px), anchor(--obe-reader-action left, 0px));
+    position-try-fallbacks:flip-inline, --obe-reader-below-action;
+  }
 }
 @position-try --obe-reader-below-action {
   right:0;
@@ -3559,10 +3560,6 @@ body:not(.is-mobile):has(.obe-reader-v2 > :is(.obe-reader-note-sheet:not([hidden
 }
 .obe-epub-preview-link { text-decoration:underline; text-underline-offset:3px; }
 .obe-reader-v2 .obe-epub-presentation p.obe-epub-prose { margin:0 0 .5em; text-align:var(--obe-epub-text-align,left); }
-.obe-reader-settings-preview-copy[data-first-line-indent="two"] p.obe-epub-prose,
-.obe-reader-settings-preview-copy[data-first-line-indent="auto"] p.obe-epub-prose:lang(zh),
-.obe-reader-v2 .obe-epub-presentation[data-first-line-indent="two"] p.obe-epub-prose,
-.obe-reader-v2 .obe-epub-presentation[data-first-line-indent="auto"] p.obe-epub-prose.obe-epub-indent-zh { text-indent:2em; }
 .obe-reader-v2 .obe-epub-presentation p:not(.obe-epub-prose) { text-align:start; }
 .obe-reader-v2 .obe-epub-presentation p.obe-epub-chapter-lead { text-align:right; font-size:.9em; font-family:"Kaiti SC",KaiTi,STKaiti,serif; margin-bottom:1em; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-epigraph { display:block; margin:0 auto 1em; max-width:var(--obe-epub-content-width); font-style:italic; }
@@ -3598,11 +3595,6 @@ body:not(.is-mobile):has(.obe-reader-v2 > :is(.obe-reader-note-sheet:not([hidden
 .obe-reader-v2 .obe-epub-presentation caption.obe-epub-caption,.obe-epub-note-copy caption.obe-epub-caption { display:table-caption; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-note-marker,.obe-epub-note-copy .obe-epub-note-marker { font-size:.75em; vertical-align:super; }
 .obe-reader-v2 .obe-epub-presentation img[data-obe-epub-image="marker"],.obe-epub-note-copy img[data-obe-epub-image="marker"] { display:inline; max-height:1em; margin:0; vertical-align:baseline; cursor:inherit; }
-.obe-reader-v2 .obe-epub-presentation p.obe-epub-prose,
-.obe-reader-v2 .obe-epub-presentation p:not(.obe-epub-prose),
-.obe-reader-v2 .obe-epub-presentation :is(.obe-epub-code,.obe-epub-verse),
-.obe-reader-v2 .obe-epub-presentation table.obe-epub-table,
-.obe-epub-note-copy :is(.obe-epub-code,.obe-epub-verse,.obe-epub-table) { text-indent:0; }
 .obe-reader-v2 .obe-epub-presentation :is(.obe-epub-code,.obe-epub-verse),
 .obe-epub-note-copy :is(.obe-epub-code,.obe-epub-verse) { white-space:pre-wrap; }
 .obe-reader-v2 .obe-epub-presentation .obe-epub-code,

@@ -2967,6 +2967,65 @@ describe("createReaderUi", () => {
     }
   });
 
+  it("keeps each document's note and popup anchors until its last editor leaves", () => {
+    const a = createFixture(), b = createFixture();
+    const first = createReaderUi(a.options), second = createReaderUi(b.options);
+    const other = document.implementation.createHTMLDocument();
+    const note = document.createElement("div");
+    note.className = "obe-reader-note-sheet";
+    a.root.append(note);
+    const active = (doc: Document) => doc.body.classList.contains("obe-reader-notice-active");
+    const styles = (doc: Document) => doc.head.querySelectorAll("style[data-obe-reader-indent]").length;
+    try {
+      expect(styles(document)).toBe(1);
+      const id = first.claimOverlay(note, () => false)!;
+      second.setHighlightPopupVisible(true);
+      expect(a.root.dataset.obeNoticeAction).toBe("note");
+      expect(b.root.classList.contains("obe-reader-second-action")).toBe(true);
+      first.releaseOverlay(id + 1);
+      expect(a.root.dataset.obeNoticeAction).toBe("note");
+      first.releaseOverlay(id);
+      expect(a.root.dataset.obeNoticeAction).toBeUndefined();
+      expect(active(document)).toBe(true);
+      expect(b.root.classList.contains("obe-reader-second-action")).toBe(false);
+      other.body.append(b.root);
+      b.root.dispatchEvent(new Event("focusin"));
+      expect(active(document)).toBe(false);
+      expect(active(other)).toBe(true);
+      expect(styles(other)).toBe(1);
+      second.setHighlightPopupVisible(false);
+      expect(active(other)).toBe(false);
+      second.setHighlightPopupVisible(true);
+    } finally {
+      first.dispose();
+      second.dispose();
+      a.root.remove(); b.root.remove();
+    }
+    for (const doc of [document, other]) {
+      expect(active(doc)).toBe(false);
+      expect(styles(doc)).toBe(0);
+    }
+  });
+
+  it("protects the outside panes when the middle popup opens first and skips mobile notices", () => {
+    const panes = [createFixture(), createFixture(), createFixture()];
+    const controllers = panes.map(f => createReaderUi(f.options));
+    const secondary = () => panes.map(f => f.root.classList.contains("obe-reader-second-action"));
+    try {
+      for (const i of [1, 0, 2]) controllers[i].setHighlightPopupVisible(true);
+      expect(secondary()).toEqual([false, true, true]);
+      controllers[0].setHighlightPopupVisible(false);
+      expect(secondary()).toEqual([false, false, true]);
+      for (const controller of controllers) controller.setHighlightPopupVisible(false);
+      document.body.classList.add("is-mobile");
+      controllers[0].setHighlightPopupVisible(true);
+      expect(document.body.classList.contains("obe-reader-notice-active")).toBe(false);
+    } finally {
+      for (const controller of controllers) controller.dispose();
+      document.body.classList.remove("is-mobile");
+    }
+  });
+
   it("requires successful release before overlay takeover and ignores stale release ids", () => {
     const fixture = createFixture();
     const ui = createReaderUi(fixture.options);

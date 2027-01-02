@@ -12,6 +12,7 @@ import {
   applyEpubPresentation, copyEpubNoteContent, epubElementLanguage, epubNoteRole, findEpubImageViewerTarget, findEpubNotePreviewTarget,
   isPrimaryEpubSpineItem, projectEpubPresentation, readEpubNodePresentation, renderEpubNodePresentation, safeEpubLanguage,
 } from "../src/epub-presentation";
+import { bindReaderIndentation } from "../src/reader-host/document-events";
 import { readReaderPreferences } from "../src/reader-settings";
 
 const source: PublicationSourceRef = { sourceId: "book-1", format: "epub", relativePath: "library/book-1.epub" };
@@ -153,14 +154,20 @@ describe("EPUB presentation metadata", () => {
     expect(flow.querySelector(".obe-epub-caption")?.textContent).toBe("Caption text"); expect(flow.querySelector("del,figure,aside,script,[style],[href]")).toBeNull();
     expect((await handle.close(context())).ok).toBe(true);
   });
+  it("does not install unsupported indentation in a secondary document", () => {
+    const other = document.implementation.createHTMLDocument();
+    const supports = vi.fn((_property: string, value: string) => value !== "2em");
+    Object.defineProperty(other, "defaultView", { value: { CSS: { supports } } });
+    const release = bindReaderIndentation(other);
+    expect(supports).toHaveBeenCalledWith("text-indent", "2em");
+    expect(other.head.querySelector("style")).toBeNull();
+    release();
+  });
   it("applies automatic indent only to explicitly Chinese ordinary prose, preserving local unknown and semantic exceptions", async () => {
     const handle = await open('<p>中文</p><p lang="en">English</p><p lang="">Unknown</p><blockquote><p>引文</p></blockquote><figure><figcaption><p>图注</p></figcaption></figure><section epub:type="z3998:verse"><p>诗歌</p></section>');
-    const flow = document.createElement("div"), host = document.createElement("div"), style = document.createElement("style");
+    const flow = document.createElement("div"), host = document.createElement("div");
     host.className = "obe-reader-v2"; host.append(flow); document.body.append(host);
-    // Exercise the actual scoped rules without importing unrelated Obsidian theme CSS.
-    const css = await readFile("styles.css", "utf8");
-    style.textContent = (css.match(/\.obe-reader-v2 \.obe-epub-presentation[^{}]+\{[^{}]*text-indent:[^{}]*\}/g) ?? []).join("\n");
-    document.head.append(style);
+    const release = bindReaderIndentation(document);
     try {
       renderG2Content(flow, handle.content!());
       const ps = Array.from(flow.querySelectorAll<HTMLElement>("section[data-section-index='0'] p"));
@@ -173,7 +180,9 @@ describe("EPUB presentation metadata", () => {
       applyEpubPresentation(flow, readReaderPreferences({ firstLineIndent: "two" }), key => key);
       expect(indents()).toEqual(["2em", "2em", "2em", "0", "0", "0"]);
       expect(ps.every(p => !p.style.textIndent)).toBe(true);
-    } finally { style.remove(); host.remove(); }
+      applyEpubPresentation(flow, readReaderPreferences({ firstLineIndent: "none" }), key => key);
+      expect(indents()).toEqual(["0", "0", "0", "0", "0", "0"]);
+    } finally { release(); host.remove(); }
     expect((await handle.close(context())).ok).toBe(true);
   });
   it("inherits inline language but preserves overrides, detached targets and whole-document ID ambiguity", async () => {

@@ -5887,6 +5887,7 @@ export function renderV3SelectionPopup(reader, action, rect = action?.rect, view
     v3PopupButton(panel, mobile, "Note", () => runV3SelectionAction(reader, action, true, "yellow"));
   }
   popup.addClass("obe-hl-popup-on");
+  reader._readerUi?.setHighlightPopupVisible?.(true);
   if (rect) positionHighlightPopup(reader, rect, mobile ? 260 : 240, mobile ? 112 : 48);
   return true;
 }
@@ -5937,6 +5938,7 @@ export function renderV3HighlightControls(reader, entry, rect = null, view = "ro
     }
   }
   popup.addClass("obe-hl-popup-on");
+  reader._readerUi?.setHighlightPopupVisible?.(true);
   if (reader._v3PopupRect) positionHighlightPopup(reader, reader._v3PopupRect, mobile ? 280 : 260, mobile ? 180 : 72);
   return true;
 }
@@ -5976,6 +5978,7 @@ export async function openV3HighlightControls(reader, annotationId) {
     popup.createDiv("obe-v3-highlight-subtitle").setText(uiText("Checking highlight…"));
     v3ActionButton(popup, "Close", () => reader._hideHlPopup({ clearNativeSelection: false }));
     popup.addClass("obe-hl-popup-on");
+    reader._readerUi?.setHighlightPopupVisible?.(true);
     const rect = displayedMark?.getBoundingClientRect();
     if (rect) positionHighlightPopup(reader, rect, 260, 80);
   }

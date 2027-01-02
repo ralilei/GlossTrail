@@ -722,6 +722,7 @@ export interface V3ReaderHostMutable {
     refresh: (mode?: string) => void;
     bindClip?: (clip: Element | null) => void;
     backFromOverlay: () => boolean;
+    setHighlightPopupVisible?: (visible: boolean) => void;
   } | null;
   _readerUiCloseRequest?: boolean;
   _tocRender?: (() => void) | null;
@@ -1324,6 +1325,7 @@ function showPopupImpl(host: V3ReaderHostMutable, rect: DOMRect | null, rebuildD
   }
   popup.removeAttribute("data-obe-v3-transient-controls");
   popup.classList.add("obe-hl-popup-on");
+  host._readerUi?.setHighlightPopupVisible?.(true);
   if (rect) positionHighlightPopup(host as never, rect, 230, 46);
 }
 
@@ -1343,6 +1345,7 @@ function hidePopupImpl(
   }
   host._editHlId = null;
   host.hlPopup?.classList.remove("obe-hl-popup-on");
+  host._readerUi?.setHighlightPopupVisible?.(false);
   if (host._readerUi) releaseV3ReaderOverlay(host, "popup", false);
   if (host._v3DeferredPopupResize && !host._v3Closing) {
     host._v3DeferredPopupResize = false;
